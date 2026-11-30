@@ -7,145 +7,180 @@
   <meta name="robots" content="noindex, nofollow" />
   <style>
     :root {
-      --bg: #090b10;
-      --surface: #121620;
-      --surface-2: #1a202e;
-      --line: rgba(255, 255, 255, 0.09);
+      --bg: #0b0d12;
+      --surface: #131722;
+      --surface-2: #1b2130;
+      --line: rgba(255, 255, 255, 0.08);
       --ink: #f8fafc;
       --muted: #94a3b8;
       --brand: #f97316;
       --brand-2: #fb923c;
-      --red: #e11d48;
       --ok: #22c55e;
       --warn: #f59e0b;
       --bad: #ef4444;
-      --r: 16px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
       background:
-        radial-gradient(900px 520px at 85% -10%, rgba(249, 115, 22, 0.20), transparent 60%),
-        radial-gradient(700px 420px at 10% 100%, rgba(225, 29, 72, 0.14), transparent 60%),
+        radial-gradient(900px 500px at 50% -10%, rgba(249, 115, 22, 0.14), transparent 65%),
         var(--bg);
       color: var(--ink);
       min-height: 100vh;
-      line-height: 1.5;
+      line-height: 1.45;
     }
+    /* Kilit ekranı */
     .gate {
-      position: fixed; inset: 0; z-index: 50;
-      background: radial-gradient(800px 500px at 50% 20%, rgba(249, 115, 22, 0.16), var(--bg) 70%);
+      position: fixed; inset: 0; z-index: 60;
+      background: radial-gradient(700px 420px at 50% 25%, rgba(249, 115, 22, 0.14), var(--bg) 70%);
       display: grid; place-items: center; padding: 20px;
     }
     .gate-box {
-      width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--line);
-      border-radius: 20px; padding: 28px; text-align: center; box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+      width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 20px; padding: 30px 26px; text-align: center; box-shadow: 0 24px 64px rgba(0,0,0,0.55);
     }
-    .gate-box img { height: 46px; background: #fff; padding: 6px 12px; border-radius: 10px; margin-bottom: 14px; }
-    .gate-box h1 { margin: 0 0 6px; font-size: 20px; }
-    .gate-box p { margin: 0 0 18px; font-size: 13.5px; color: var(--muted); }
+    .gate-box img { height: 52px; width: auto; object-fit: contain; margin-bottom: 16px; }
+    .gate-box h1 { margin: 0 0 6px; font-size: 19px; font-weight: 700; }
+    .gate-box p { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
     .gate-box input {
-      width: 100%; padding: 12px 14px; border-radius: 11px; border: 1px solid var(--line);
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
       background: var(--bg); color: #fff; font: inherit; font-size: 15px; text-align: center;
-      letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 12px; outline: none;
+      letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 12px; outline: none;
     }
     .gate-box input:focus { border-color: var(--brand); }
-    .gate-err { color: #f87171; font-size: 12.5px; min-height: 18px; margin: 6px 0 0; }
+    .gate-err { color: #f87171; font-size: 12.5px; min-height: 18px; margin-top: 8px; }
 
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 20px 72px; display: none; }
+    /* Ana ekran */
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 26px 22px 64px; display: none; }
     .wrap.open { display: block; }
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 24px;
+      gap: 16px; padding-bottom: 22px; border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .brand img { height: 44px; width: auto; object-fit: contain; background: #fff; padding: 6px 10px; border-radius: 10px; }
-    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
-    .brand small { color: var(--muted); font-size: 13px; display: block; }
-    .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-      border-radius: 999px; font-size: 12.5px; font-weight: 600;
-      background: rgba(249, 115, 22, 0.14); color: var(--brand-2); border: 1px solid rgba(249, 115, 22, 0.3);
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .brand img.ad-logo { height: 48px; width: auto; object-fit: contain; }
+    .brand .sep { width: 1px; height: 30px; background: var(--line); }
+    .brand img.ei-logo { height: 22px; width: auto; object-fit: contain; opacity: 0.92; }
+    .hd-right { display: flex; align-items: center; gap: 10px; }
+    .follow-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px;
+      background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.35);
+      color: var(--brand-2); text-decoration: none; font-size: 13.5px; font-weight: 600;
+      transition: background 0.15s ease;
     }
-    .badge.live { background: rgba(225, 29, 72, 0.16); color: #fb7185; border-color: rgba(225, 29, 72, 0.35); }
-    .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; align-items: start; }
-    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-    .card {
-      background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);
-      padding: 22px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+    .follow-btn:hover { background: rgba(249, 115, 22, 0.22); }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--muted); cursor: pointer;
+      display: grid; place-items: center; font-size: 15px;
     }
-    .card h2 { margin: 0 0 6px; font-size: 16.5px; letter-spacing: -0.01em; }
-    .card .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
-    textarea {
-      width: 100%; min-height: 210px; resize: vertical; border-radius: 11px;
-      border: 1px solid var(--line); background: var(--bg); color: var(--ink);
-      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
-      outline: none;
+    .icon-btn:hover { color: #fff; border-color: rgba(255,255,255,0.22); }
+
+    /* Üst istatistikler */
+    .kpis {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 28px 0;
     }
-    textarea:focus { border-color: var(--brand); }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    @media (max-width: 640px) { .kpis { grid-template-columns: 1fr; } }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+      padding: 20px 22px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .kpi span { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+    .kpi b { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
+    .kpi.accent b { color: var(--brand-2); }
+
+    /* Merkez sahne */
+    .hero {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+      padding: 40px 28px; text-align: center; display: flex; flex-direction: column;
+      align-items: center; gap: 20px; box-shadow: 0 18px 50px rgba(0,0,0,0.32);
+    }
+    .hero h2 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.025em; }
+    .hero p { margin: 0; color: var(--muted); font-size: 14.5px; max-width: 540px; }
+    .modes {
+      display: inline-flex; padding: 5px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--line); gap: 4px;
+    }
+    .modes button {
+      border: 0; background: transparent; color: var(--muted); padding: 8px 16px;
+      border-radius: 8px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    }
+    .modes button.on { background: var(--surface-2); color: #fff; }
     .btn {
-      appearance: none; border: 0; border-radius: 10px; padding: 10px 15px;
-      font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease;
-      text-decoration: none;
+      appearance: none; border: 0; border-radius: 12px; padding: 12px 22px;
+      font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      text-decoration: none; transition: transform 0.12s ease, opacity 0.15s ease;
     }
     .btn:active { transform: scale(0.98); }
-    .btn.primary { background: linear-gradient(135deg, var(--brand), #ea580c); color: #fff; }
-    .btn.primary:hover { opacity: 0.94; }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--brand), #ea580c); color: #fff;
+      box-shadow: 0 10px 30px rgba(249, 115, 22, 0.35);
+    }
+    .btn.xl { padding: 17px 38px; font-size: 17px; border-radius: 14px; }
+    .btn.ghost { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
     .btn.ok { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
     .btn.bad { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
-    .btn.ghost { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
-    .btn.ghost:hover { border-color: rgba(255,255,255,0.24); }
-    .btn.sm { padding: 7px 11px; font-size: 12.5px; }
-    .btn.lg { width: 100%; padding: 15px 18px; font-size: 16px; }
+    .btn.sm { padding: 8px 13px; font-size: 13px; }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
-    @media (max-width: 560px) { .rules { grid-template-columns: 1fr; } }
-    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
-    .field input[type="number"] {
-      width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line);
-      background: var(--bg); color: var(--ink); font: inherit; font-size: 14px;
+
+    /* Tam ekran çekiliş sahnesi */
+    .fs {
+      position: fixed; inset: 0; z-index: 80; display: none; flex-direction: column;
+      background:
+        radial-gradient(900px 560px at 50% 35%, rgba(249, 115, 22, 0.20), transparent 65%),
+        #07090d;
+      padding: 24px 28px; overflow-y: auto;
     }
-    .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); margin: 8px 0 14px; cursor: pointer; }
-    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 0; }
-    @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
-    .kpi { background: var(--surface-2); border: 1px solid var(--line); border-radius: 11px; padding: 12px; }
-    .kpi span { display: block; font-size: 11.5px; color: var(--muted); }
-    .kpi b { font-size: 22px; letter-spacing: -0.02em; }
-    .kpi.ok b { color: var(--ok); }
-    .kpi.bad b { color: var(--bad); }
-    .stage {
-      min-height: 185px; border-radius: 14px; border: 1px solid rgba(249, 115, 22, 0.35);
-      background: radial-gradient(circle at center, rgba(249, 115, 22, 0.14), rgba(9, 11, 16, 0.85));
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 24px; margin-bottom: 16px; position: relative; overflow: hidden;
+    .fs.open { display: flex; }
+    .fs-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      max-width: 1120px; width: 100%; margin: 0 auto 16px;
     }
-    .roller { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: var(--brand-2); }
-    .countdown { font-size: 58px; font-weight: 900; color: #fff; line-height: 1; }
-    .winners { display: grid; gap: 12px; margin-top: 14px; }
+    .fs-top img { height: 42px; width: auto; object-fit: contain; }
+    .fs-center {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; max-width: 780px; width: 100%; margin: 0 auto; gap: 22px;
+    }
+    .fs-count { font-size: 120px; font-weight: 900; line-height: 1; color: #fff; letter-spacing: -0.04em; }
+    .fs-slot {
+      font-size: 46px; font-weight: 900; color: var(--brand-2); letter-spacing: -0.03em;
+      padding: 22px 36px; border-radius: 18px; background: var(--surface);
+      border: 1px solid rgba(249, 115, 22, 0.4); min-width: min(520px, 92vw);
+    }
+    .wheel-wrap { position: relative; width: 320px; height: 320px; display: none; }
+    .wheel-wrap.show { display: block; }
+    .wheel-pin {
+      position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+      width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent;
+      border-top: 22px solid var(--brand); z-index: 2;
+    }
+    .winners { display: grid; gap: 14px; width: 100%; text-align: left; }
     .win-card {
-      background: var(--surface-2); border: 1px solid rgba(34, 197, 94, 0.38);
-      border-radius: 13px; padding: 15px; display: grid; gap: 8px;
+      background: var(--surface); border: 1px solid rgba(34, 197, 94, 0.45);
+      border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px;
     }
-    .win-card.backup { border-color: rgba(245, 158, 11, 0.38); }
-    .win-card.verified { border-color: #22c55e; box-shadow: 0 0 0 1px rgba(34,197,94,0.35); }
-    .win-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .win-tag { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(34,197,94,0.16); color: #4ade80; }
+    .win-card.backup { border-color: rgba(245, 158, 11, 0.4); }
+    .win-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .win-user { font-size: 22px; font-weight: 800; color: #fff; text-decoration: none; }
+    .win-tag { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(34,197,94,0.16); color: #4ade80; }
     .win-card.backup .win-tag { background: rgba(245,158,11,0.16); color: #fbbf24; }
-    .win-user { font-size: 18px; font-weight: 800; color: #fff; text-decoration: none; }
-    .win-user:hover { text-decoration: underline; }
-    .win-text { font-size: 13px; color: #cbd5e1; margin: 0; }
-    .win-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
-    details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
-    summary { cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 600; }
-    .list { max-height: 220px; overflow: auto; margin-top: 10px; display: grid; gap: 6px; font-size: 12.5px; }
-    .list-item { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px; }
-    .list-item small { color: var(--muted); }
-    canvas#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 99; }
+    .win-text { margin: 0; font-size: 14px; color: #cbd5e1; }
+    .win-meta { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* Veri modalı (yalnız yetkili menüsünden açılır) */
+    dialog {
+      border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink);
+      width: min(640px, 94vw); padding: 22px; box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.72); backdrop-filter: blur(4px); }
+    dialog textarea {
+      width: 100%; min-height: 200px; border-radius: 10px; border: 1px solid var(--line);
+      background: var(--bg); color: #fff; padding: 12px; font-family: ui-monospace, monospace; font-size: 12.5px;
+    }
+    canvas#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 95; }
   </style>
 </head>
 <body>
@@ -153,11 +188,11 @@
 
   <div class="gate" id="gate">
     <div class="gate-box">
-      <img src="/demo/img/logo.png" alt="AvantajDepo" onerror="this.style.display='none'" />
-      <h1>Canlı Yayın Çekiliş Paneli</h1>
-      <p>Sadece yetkili ekip erişimi · Giriş kodunu girin</p>
+      <img src="/avantajdepo/logo.png" alt="AvantajDepo" />
+      <h1>Canlı Çekiliş Paneli</h1>
+      <p>Devam etmek için giriş kodunu yazın</p>
       <input id="codeInput" type="password" placeholder="GİRİŞ KODU" autocomplete="off" />
-      <button type="button" class="btn primary lg" id="btnUnlock">Giriş Yap</button>
+      <button type="button" class="btn primary" style="width:100%" id="btnUnlock">Giriş Yap</button>
       <div class="gate-err" id="gateErr"></div>
     </div>
   </div>
@@ -165,304 +200,290 @@
   <div class="wrap" id="app">
     <header>
       <div class="brand">
-        <img src="/demo/img/logo.png" alt="AvantajDepo" onerror="this.style.display='none'" />
-        <div>
-          <h1>Einhell TC-CD 18/35 Li Akülü Matkap Çekilişi</h1>
-          <small>@avantaj_depo · 18V · 35 Nm · 1.5 Ah Akü &amp; Şarj Aleti Dahil · 30 Kasım 2026</small>
-        </div>
+        <img class="ad-logo" src="/avantajdepo/logo.png" alt="AvantajDepo" />
+        <span class="sep"></span>
+        <img class="ei-logo" src="/avantajdepo/einhell.svg" alt="Einhell" />
       </div>
-      <div class="pills">
-        <span class="badge live">● CANLI YAYIN MODU</span>
-        <span class="badge">akts.tr/avantajdepo</span>
+      <div class="hd-right">
+        <a class="follow-btn" href="https://www.instagram.com/avantaj_depo/" target="_blank" rel="noopener noreferrer">@avantaj_depo · Bizi Takip Edin</a>
+        <button type="button" class="icon-btn" id="btnData" title="Yorum Verisi Yükle">⚙</button>
       </div>
     </header>
 
-    <div class="grid">
-      <section class="card">
-        <h2>1. Instagram Yorumlarını Aktar</h2>
-        <p class="sub">Her satıra <code>@kullanici: yorum metni</code> şeklinde yapıştırın veya CSV / JSON yükleyin.</p>
-        <textarea id="raw" placeholder="@ahmet_yilmaz: Harika matkap! @mehmet_k @ayse_demir&#10;@ahmet_yilmaz: Bir şans daha @can_oz @zeynep_t&#10;@elif_kaya: Katıldım @burak_s @selin_a"></textarea>
-        <div class="row" style="margin-top: 12px;">
-          <label class="btn ghost sm" style="margin:0;">
-            Dosya Yükle (.txt / .csv / .json)
-            <input id="file" type="file" accept=".txt,.csv,.json" hidden />
-          </label>
-          <button type="button" class="btn ghost sm" id="btnSample">Örnek Veri Yükle</button>
-          <button type="button" class="btn ghost sm" id="btnClear">Temizle</button>
-        </div>
+    <section class="kpis">
+      <div class="kpi"><span>Toplam Yorum</span><b id="kTotal">0</b></div>
+      <div class="kpi accent"><span>Geçerli Katılım Hakkı</span><b id="kValid">0</b></div>
+      <div class="kpi"><span>Benzersiz Katılımcı</span><b id="kUsers">0</b></div>
+    </section>
 
-        <div class="kpis">
-          <div class="kpi"><span>Toplam Yorum</span><b id="kTotal">0</b></div>
-          <div class="kpi ok"><span>Geçerli Hak</span><b id="kValid">0</b></div>
-          <div class="kpi"><span>Benzersiz Kişi</span><b id="kUsers">0</b></div>
-          <div class="kpi bad"><span>Elenen</span><b id="kInvalid">0</b></div>
-        </div>
+    <section class="hero">
+      <h2>Einhell TC-CD 18/35 Li Akülü Matkap Çekilişi</h2>
+      <p>Her geçerli yorum (en az 2 farklı arkadaş etiketi) +1 çekiliş hakkı kazandırır. Çekilişi başlattığınızda tam ekran canlı yayın sahnesi açılır.</p>
+      <div class="modes" role="tablist" aria-label="Çekiliş animasyonu">
+        <button type="button" class="on" data-mode="wheel">Çarkıfelek</button>
+        <button type="button" data-mode="slot">Slot Akışı</button>
+        <button type="button" data-mode="card">Işıklı Kart</button>
+      </div>
+      <button type="button" class="btn primary xl" id="btnStart">Çekilişi Başlat</button>
+    </section>
+  </div>
 
-        <details>
-          <summary>Geçerli Katılımlar ve Elenen Yorumlar</summary>
-          <div class="list" id="auditList"></div>
-        </details>
-      </section>
-
-      <section class="card">
-        <h2>2. Çekiliş ve Takip Doğrulama</h2>
-        <p class="sub">2 farklı arkadaş etiketi = +1 hak · Kazanan @avantaj_depo'yu takip etmiyorsa tek tıkla elenir ve tekrar çevrilir.</p>
-        <div class="rules">
-          <div class="field"><label for="rWin">Asıl Kazanan</label><input id="rWin" type="number" min="1" max="20" value="1" /></div>
-          <div class="field"><label for="rBak">Yedek Kazanan</label><input id="rBak" type="number" min="0" max="20" value="2" /></div>
-          <div class="field"><label for="rTags">Min. Etiket</label><input id="rTags" type="number" min="1" max="10" value="2" /></div>
-        </div>
-        <label class="chk"><input id="rMulti" type="checkbox" checked /> Farklı arkadaş etiketleyerek çoklu katılıma izin ver</label>
-
-        <div class="stage" id="stage">
-          <div class="roller" id="roller">Çekilişe Hazır</div>
-          <small style="color:var(--muted); margin-top:6px;" id="stageSub">Yorumları yükleyip çekilişi başlatın</small>
-        </div>
-
-        <button type="button" class="btn primary lg" id="btnDraw" disabled>🎉 Çekilişi Başlat</button>
-
-        <div class="winners" id="winners"></div>
-        <div class="row" id="winActions" style="margin-top:12px; display:none;">
-          <button type="button" class="btn ghost sm" id="btnCopy">Sonuçları Kopyala</button>
-          <button type="button" class="btn ghost sm" id="btnRedraw">↻ Tekrar Çevir</button>
-        </div>
-      </section>
+  <!-- Tam Ekran Çekiliş Sahnesi -->
+  <div class="fs" id="fs">
+    <div class="fs-top">
+      <img src="/avantajdepo/logo.png" alt="AvantajDepo" />
+      <div class="row">
+        <a class="follow-btn" href="https://www.instagram.com/avantaj_depo/" target="_blank" rel="noopener noreferrer">@avantaj_depo · Bizi Takip Edin</a>
+        <button type="button" class="btn ghost sm" id="btnCloseFs">Kapat</button>
+      </div>
+    </div>
+    <div class="fs-center">
+      <div class="wheel-wrap" id="wheelWrap">
+        <div class="wheel-pin"></div>
+        <canvas id="wheelCanvas" width="320" height="320"></canvas>
+      </div>
+      <div id="fsDisplay" class="fs-count">3</div>
+      <div id="fsSub" style="color:var(--muted); font-size:15px;">Canlı çekiliş başlıyor...</div>
+      <div class="winners" id="winners"></div>
+      <div class="row" id="fsActions" style="display:none;">
+        <button type="button" class="btn primary" id="btnRedraw">↻ Tekrar Çevir</button>
+        <button type="button" class="btn ghost" id="btnCopy">Sonuçları Kopyala</button>
+      </div>
     </div>
   </div>
+
+  <!-- Gizli Veri Yükleme Modalı -->
+  <dialog id="dataDlg">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0; font-size:16px;">Yorum Verisi (Instagram)</h3>
+      <button type="button" class="btn ghost sm" id="btnCloseDlg">Kapat</button>
+    </div>
+    <textarea id="raw" placeholder="@kullanici: @arkadas1 @arkadas2 ..."></textarea>
+    <div class="row" style="margin-top:12px; justify-content:space-between;">
+      <div class="row">
+        <label class="btn ghost sm" style="margin:0;">Dosya Yükle<input id="file" type="file" accept=".txt,.csv,.json" hidden /></label>
+        <button type="button" class="btn ghost sm" id="btnSample">Örnek Veri</button>
+      </div>
+      <button type="button" class="btn primary sm" id="btnApply">Kaydet ve Uygula</button>
+    </div>
+  </dialog>
 
   <script>
     const ACCESS_CODE = "AVANTAJ2026";
     const $ = (id) => document.getElementById(id);
+    let mode = "wheel", validEntries = [], disqualified = new Set(), lastResult = null;
 
     function unlock() {
-      const v = $("codeInput").value.trim().toUpperCase();
-      if (v === ACCESS_CODE) {
+      if ($("codeInput").value.trim().toUpperCase() === ACCESS_CODE) {
         sessionStorage.setItem("ad_cekilis_ok", "1");
         $("gate").style.display = "none";
         $("app").classList.add("open");
-      } else {
-        $("gateErr").textContent = "Giriş kodu hatalı.";
-      }
+      } else $("gateErr").textContent = "Giriş kodu hatalı.";
     }
-    if (sessionStorage.getItem("ad_cekilis_ok") === "1") {
-      $("gate").style.display = "none";
-      $("app").classList.add("open");
-    }
+    if (sessionStorage.getItem("ad_cekilis_ok") === "1") { $("gate").style.display = "none"; $("app").classList.add("open"); }
     $("btnUnlock").onclick = unlock;
     $("codeInput").onkeydown = (e) => { if (e.key === "Enter") unlock(); };
 
-    const rawEl = $("raw"), fileEl = $("file"), btnDraw = $("btnDraw"), roller = $("roller"), stageSub = $("stageSub");
-    let validEntries = [], invalidEntries = [], disqualifiedUsers = new Set(), lastResult = null;
+    document.querySelectorAll(".modes button").forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll(".modes button").forEach((x) => x.classList.remove("on"));
+        b.classList.add("on");
+        mode = b.dataset.mode;
+      };
+    });
 
-    function normUser(u) { return String(u || "").trim().replace(/^@+/, "").toLowerCase(); }
-    function extractMentions(text) {
-      const m = String(text || "").match(/@([a-zA-Z0-9._]+)/g) || [];
-      return [...new Set(m.map((x) => normUser(x)).filter(Boolean))];
-    }
+    const normUser = (u) => String(u || "").trim().replace(/^@+/, "").toLowerCase();
+    const extractMentions = (t) => [...new Set((String(t || "").match(/@([a-zA-Z0-9._]+)/g) || []).map(normUser).filter(Boolean))];
     function parseInput(text) {
       const t = text.trim();
       if (!t) return [];
       if (t.startsWith("[") || t.startsWith("{")) {
         try {
-          const j = JSON.parse(t);
-          const arr = Array.isArray(j) ? j : (j.comments || j.data || []);
-          return arr.map((x) => ({
-            user: normUser(x.username || x.user || x.owner?.username || x.author || ""),
-            text: String(x.text || x.comment || x.body || "").trim(),
-          })).filter((x) => x.user && x.text);
+          const j = JSON.parse(t), arr = Array.isArray(j) ? j : (j.comments || j.data || []);
+          return arr.map((x) => ({ user: normUser(x.username || x.user || x.owner?.username || x.author || ""), text: String(x.text || x.comment || x.body || "").trim() })).filter((x) => x.user && x.text);
         } catch {}
       }
-      const rows = [];
+      const out = [];
       for (const line of t.split(/\r?\n/)) {
-        const s = line.trim();
-        if (!s) continue;
-        const m = s.match(/^@?([a-zA-Z0-9._]+)\s*[:;\t,-]\s*(.+)$/);
-        if (m) rows.push({ user: normUser(m[1]), text: m[2].trim() });
+        const m = line.trim().match(/^@?([a-zA-Z0-9._]+)\s*[:;\t,-]\s*(.+)$/);
+        if (m) out.push({ user: normUser(m[1]), text: m[2].trim() });
       }
-      return rows;
+      return out;
     }
 
     function evaluate() {
-      const minTags = Math.max(1, Number($("rTags").value) || 2);
-      const allowMulti = $("rMulti").checked;
-      const comments = parseInput(rawEl.value);
-      const seenUser = new Set(), seenTagSetByUser = new Map();
-      validEntries = []; invalidEntries = [];
-
+      const comments = parseInput($("raw").value);
+      const seenByUser = new Map();
+      validEntries = [];
       for (const c of comments) {
-        if (disqualifiedUsers.has(c.user)) {
-          invalidEntries.push({ ...c, reason: "Takip şartını sağlamadı (elendi)" });
-          continue;
-        }
+        if (disqualified.has(c.user)) continue;
         const tags = extractMentions(c.text).filter((u) => u !== c.user);
-        if (tags.length < minTags) {
-          invalidEntries.push({ ...c, reason: `En az ${minTags} farklı etiket gerekli (${tags.length})` });
-          continue;
-        }
-        if (!allowMulti && seenUser.has(c.user)) {
-          invalidEntries.push({ ...c, reason: "Çoklu katılım kapalı" });
-          continue;
-        }
+        if (tags.length < 2) continue;
         const sig = [...tags].sort().join("|");
-        const prev = seenTagSetByUser.get(c.user) || new Set();
-        if (prev.has(sig)) {
-          invalidEntries.push({ ...c, reason: "Aynı kişileri tekrar etiketledi" });
-          continue;
-        }
-        prev.add(sig); seenTagSetByUser.set(c.user, prev); seenUser.add(c.user);
+        const prev = seenByUser.get(c.user) || new Set();
+        if (prev.has(sig)) continue;
+        prev.add(sig); seenByUser.set(c.user, prev);
         validEntries.push({ ...c, tags });
       }
-
       $("kTotal").textContent = comments.length;
       $("kValid").textContent = validEntries.length;
       $("kUsers").textContent = new Set(validEntries.map((x) => x.user)).size;
-      $("kInvalid").textContent = invalidEntries.length;
-      btnDraw.disabled = validEntries.length === 0;
-
-      $("auditList").innerHTML = [
-        ...validEntries.slice(0, 60).map((e) => `<div class="list-item"><span><b>@${e.user}</b> · ${e.tags.map((x) => "@" + x).join(", ")}</span><small style="color:#4ade80">Geçerli</small></div>`),
-        ...invalidEntries.slice(0, 40).map((e) => `<div class="list-item"><span><b>@${e.user}</b> · ${e.text.slice(0, 46)}</span><small style="color:#f87171">${e.reason}</small></div>`),
-      ].join("") || `<div class="list-item"><small>Henüz yorum yok.</small></div>`;
     }
 
     function cryptoRand(max) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % max; }
-
     function pickWinners() {
-      const winCount = Math.max(1, Number($("rWin").value) || 1);
-      const bakCount = Math.max(0, Number($("rBak").value) || 0);
-      const chosenUsers = new Set(), main = [], backups = [];
-      function pullOne() {
-        const eligible = validEntries.filter((e) => !chosenUsers.has(e.user));
-        if (!eligible.length) return null;
-        const pick = eligible[cryptoRand(eligible.length)];
-        chosenUsers.add(pick.user);
-        return { ...pick, totalRights: validEntries.filter((e) => e.user === pick.user).length, verified: false };
-      }
-      for (let i = 0; i < winCount; i++) { const p = pullOne(); if (p) main.push(p); }
-      for (let i = 0; i < bakCount; i++) { const p = pullOne(); if (p) backups.push(p); }
+      const chosen = new Set(), main = [], backups = [];
+      const pull = () => {
+        const el = validEntries.filter((e) => !chosen.has(e.user));
+        if (!el.length) return null;
+        const p = el[cryptoRand(el.length)];
+        chosen.add(p.user);
+        return { ...p, totalRights: validEntries.filter((e) => e.user === p.user).length, verified: false };
+      };
+      const w = pull(); if (w) main.push(w);
+      for (let i = 0; i < 2; i++) { const b = pull(); if (b) backups.push(b); }
       return { main, backups };
     }
 
+    function drawWheel(angle, labels) {
+      const cv = $("wheelCanvas"), ctx = cv.getContext("2d"), cx = 160, cy = 160, r = 152;
+      ctx.clearRect(0, 0, 320, 320);
+      const n = Math.max(6, Math.min(12, labels.length));
+      const step = (Math.PI * 2) / n;
+      const palette = ["#f97316", "#1e293b", "#ea580c", "#0f172a"];
+      for (let i = 0; i < n; i++) {
+        const a0 = angle + i * step, a1 = a0 + step;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a0, a1); ctx.closePath();
+        ctx.fillStyle = palette[i % palette.length]; ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.14)"; ctx.stroke();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a0 + step / 2);
+        ctx.fillStyle = "#fff"; ctx.font = "600 11px Inter, sans-serif"; ctx.textAlign = "right";
+        ctx.fillText("@" + labels[i % labels.length].slice(0, 12), r - 14, 4);
+        ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fillStyle = "#0b0d12"; ctx.fill();
+      ctx.strokeStyle = "#f97316"; ctx.lineWidth = 3; ctx.stroke();
+    }
+
     function launchConfetti() {
-      const canvas = $("confetti"), ctx = canvas.getContext("2d");
-      canvas.width = innerWidth; canvas.height = innerHeight;
-      const colors = ["#f97316", "#e11d48", "#22c55e", "#facc15", "#ffffff"];
-      const bits = Array.from({ length: 95 }, () => ({
-        x: Math.random() * canvas.width, y: -20 - Math.random() * 200,
-        vx: (Math.random() - 0.5) * 4, vy: 3 + Math.random() * 4,
+      const cv = $("confetti"), ctx = cv.getContext("2d");
+      cv.width = innerWidth; cv.height = innerHeight;
+      const colors = ["#f97316", "#22c55e", "#facc15", "#ffffff"];
+      const bits = Array.from({ length: 100 }, () => ({
+        x: Math.random() * cv.width, y: -20 - Math.random() * 200,
+        vx: (Math.random() - 0.5) * 4, vy: 3 + Math.random() * 4.5,
         s: 5 + Math.random() * 6, c: colors[Math.floor(Math.random() * colors.length)], a: Math.random() * 6.28
       }));
-      let frame = 0;
+      let f = 0;
       (function tick() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, cv.width, cv.height);
         for (const b of bits) {
           b.x += b.vx; b.y += b.vy; b.a += 0.1;
           ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
-          ctx.fillStyle = b.c; ctx.fillRect(-b.s / 2, -b.s / 2, b.s, b.s * 0.6);
-          ctx.restore();
+          ctx.fillStyle = b.c; ctx.fillRect(-b.s / 2, -b.s / 2, b.s, b.s * 0.6); ctx.restore();
         }
-        if (++frame < 130) requestAnimationFrame(tick);
-        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (++f < 135) requestAnimationFrame(tick); else ctx.clearRect(0, 0, cv.width, cv.height);
       })();
     }
 
     function renderWinners() {
       if (!lastResult) return;
       const card = (w, label, isBackup, idx, group) => `
-        <div class="win-card ${isBackup ? "backup" : ""} ${w.verified ? "verified" : ""}">
+        <div class="win-card ${isBackup ? "backup" : ""}">
           <div class="win-head">
             <a class="win-user" href="https://instagram.com/${w.user}" target="_blank" rel="noopener noreferrer">@${w.user} ↗</a>
-            <span class="win-tag">${w.verified ? "✓ Onaylandı" : label}</span>
+            <span class="win-tag">${w.verified ? "✓ Takip Onaylandı" : label}</span>
           </div>
           <p class="win-text">“${w.text.replace(/</g, "&lt;")}”</p>
-          <div class="win-meta">
-            <span>Etiketler: ${w.tags.map((x) => "@" + x).join(", ")}</span>
-            <span>Katılım hakkı: ${w.totalRights}</span>
-          </div>
-          <div class="row" style="margin-top:4px;">
-            <a class="btn ghost sm" href="https://instagram.com/${w.user}" target="_blank" rel="noopener noreferrer">Profili Kontrol Et ↗</a>
-            <button type="button" class="btn ok sm" onclick="window.__verify('${group}',${idx})">${w.verified ? "Takip Onaylandı ✓" : "Takip Ediyor ✓"}</button>
+          <div class="win-meta"><span>Etiketler: ${w.tags.map((x) => "@" + x).join(", ")}</span><span>Katılım hakkı: ${w.totalRights}</span></div>
+          <div class="row">
+            <a class="btn ghost sm" href="https://instagram.com/${w.user}" target="_blank" rel="noopener noreferrer">Profili Aç ↗</a>
+            <button type="button" class="btn ok sm" onclick="window.__verify('${group}',${idx})">${w.verified ? "Onaylandı ✓" : "Takip Ediyor ✓"}</button>
             <button type="button" class="btn bad sm" onclick="window.__reject('${w.user}')">Takip Etmiyor · Tekrar Çevir ↻</button>
           </div>
         </div>`;
-
       $("winners").innerHTML = [
-        ...lastResult.main.map((w, i) => card(w, lastResult.main.length > 1 ? `Asıl Kazanan #${i + 1}` : "Asıl Kazanan", false, i, "main")),
+        ...lastResult.main.map((w, i) => card(w, "Asıl Kazanan", false, i, "main")),
         ...lastResult.backups.map((w, i) => card(w, `Yedek #${i + 1}`, true, i, "backups")),
       ].join("");
     }
+    window.__verify = (g, i) => { if (lastResult?.[g]?.[i]) { lastResult[g][i].verified = true; renderWinners(); } };
+    window.__reject = (u) => { disqualified.add(u); evaluate(); runFullscreenDraw(); };
 
-    window.__verify = (group, idx) => {
-      if (!lastResult?.[group]?.[idx]) return;
-      lastResult[group][idx].verified = true;
-      renderWinners();
-    };
-    window.__reject = (user) => {
-      disqualifiedUsers.add(user);
-      evaluate();
-      runDraw();
-    };
-
-    async function runDraw() {
-      if (!validEntries.length) return;
-      btnDraw.disabled = true;
+    async function runFullscreenDraw() {
+      if (!validEntries.length) { $("dataDlg").showModal(); return; }
+      $("fs").classList.add("open");
       $("winners").innerHTML = "";
-      $("winActions").style.display = "none";
+      $("fsActions").style.display = "none";
+      $("wheelWrap").classList.remove("show");
+      const disp = $("fsDisplay"), sub = $("fsSub");
 
       for (let c = 3; c >= 1; c--) {
-        roller.className = "countdown";
-        roller.textContent = c;
-        stageSub.textContent = "Canlı çekiliş başlıyor...";
-        await new Promise((r) => setTimeout(r, 620));
+        disp.className = "fs-count"; disp.textContent = c; sub.textContent = "Çekiliş başlıyor...";
+        await new Promise((r) => setTimeout(r, 600));
       }
 
-      roller.className = "roller";
-      stageSub.textContent = "Katılımcılar karıştırılıyor...";
-      for (let i = 0; i < 24; i++) {
-        const sample = validEntries[cryptoRand(validEntries.length)];
-        roller.textContent = "@" + sample.user;
-        await new Promise((r) => setTimeout(r, 50 + i * 7));
+      const uniqueNames = [...new Set(validEntries.map((x) => x.user))];
+      if (mode === "wheel") {
+        $("wheelWrap").classList.add("show");
+        disp.className = "fs-slot";
+        sub.textContent = "Çark dönüyor...";
+        let ang = 0;
+        for (let i = 0; i < 42; i++) {
+          ang += Math.max(0.06, 0.55 - i * 0.012);
+          drawWheel(ang, uniqueNames);
+          disp.textContent = "@" + validEntries[cryptoRand(validEntries.length)].user;
+          await new Promise((r) => setTimeout(r, 45 + i * 3));
+        }
+      } else {
+        disp.className = "fs-slot";
+        sub.textContent = mode === "slot" ? "Katılımcılar karıştırılıyor..." : "Kazanan belirleniyor...";
+        for (let i = 0; i < 24; i++) {
+          disp.textContent = "@" + validEntries[cryptoRand(validEntries.length)].user;
+          await new Promise((r) => setTimeout(r, 50 + i * 7));
+        }
       }
 
       lastResult = pickWinners();
-      roller.textContent = lastResult.main[0] ? "🏆 @" + lastResult.main[0].user : "Kazanan bulunamadı";
-      stageSub.textContent = `${validEntries.length} geçerli katılım hakkı arasından seçildi`;
+      disp.className = "fs-slot";
+      disp.textContent = lastResult.main[0] ? "🏆 @" + lastResult.main[0].user : "Katılımcı kalmadı";
+      sub.textContent = `${validEntries.length} geçerli katılım hakkı arasından seçildi`;
       launchConfetti();
       renderWinners();
-      $("winActions").style.display = "flex";
-      btnDraw.disabled = false;
+      $("fsActions").style.display = "flex";
     }
 
+    $("btnStart").onclick = runFullscreenDraw;
+    $("btnRedraw").onclick = runFullscreenDraw;
+    $("btnCloseFs").onclick = () => $("fs").classList.remove("open");
+    $("btnData").onclick = () => $("dataDlg").showModal();
+    $("btnCloseDlg").onclick = () => $("dataDlg").close();
+    $("btnApply").onclick = () => { disqualified.clear(); evaluate(); $("dataDlg").close(); };
+    $("file").onchange = async () => { const f = $("file").files?.[0]; if (f) { $("raw").value = await f.text(); evaluate(); } };
     $("btnSample").onclick = () => {
-      disqualifiedUsers.clear();
-      rawEl.value = [
+      $("raw").value = [
         "@ahmet_yilmaz: Bu matkap tam bana göre! @mehmet_k @ayse_demir",
         "@ahmet_yilmaz: İkinci şansım @can_oz @zeynep_t",
-        "@ahmet_yilmaz: Aynı kişiler @mehmet_k @ayse_demir",
         "@elif_kaya: Katıldım @burak_s @selin_a",
         "@mustafa_usta: Şansımızı deneyelim @kemal_55 @hakan_tr",
-        "@berk_tas: Sadece tek kişi @ali_v",
         "@selin_a: Harika çekiliş @elif_kaya @melis_k @onur_b",
         "@demir_yapi: Atölyeye lazım @usta_ali @kerem_y",
       ].join("\n");
       evaluate();
     };
-    $("btnClear").onclick = () => { disqualifiedUsers.clear(); rawEl.value = ""; evaluate(); $("winners").innerHTML = ""; $("winActions").style.display = "none"; roller.textContent = "Çekilişe Hazır"; };
-    fileEl.onchange = async () => { const f = fileEl.files?.[0]; if (!f) return; rawEl.value = await f.text(); evaluate(); };
-    rawEl.oninput = evaluate; $("rTags").oninput = evaluate; $("rMulti").onchange = evaluate;
-    btnDraw.onclick = runDraw; $("btnRedraw").onclick = runDraw;
     $("btnCopy").onclick = () => {
       if (!lastResult) return;
       const lines = [
-        "🏆 AvantajDepo — Einhell TC-CD 18/35 Li Matkap Çekilişi Sonuçları",
-        ...lastResult.main.map((w, i) => `Asıl #${i + 1}: @${w.user} (${w.tags.map((x) => "@" + x).join(", ")})`),
+        "🏆 AvantajDepo — Einhell TC-CD 18/35 Li Matkap Çekilişi",
+        ...lastResult.main.map((w) => `Asıl Kazanan: @${w.user} (${w.tags.map((x) => "@" + x).join(", ")})`),
         ...lastResult.backups.map((w, i) => `Yedek #${i + 1}: @${w.user}`),
       ].join("\n");
       navigator.clipboard?.writeText(lines);
       $("btnCopy").textContent = "Kopyalandı ✓";
       setTimeout(() => ($("btnCopy").textContent = "Sonuçları Kopyala"), 1800);
     };
-    evaluate();
+    // Başlangıçta örnek veri yüklü gelsin ki hemen test edilebilsin
+    $("btnSample").click();
   </script>
 </body>
 </html>
