@@ -61,7 +61,7 @@
     .brand { display: flex; align-items: center; gap: 16px; }
     .brand img.ad-logo { height: 48px; width: auto; object-fit: contain; }
     .brand .sep { width: 1px; height: 30px; background: var(--line); }
-    .brand img.ei-logo { height: 22px; width: auto; object-fit: contain; opacity: 0.92; }
+    .brand img.ei-logo { height: 32px; width: auto; object-fit: contain; background: #fff; padding: 5px 10px; border-radius: 8px; }
     .hd-right { display: flex; align-items: center; gap: 10px; }
     .follow-btn {
       display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px;
@@ -262,6 +262,7 @@
     <div class="row" style="margin-top:12px; justify-content:space-between;">
       <div class="row">
         <label class="btn ghost sm" style="margin:0;">Dosya Yükle<input id="file" type="file" accept=".txt,.csv,.json" hidden /></label>
+        <button type="button" class="btn ghost sm" id="btnIgSnippet">Instagram Kodu Kopyala</button>
         <button type="button" class="btn ghost sm" id="btnSample">Örnek Veri</button>
       </div>
       <button type="button" class="btn primary sm" id="btnApply">Kaydet ve Uygula</button>
@@ -460,6 +461,12 @@
     $("btnCloseDlg").onclick = () => $("dataDlg").close();
     $("btnApply").onclick = () => { disqualified.clear(); evaluate(); $("dataDlg").close(); };
     $("file").onchange = async () => { const f = $("file").files?.[0]; if (f) { $("raw").value = await f.text(); evaluate(); } };
+    $("btnIgSnippet").onclick = () => {
+      const code = `copy([...document.querySelectorAll('ul li')].map(li=>{const a=li.querySelector('a[href^="/"]');const t=li.innerText?.split('\\n').filter(Boolean);if(!a||!t||t.length<2)return null;const u=a.getAttribute('href').replace(/\\//g,'');const body=t.slice(1).join(' ').replace(/\\s+/g,' ');return body.includes('@')?'@'+u+': '+body:null;}).filter(Boolean).join('\\n'))`;
+      navigator.clipboard?.writeText(code);
+      $("btnIgSnippet").textContent = "Kod Kopyalandı ✓";
+      setTimeout(() => ($("btnIgSnippet").textContent = "Instagram Kodu Kopyala"), 2200);
+    };
     $("btnSample").onclick = () => {
       $("raw").value = [
         "@ahmet_yilmaz: Bu matkap tam bana göre! @mehmet_k @ayse_demir",
