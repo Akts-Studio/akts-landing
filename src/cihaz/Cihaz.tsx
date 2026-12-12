@@ -16,27 +16,139 @@ const disProps = (href: string) => (dis(href) ? { target: '_blank', rel: 'noopen
 const yumusak = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 const sinir = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 
+type Bag = { id: string; ad: string }
+const BOLUMLER: Bag[] = [
+  ...(apps.length ? [{ id: 'uygulamalar', ad: 'Uygulamalar' }] : []),
+  ...(services.length ? [{ id: 'servisler', ad: 'Servisler' }] : []),
+  ...(people.length ? [{ id: 'kisi', ad: 'Stüdyo' }] : []),
+  { id: 'iletisim', ad: 'İletişim' },
+]
+
 function Krom() {
   const ref = useRef<HTMLElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+  const menuBtn = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [acik, setAcik] = useState(false)
+  const [aktif, setAktif] = useState<string | null>(null)
+  const [pil, setPil] = useState<{ x: number; w: number } | null>(null)
+
+  // Kaydırma: gölge ve etkin bölüm. Tek pasif dinleyici, karede bir ölçüm.
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const bak = () => el.classList.toggle('is-kaydi', window.scrollY > 4)
+    let raf = 0
+    const bak = () => {
+      raf = 0
+      el.classList.toggle('is-kaydi', window.scrollY > 4)
+      const cizgi = window.innerHeight * 0.38
+      let id: string | null = null
+      for (const b of BOLUMLER) {
+        const r = document.getElementById(b.id)?.getBoundingClientRect()
+        if (r && r.top <= cizgi && r.bottom > cizgi) id = b.id
+      }
+      if (!id && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) id = 'iletisim'
+      setAktif(id)
+    }
+    const tik = () => { if (!raf) raf = requestAnimationFrame(bak) }
     bak()
-    window.addEventListener('scroll', bak, { passive: true })
-    return () => window.removeEventListener('scroll', bak)
+    window.addEventListener('scroll', tik, { passive: true })
+    window.addEventListener('resize', tik, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', tik)
+      window.removeEventListener('resize', tik)
+      cancelAnimationFrame(raf)
+    }
   }, [])
-  return (
-    <header ref={ref} className="cz-krom">
-      <a className="cz-marka" href="#ust" aria-label="Akts Studio, sayfanın başı">
-        Akts Studio
+
+  // Kayan gösterge: etkin bağlantının yerini ve genişliğini ölç
+  useEffect(() => {
+    const olc = () => {
+      const a = aktif ? navRef.current?.querySelector<HTMLAnchorElement>(`a[href="#${aktif}"]`) : null
+      setPil(a && a.offsetWidth > 0 ? { x: a.offsetLeft, w: a.offsetWidth } : null)
+    }
+    olc()
+    window.addEventListener('resize', olc)
+    document.fonts?.ready.then(olc)
+    return () => window.removeEventListener('resize', olc)
+  }, [aktif])
+
+  // Mobil menü: Escape, dışarı tıklama, geniş ekrana geçiş kapatır; odak yönetimi
+  useEffect(() => {
+    const menu = menuRef.current
+    if (menu) menu.inert = !acik
+    if (acik) menu?.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true })
+    if (!acik) return
+    const tus = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setAcik(false); menuBtn.current?.focus() }
+    }
+    const dis = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setAcik(false)
+    }
+    const genis = window.matchMedia('(min-width: 761px)')
+    const degis = () => { if (genis.matches) setAcik(false) }
+    window.addEventListener('keydown', tus)
+    document.addEventListener('pointerdown', dis)
+    genis.addEventListener('change', degis)
+    return () => {
+      window.removeEventListener('keydown', tus)
+      document.removeEventListener('pointerdown', dis)
+      genis.removeEventListener('change', degis)
+    }
+  }, [acik])
+
+  const baglar = (onClick?: () => void) =>
+    BOLUMLER.map((b) => (
+      <a key={b.id} href={`#${b.id}`} aria-current={aktif === b.id ? 'true' : undefined} onClick={onClick}>
+        {b.ad}
       </a>
-      <nav aria-label="Bölümler">
-        <a href="#uygulamalar">Uygulamalar</a>
-        <a href="#servisler">Servisler</a>
-        <a href="#iletisim">İletişim</a>
-        <ThemeToggle />
-      </nav>
+    ))
+
+  return (
+    <header ref={ref} className={`cz-krom${acik ? ' is-acik' : ''}`}>
+      <div className="cz-krom-sira">
+        <a className="cz-marka" href="#ust" aria-label="Akts Studio, sayfanın başı">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="30" height="30" alt="" />
+          <span>Akts Studio</span>
+        </a>
+        <nav ref={navRef} className={`cz-krom-nav${pil ? ' is-var' : ''}`} aria-label="Bölümler">
+          <span
+            className="cz-pil"
+            aria-hidden="true"
+            style={pil ? { ['--x' as string]: `${pil.x}px`, ['--w' as string]: `${pil.w}px` } : undefined}
+          />
+          {baglar()}
+        </nav>
+        <div className="cz-krom-sag">
+          <ThemeToggle />
+          <a className="cz-krom-cta" href="mailto:eymen@akts.tr">Yaz bana</a>
+          <button
+            ref={menuBtn}
+            type="button"
+            className="cz-menu-btn"
+            aria-label={acik ? 'Menüyü kapat' : 'Menüyü aç'}
+            aria-expanded={acik}
+            aria-controls="cz-menu"
+            onClick={() => {
+              setAcik((a) => !a)
+              if (acik) menuBtn.current?.focus()
+            }}
+          >
+            <i />
+            <i />
+          </button>
+        </div>
+      </div>
+      <div ref={menuRef} className="cz-krom-menu" id="cz-menu">
+        <div>
+          <nav aria-label="Bölümler, mobil">{baglar(() => setAcik(false))}</nav>
+          <div className="cz-krom-menu-alt">
+            <a href="mailto:eymen@akts.tr">eymen@akts.tr</a>
+            <a href="https://github.com/Akts-Studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://eymen.akts.tr">Portfolyo</a>
+          </div>
+        </div>
+      </div>
     </header>
   )
 }
@@ -263,7 +375,7 @@ function Kisi() {
   const kisi = people[0]
   if (!kisi) return null
   return (
-    <section className="cz-bolum" aria-labelledby="cz-kisi">
+    <section className="cz-bolum" id="kisi" aria-labelledby="cz-kisi">
       <div ref={ref} className="cz-belir">
         <p className="cz-ust-baslik">Arkasındaki kişi</p>
         <h2 id="cz-kisi">Tek kişilik bir stüdyo</h2>
@@ -290,27 +402,88 @@ function Kisi() {
   )
 }
 
+function useIstanbulSaati() {
+  const [t, setT] = useState('')
+  useEffect(() => {
+    const f = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })
+    const yaz = () => setT(f.format(new Date()))
+    yaz()
+    const id = window.setInterval(yaz, 20000)
+    return () => window.clearInterval(id)
+  }, [])
+  return t
+}
+
 function Son() {
   const ref = useReveal<HTMLDivElement>()
+  const saat = useIstanbulSaati()
+  const kisiBag = people[0]?.links ?? []
+  const sutunlar = [
+    { ad: 'Uygulamalar', bag: apps.map((a) => ({ name: a.name, href: a.href })) },
+    { ad: 'Servisler', bag: services.map((s) => ({ name: s.name, href: s.href })) },
+    { ad: 'Bağlantılar', bag: kisiBag.map((l) => ({ name: l.name, href: l.href })) },
+  ].filter((s) => s.bag.length > 0)
+  const basa = () => {
+    window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    document.querySelector<HTMLAnchorElement>('.cz-krom .cz-marka')?.focus({ preventScroll: true })
+  }
   return (
-    <footer className="cz-son" id="iletisim">
-      <div ref={ref} className="cz-belir">
-        <h2>Bir fikrin mi var?</h2>
-        <p>Uygulama, site ya da servis. Ne düşündüğünü yaz, birlikte bakalım.</p>
-        <a className="cz-dugme" href="mailto:eymen@akts.tr">
-          eymen@akts.tr
-        </a>
-      </div>
-      <div className="cz-taban">
-        <span>© {new Date().getFullYear()} Akts Studio · İstanbul</span>
-        <nav aria-label="Alt bağlantılar">
-          <a href="/gizlilik.html">Gizlilik</a>
-          <a href="https://github.com/Akts-Studio" target="_blank" rel="noopener noreferrer">
-            GitHub
+    <>
+      <section className="cz-son" id="iletisim" aria-labelledby="cz-iletisim">
+        <div ref={ref} className="cz-belir">
+          <h2 id="cz-iletisim">Bir fikrin mi var?</h2>
+          <p>Uygulama, site ya da servis. Ne düşündüğünü yaz, birlikte bakalım.</p>
+          <a className="cz-dugme" href="mailto:eymen@akts.tr">
+            eymen@akts.tr
           </a>
-        </nav>
-      </div>
-    </footer>
+        </div>
+      </section>
+      <footer className="cz-alt">
+        <div className="cz-alt-ic">
+          <div className="cz-alt-ust">
+            <div className="cz-alt-kim">
+              <a className="cz-marka" href="#ust" aria-label="Akts Studio, sayfanın başı">
+                <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="30" height="30" alt="" loading="lazy" />
+                <span>Akts Studio</span>
+              </a>
+              <p>Android uygulamaları, siteler ve servisler.</p>
+              <span className="cz-alt-saat">
+                <i aria-hidden="true" />
+                <span>
+                  İstanbul{saat ? <> · <time>{saat}</time></> : null}
+                </span>
+              </span>
+            </div>
+            {sutunlar.map((s) => (
+              <nav key={s.ad} aria-label={s.ad}>
+                <h2>{s.ad}</h2>
+                <ul>
+                  {s.bag.map((l) => (
+                    <li key={l.name + l.href}>
+                      <a href={l.href} {...disProps(l.href)}>
+                        {l.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
+          <div className="cz-taban">
+            <div className="cz-taban-sol">
+              <span>© {new Date().getFullYear()} Akts Studio</span>
+              <a href="/gizlilik.html">Gizlilik</a>
+            </div>
+            <button type="button" className="cz-basa" onClick={basa}>
+              Başa dön
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 19V5M6 11l6-6 6 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </>
   )
 }
 
