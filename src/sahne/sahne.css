@@ -1,0 +1,676 @@
+/* ═══════════════════════════════════════════════════════════════
+   Sahne. akts.tr'nin yeni dili: her uygulama ekranın tamamını kendi
+   rengine boyar, sayfa bir sahneden ötekine geçer.
+
+   Hareketin hepsi kaydırmaya bağlı. src/lib/scroll.ts her bölüme
+   --p (0..1) yazar; bileşenler gerekiyorsa ondan türetilmiş --a/--b/--c
+   yazar. Burada yalnız transform, opacity ve clip-path okunur.
+   Hareket azaltılmışsa motor çalışmaz; en alttaki blok durağan
+   düzeni verir.
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  --sh-zemin: #070707;
+  --sh-metin: #f1efe9;
+  --sh-soluk: rgba(241, 239, 233, 0.62);
+  --sh-cizgi: rgba(241, 239, 233, 0.16);
+  --sh-ters: #f1efe9;
+  --sh-ters-metin: #0b0b0b;
+  /* Giriş kelimesinin noktası. İlk uygulamanın (MehtApp) yeşili:
+     içine girince ekran o renge boyanıyor. */
+  --sh-nokta: #3ccf9c;
+  --sh-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sh-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-theme='light'] {
+  --sh-zemin: #f1efe9;
+  --sh-metin: #0b0b0b;
+  --sh-soluk: rgba(11, 11, 11, 0.6);
+  --sh-cizgi: rgba(11, 11, 11, 0.16);
+  --sh-ters: #0b0b0b;
+  --sh-ters-metin: #f1efe9;
+  --sh-nokta: #0e7f5f;
+}
+
+html.sh,
+html.sh body {
+  background: var(--sh-zemin);
+  color: var(--sh-metin);
+}
+html.sh {
+  scrollbar-width: none;
+}
+html.sh::-webkit-scrollbar {
+  display: none;
+}
+
+/* Bölüm rengi bu katmanda değişir, gövdede değil: tema düğmesi
+   gövdeyi anında değiştirsin, yalnız sahne geçişi yumuşak olsun. */
+.sh-zemin {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: transparent;
+  transition: background-color 0.7s var(--sh-ease);
+}
+
+.sh-sahne {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+
+/* ── Üst şerit ───────────────────────────────────────────────── */
+.sh-ust {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px clamp(16px, 4vw, 40px);
+  color: #fff;
+  mix-blend-mode: difference;
+  font-size: 14px;
+}
+.sh-ust .marka {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.06em;
+}
+.sh-ust nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.4vw, 26px);
+}
+.sh-ust nav a {
+  opacity: 0.72;
+  transition: opacity 0.2s var(--sh-ease);
+}
+.sh-ust nav a:hover {
+  opacity: 1;
+}
+.sh-ust button {
+  color: inherit;
+}
+.sh-ust button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+@media (max-width: 640px) {
+  .sh-ust nav a {
+    display: none;
+  }
+}
+
+.sh-ilerleme {
+  position: fixed;
+  right: clamp(10px, 1.6vw, 22px);
+  top: 50%;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transform: translateY(-50%);
+  mix-blend-mode: difference;
+}
+.sh-ilerleme i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.32;
+  transition: opacity 0.3s var(--sh-ease), transform 0.3s var(--sh-ease);
+}
+.sh-ilerleme i[data-on] {
+  opacity: 1;
+  transform: scale(1.6);
+}
+@media (max-width: 640px) {
+  .sh-ilerleme {
+    display: none;
+  }
+}
+
+/* ── Giriş: noktanın içinden geçilir ─────────────────────────── */
+.sh-giris {
+  height: 300vh;
+  position: relative;
+}
+.sh-giris .sh-sahne {
+  display: grid;
+  place-items: center;
+}
+.sh-dev {
+  font-size: clamp(110px, 27vw, 460px);
+  font-weight: 900;
+  letter-spacing: -0.085em;
+  line-height: 0.78;
+  white-space: nowrap;
+  padding-right: 0.08em;
+  transform: scale(var(--zoom, 1));
+  transform-origin: var(--odak, 50% 50%);
+}
+.sh-dev .h {
+  display: inline-block;
+  vertical-align: bottom;
+  /* Yalnız alttan kırp: harfler negatif aralıkla üst üste biniyor,
+     yandan kırpılırsa kenarları kesilir. */
+  clip-path: inset(-0.3em -0.4em 0 -0.4em);
+  padding-bottom: 0.04em;
+}
+.sh-dev .h > span {
+  display: inline-block;
+  animation: sh-yuksel 1.1s var(--sh-ease) both;
+  animation-delay: calc(var(--i) * 70ms + 80ms);
+}
+.sh-dev .n {
+  display: inline-block;
+  width: 0.17em;
+  height: 0.17em;
+  margin-left: 0.03em;
+  border-radius: 50%;
+  background: var(--sh-nokta);
+  vertical-align: baseline;
+  animation: sh-dam 0.9s cubic-bezier(0.34, 1.4, 0.5, 1) both 0.55s;
+}
+@keyframes sh-yuksel {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes sh-dam {
+  from {
+    transform: scale(0);
+  }
+}
+.sh-tul {
+  position: absolute;
+  inset: 0;
+  opacity: var(--tul, 0);
+  pointer-events: none;
+}
+.sh-giris .kose {
+  position: absolute;
+  bottom: clamp(18px, 6vh, 56px);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--sh-soluk);
+  opacity: calc(1 - var(--p, 0) * 6);
+}
+.sh-giris .kose.sol {
+  left: clamp(16px, 4vw, 40px);
+  max-width: 30ch;
+}
+.sh-giris .kose.sol b {
+  display: block;
+  color: var(--sh-metin);
+  font-size: clamp(17px, 1.6vw, 20px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.sh-giris .kose.sag {
+  right: clamp(16px, 4vw, 40px);
+  text-align: right;
+  font-family: var(--sh-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.sh-giris .kaydir {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--sh-metin);
+  animation: sh-sallan 2.2s ease-in-out infinite 1.6s;
+}
+@keyframes sh-sallan {
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+/* ── Uygulama bölümü: ekranın içinden telefona çekilir ───────── */
+.sh-bolum {
+  height: 320vh;
+  position: relative;
+}
+.sh-bolum .sh-sahne {
+  display: grid;
+  place-items: center;
+}
+.sh-bolum .arka {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  font-size: clamp(110px, 24vw, 400px);
+  font-weight: 900;
+  letter-spacing: -0.08em;
+  line-height: 0.8;
+  white-space: nowrap;
+  text-align: center;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--cizgi, rgba(255, 255, 255, 0.3));
+  transform: translate3d(calc((0.5 - var(--p, 0)) * 34vw), -50%, 0);
+  opacity: var(--b, 0);
+  pointer-events: none;
+  user-select: none;
+}
+.sh-tel {
+  position: relative;
+  z-index: 1;
+  width: min(42vh, 340px);
+  aspect-ratio: 9 / 19.6;
+  border-radius: 46px;
+  overflow: hidden;
+  background: #000;
+  box-shadow:
+    0 0 0 9px #0b0b0b,
+    0 0 0 10px rgba(255, 255, 255, 0.16),
+    0 70px 120px -40px rgba(0, 0, 0, 0.65);
+  transform: translate3d(0, calc(var(--c, 0) * -14vh), 0) rotate(calc(var(--c, 0) * -5deg))
+    scale(calc(var(--S, 1) - (var(--S, 1) - 1) * var(--a, 1)));
+  will-change: transform;
+}
+.sh-tel img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sh-bilgi {
+  position: absolute;
+  z-index: 2;
+  bottom: clamp(24px, 9vh, 90px);
+  max-width: 31ch;
+  opacity: calc(var(--b, 1) - var(--c, 0) * 1.4);
+  transform: translate3d(0, calc((1 - var(--b, 1)) * 36px), 0);
+}
+.sh-bilgi.sol {
+  left: clamp(16px, 5vw, 72px);
+}
+.sh-bilgi.sag {
+  right: clamp(16px, 5vw, 72px);
+  text-align: right;
+}
+.sh-no {
+  font-family: var(--sh-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+}
+.sh-bilgi h2 {
+  margin: 10px 0 12px;
+  font-size: clamp(46px, 6.6vw, 104px);
+  font-weight: 900;
+  letter-spacing: -0.065em;
+  line-height: 0.88;
+}
+.sh-bilgi p {
+  font-size: clamp(16px, 1.45vw, 19px);
+  line-height: 1.45;
+  opacity: 0.82;
+}
+.sh-bilgi .slogan {
+  font-size: clamp(18px, 1.7vw, 22px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  opacity: 1;
+}
+.sh-etiket {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sh-etiket li {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 12px;
+  opacity: 0.72;
+}
+.sh-git {
+  display: inline-block;
+  margin-top: 16px;
+  font-family: var(--sh-mono);
+  font-size: 14px;
+  font-weight: 600;
+  padding-bottom: 2px;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 2px no-repeat;
+  transition: background-size 0.35s var(--sh-ease);
+}
+.sh-git:hover {
+  background-size: 0 2px;
+  background-position: 100% 100%;
+}
+@media (max-width: 760px) {
+  .sh-bilgi,
+  .sh-bilgi.sag {
+    left: 18px;
+    right: 18px;
+    max-width: none;
+    text-align: left;
+  }
+  .sh-bilgi.sol {
+    top: 74px;
+    bottom: auto;
+  }
+  .sh-bilgi.sag {
+    bottom: 22px;
+  }
+  .sh-bilgi.sag p:not(.slogan) {
+    display: none;
+  }
+  .sh-etiket {
+    justify-content: flex-start;
+    margin-top: 0;
+  }
+  .sh-bilgi h2 {
+    margin: 6px 0 4px;
+  }
+  .sh-tel {
+    width: min(36vh, 230px);
+    border-radius: 34px;
+  }
+}
+
+/* ── Servisler: yatay şerit, hızla eğilir ────────────────────── */
+.sh-serit {
+  position: relative;
+}
+.sh-serit .sh-sahne {
+  display: flex;
+  align-items: center;
+}
+.sh-ray {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(14px, 1.8vw, 24px);
+  padding: 0 clamp(16px, 5vw, 72px);
+  will-change: transform;
+}
+.sh-ray-baslik {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: min(80vw, 560px);
+  padding: 8px 0;
+}
+.sh-ray-baslik h2 {
+  font-size: clamp(64px, 9vw, 150px);
+  font-weight: 900;
+  letter-spacing: -0.075em;
+  line-height: 0.84;
+}
+.sh-ray-baslik p {
+  max-width: 28ch;
+  color: var(--sh-soluk);
+}
+.sh-kart {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  width: min(80vw, 420px);
+  min-height: min(62vh, 470px);
+  padding: 28px;
+  border-radius: 30px;
+  background: var(--k-bg);
+  color: var(--k-fg);
+  transition: transform 0.45s var(--sh-ease);
+}
+.sh-kart .ust-satir {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--sh-mono);
+  font-size: 12px;
+  opacity: 0.75;
+}
+.sh-kart h3 {
+  font-size: clamp(40px, 4vw, 60px);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+}
+.sh-kart p {
+  margin-top: 12px;
+  max-width: 28ch;
+  opacity: 0.8;
+}
+.sh-kart .alt-satir {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  font-family: var(--sh-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sh-kart .ok {
+  font-family: inherit;
+  font-size: 28px;
+  line-height: 1;
+  transition: transform 0.35s cubic-bezier(0.34, 1.32, 0.44, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sh-kart:hover {
+    transform: translateY(-12px) rotate(-1.2deg);
+  }
+  .sh-kart:hover .ok {
+    transform: translate(4px, -4px);
+  }
+}
+@media (max-width: 760px) {
+  .sh-serit {
+    height: auto !important;
+  }
+  .sh-serit .sh-sahne {
+    position: static;
+    height: auto;
+    padding: 96px 0 72px;
+  }
+  .sh-ray {
+    flex-direction: column;
+    transform: none !important;
+  }
+  .sh-ray-baslik,
+  .sh-kart {
+    width: auto;
+  }
+  .sh-ray-baslik {
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  .sh-kart {
+    min-height: 300px;
+  }
+}
+
+/* ── Kişi: daire büyüyüp ekranı doldurur ─────────────────────── */
+.sh-kisi {
+  height: 240vh;
+  position: relative;
+}
+.sh-kisi .sh-sahne {
+  display: grid;
+  place-items: center;
+}
+.sh-kisi .foto {
+  position: absolute;
+  inset: 0;
+  background: center 30% / cover no-repeat;
+  clip-path: circle(calc(7% + var(--p, 0) * 85%) at 50% 50%);
+  filter: grayscale(calc(1 - var(--p, 0))) brightness(calc(1 - var(--p, 0) * 0.58));
+}
+.sh-kisi .yazi {
+  position: relative;
+  text-align: center;
+  color: #fff;
+  opacity: calc((var(--p, 0) - 0.32) * 3.2);
+  transform: translate3d(0, calc((1 - min(1, var(--p, 0) * 1.5)) * 50px), 0);
+}
+.sh-kisi .aka {
+  font-family: var(--sh-mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+.sh-kisi h2 {
+  margin: 8px 0 0;
+  font-size: clamp(58px, 11vw, 180px);
+  font-weight: 900;
+  letter-spacing: -0.075em;
+  line-height: 0.84;
+}
+.sh-kisi p {
+  max-width: 34ch;
+  margin: 16px auto 0;
+  font-size: clamp(17px, 1.8vw, 21px);
+  opacity: 0.86;
+}
+.sh-baglar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 28px 0 0;
+  padding: 0 16px;
+  list-style: none;
+}
+.sh-baglar a {
+  display: block;
+  padding: 10px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-radius: 999px;
+  font-size: 15px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:
+    background-color 0.25s var(--sh-ease),
+    color 0.25s var(--sh-ease);
+}
+.sh-baglar a:hover {
+  background: #fff;
+  color: #000;
+}
+
+/* ── Son: ters renk, tek soru ───────────────────────────────── */
+.sh-son {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(100px, 16vh, 180px) clamp(16px, 5vw, 72px) 28px;
+  color: var(--sh-ters-metin);
+}
+.sh-son .soru {
+  font-size: clamp(52px, 10.5vw, 176px);
+  font-weight: 900;
+  letter-spacing: -0.075em;
+  line-height: 0.88;
+}
+.sh-son .soru a {
+  background: linear-gradient(currentColor, currentColor) 0 96% / 0 0.07em no-repeat;
+  transition: background-size 0.6s var(--sh-ease);
+}
+.sh-son .soru a:hover {
+  background-size: 100% 0.07em;
+}
+.sh-son .soru .k {
+  display: block;
+  color: var(--sh-ters-soluk, currentColor);
+  opacity: 0.45;
+}
+.sh-son .mail {
+  display: inline-block;
+  margin-top: 28px;
+  font-family: var(--sh-mono);
+  font-size: clamp(15px, 1.4vw, 18px);
+}
+.sh-son .taban {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 80px;
+  padding-top: 18px;
+  border-top: 1px solid currentColor;
+  font-size: 13px;
+  opacity: 0.7;
+}
+.sh-son .taban nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.sh-son .taban a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Gözle görünen odak: blend katmanının altında da seçilsin */
+.sh a:focus-visible,
+.sh button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* ── Hareket azaltılmış: her şey yerinde, kaydırma düz ───────── */
+@media (prefers-reduced-motion: reduce) {
+  .sh-giris,
+  .sh-bolum,
+  .sh-kisi {
+    height: auto;
+  }
+  .sh-giris .sh-sahne,
+  .sh-bolum .sh-sahne,
+  .sh-kisi .sh-sahne {
+    position: relative;
+    height: auto;
+    min-height: 100svh;
+  }
+  .sh-bolum .sh-sahne {
+    padding: 120px 0;
+  }
+  .sh-dev {
+    transform: none;
+  }
+  .sh-dev .h > span,
+  .sh-dev .n,
+  .sh-giris .kaydir {
+    animation: none;
+  }
+  .sh-tul {
+    display: none;
+  }
+  .sh-tel {
+    transform: none;
+  }
+  .sh-bolum .arka {
+    opacity: 0.6;
+    transform: translate3d(0, -50%, 0);
+  }
+  .sh-bilgi {
+    opacity: 1;
+    transform: none;
+  }
+  .sh-kisi .foto {
+    clip-path: none;
+    filter: grayscale(0.2) brightness(0.45);
+  }
+  .sh-kisi .yazi {
+    opacity: 1;
+    transform: none;
+  }
+  .sh-zemin {
+    transition: none;
+  }
+}

@@ -17,6 +17,8 @@ export type Link = {
   featured?: boolean
   /** önizlemesiz, tam genişlikte ince satır */
   span?: boolean
+  /** sahnedeki servis kartının zemini ve yazı rengi */
+  card?: { bg: string; fg: string }
 }
 
 export type Person = {
@@ -43,6 +45,8 @@ export type App = {
   tags: string[]
   /** kartın rim/ark rengi: uygulamanın kendi rengi (index.css --c-*) */
   accent: string
+  /** sahne bölümünün tam ekran zemini ve yazı rengi */
+  stage: { bg: string; fg: string; line?: string }
 }
 
 export const apps: App[] = [
@@ -56,6 +60,7 @@ export const apps: App[] = [
     tint: 'radial-gradient(120% 90% at 50% 0%, #15523f, #0b3b2e 55%, #062419)',
     tags: ['Android', 'Galaxy Watch', 'Widget'],
     accent: 'var(--c-ezan)',
+    stage: { bg: '#0b3b2e', fg: '#eaf6f0' },
   },
   {
     name: 'StudyTrack',
@@ -67,6 +72,7 @@ export const apps: App[] = [
     tint: 'radial-gradient(120% 90% at 50% 0%, #e3efe7, #cde0d4 60%, #a9ccb7)',
     tags: ['Android', 'Wear OS', 'Web'],
     accent: 'var(--c-study)',
+    stage: { bg: '#cde0d4', fg: '#0d2418', line: 'rgba(13,36,24,.24)' },
   },
   {
     name: 'Aktaş Fit',
@@ -78,6 +84,7 @@ export const apps: App[] = [
     tint: 'radial-gradient(120% 90% at 50% 0%, #4a1414, #2a0b0b 55%, #120505)',
     tags: ['Android', 'Yapay zekâ', 'Widget'],
     accent: 'var(--c-fit)',
+    stage: { bg: '#2a0b0b', fg: '#fbeaea' },
   },
 ]
 
@@ -88,6 +95,7 @@ export const services: Link[] = [
     href: 'https://mail.akts.tr',
     icon: 'mail',
     accent: 'var(--c-mailapp)',
+    card: { bg: '#1a5fd6', fg: '#ffffff' },
     featured: true,
   },
   {
@@ -96,6 +104,7 @@ export const services: Link[] = [
     href: 'https://blankreel.com',
     icon: 'blankreel',
     accent: 'var(--c-blankreel)',
+    card: { bg: '#e4e4e7', fg: '#0a0a0a' },
   },
   {
     name: 'n8n',
@@ -103,6 +112,7 @@ export const services: Link[] = [
     href: 'https://n8n.akts.tr',
     icon: 'n8n',
     accent: 'var(--c-n8n)',
+    card: { bg: '#ea4b71', fg: '#ffffff' },
   },
 ]
 
