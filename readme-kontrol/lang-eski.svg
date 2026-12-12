@@ -1,0 +1,50 @@
+<svg width="300" height="240" viewBox="0 0 300 240"
+     xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Most used languages">
+  <style>
+    .b { font: 600 16px 'Segoe UI', Ubuntu, sans-serif; fill: #ff5b4a }
+    .e { font: 500 13px 'Segoe UI', Ubuntu, sans-serif; fill: #c9d1d9 }
+    .d { font: 700 13px 'Segoe UI', Ubuntu, sans-serif; fill: #ff8a7a }
+    .k { font: 400 11px 'Segoe UI', Ubuntu, sans-serif; fill: #8b949e }
+    /* Kartlar yüklenirken belirsin — hepsi aynı anda parlıyor */
+    .g { opacity: 0; animation: ac .6s ease forwards }
+    @keyframes ac { to { opacity: 1 } }
+  </style>
+  <rect x="1" y="1" width="298" height="238" rx="12"
+        fill="#0d1117" stroke="#1f2733" />
+  <text x="24" y="34" class="b">Most used languages</text>
+  <clipPath id="yuvarlak"><rect x="24" y="52" width="252" height="8" rx="4" /></clipPath>
+     <g clip-path="url(#yuvarlak)">
+       <rect x="24" y="52" width="252" height="8" fill="#1f2733" />
+       <rect x="24.0" y="52" width="116.3" height="8" fill="#e34c26" /><rect x="140.3" y="52" width="51.3" height="8" fill="#3178c6" /><rect x="191.6" y="52" width="31.5" height="8" fill="#663399" /><rect x="223.1" y="52" width="28.1" height="8" fill="#3572A5" /><rect x="251.3" y="52" width="15.7" height="8" fill="#f1e05a" /><rect x="266.9" y="52" width="4.8" height="8" fill="#b07219" />
+     </g>
+     <g class="g" style="animation-delay:0ms">
+      <circle cx="29" cy="82" r="5" fill="#e34c26" />
+      <text x="42" y="86" class="e">HTML</text>
+      <text x="132" y="86" class="k" text-anchor="end">46.2%</text>
+    </g>
+<g class="g" style="animation-delay:70ms">
+      <circle cx="161" cy="82" r="5" fill="#3178c6" />
+      <text x="174" y="86" class="e">TypeScript</text>
+      <text x="264" y="86" class="k" text-anchor="end">20.3%</text>
+    </g>
+<g class="g" style="animation-delay:140ms">
+      <circle cx="29" cy="106" r="5" fill="#663399" />
+      <text x="42" y="110" class="e">CSS</text>
+      <text x="132" y="110" class="k" text-anchor="end">12.5%</text>
+    </g>
+<g class="g" style="animation-delay:210ms">
+      <circle cx="161" cy="106" r="5" fill="#3572A5" />
+      <text x="174" y="110" class="e">Python</text>
+      <text x="264" y="110" class="k" text-anchor="end">11.2%</text>
+    </g>
+<g class="g" style="animation-delay:280ms">
+      <circle cx="29" cy="130" r="5" fill="#f1e05a" />
+      <text x="42" y="134" class="e">JavaScript</text>
+      <text x="132" y="134" class="k" text-anchor="end">6.2%</text>
+    </g>
+<g class="g" style="animation-delay:350ms">
+      <circle cx="161" cy="130" r="5" fill="#b07219" />
+      <text x="174" y="134" class="e">Java</text>
+      <text x="264" y="134" class="k" text-anchor="end">1.9%</text>
+    </g>
+</svg>
