@@ -1,6 +1,15 @@
 # Durum — akts-landing
 
-Güncelleme: 2026-10-22 | Son araç: claude
+Güncelleme: 2026-12-12 | Son araç: claude
+
+## 2026-12-12 — yeniden tasarım (DAL `yeniden-tasarim`, CANLI DEĞİL, claude)
+
+Eymen sesli aramada "baştan, scroll animasyonlu" yeniden tasarım istedi. Yalnız `yeniden-tasarim` dalında; main'e birleştirme/yayın Eymen'in onayını bekliyor.
+- `src/lib/scroll.ts`: tek pasif scroll dinleyicisi + rAF, öğeye `--p` (0..1) yazar; kipler pin/pass/leave. `useReveal` IO ile `.is-in`. Hareket azaltılmışsa motor çalışmaz.
+- `Hero.tsx`: tam ekran açılış, kaydırınca `.hero-inner` küçülüp solar. Sayılar CountUp.
+- `AppStage.tsx` (md+): uzun bölüm + sticky sahne, telefonlar deste gibi sırayla öne geçer, panel rengi ve künye değişir, noktalar ilgili yere kaydırır. Dar ekranda ve reduced-motion'da `.app-grid` (AppShowcase) gösterilir.
+- `Reveal.tsx`: `Reveal` + `SectionHead` (kaydırdıkça çizilen çizgi).
+- CSS en altta "Kaydırma hikâyesi" bloğu. Yeni renk/eğri/radius yok; Aurora tek "an".
 
 ## 2026-10-27 — akts.tr/demo (CANLI, claude)
 
