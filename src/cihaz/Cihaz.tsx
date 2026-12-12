@@ -153,10 +153,35 @@ function Krom() {
   )
 }
 
+/* Android ekranı: görüntüde durum çubuğu yoksa ekranın üst rengini alan bir çubuk eklenir */
+function Ekran({ app, alt, className, lazy }: { app: App; alt: string; className?: string; lazy?: boolean }) {
+  const [ust, yazi] = app.durum ?? []
+  return (
+    <div
+      className={`cz-sayfa${app.durum ? ' has-durum' : ''}${className ? ` ${className}` : ''}`}
+      style={app.durum ? { ['--cz-ust' as string]: ust, ['--cz-dy' as string]: yazi } : undefined}
+    >
+      {app.durum && (
+        <div className="cz-durum" aria-hidden="true">
+          <span>9:41</span>
+          <span>
+            <svg viewBox="0 0 16 12"><path d="M8 11.5 .6 4.1a10.5 10.5 0 0 1 14.8 0z" /></svg>
+            <svg viewBox="0 0 16 12"><path d="M15 1v10h-2.4V1zM11 4v7H8.6V4zM7 6.5V11H4.6V6.5zM3 9v2H.6V9z" /></svg>
+            <svg viewBox="0 0 10 16"><path d="M3 0h4v1.5h1.5c.8 0 1.5.7 1.5 1.5v11.5c0 .8-.7 1.5-1.5 1.5h-7C.7 16 0 15.3 0 14.5V3c0-.8.7-1.5 1.5-1.5H3z" /></svg>
+          </span>
+        </div>
+      )}
+      <img src={app.shot} alt={alt} loading={lazy ? 'lazy' : undefined} decoding="async" />
+    </div>
+  )
+}
+
 function Telefon({ app, className }: { app: App; className?: string }) {
   return (
     <div className={`cz-tel${className ? ` ${className}` : ''}`}>
-      <img src={app.shot} alt={`${app.name} uygulamasının ekranı`} loading="lazy" decoding="async" />
+      <div className="cz-tel-ekran">
+        <Ekran app={app} alt={`${app.name} uygulamasının ekranı`} lazy />
+      </div>
     </div>
   )
 }
@@ -270,15 +295,16 @@ function Uygulamalar() {
           <div className="cz-sabit-ic" style={{ ['--parilti' as string]: apps[aktif]?.stage.glow }}>
             <div className="cz-parilti" />
             <div className="cz-tel">
-              {apps.map((app, i) => (
-                <img
-                  key={app.name}
-                  src={app.shot}
-                  alt=""
-                  decoding="async"
-                  className={i < aktif ? 'is-once' : i === aktif ? 'is-aktif' : undefined}
-                />
-              ))}
+              <div className="cz-tel-ekran">
+                {apps.map((app, i) => (
+                  <Ekran
+                    key={app.name}
+                    app={app}
+                    alt=""
+                    className={i < aktif ? 'is-once' : i === aktif ? 'is-aktif' : undefined}
+                  />
+                ))}
+              </div>
             </div>
             <div className="cz-sayac">
               {apps.map((app, i) => (

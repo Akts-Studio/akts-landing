@@ -47,6 +47,8 @@ export type App = {
   accent: string
   /** sahne bölümünün tam ekran zemini ve yazı rengi */
   stage: { bg: string; fg: string; line?: string; glow: string }
+  /** ekran görüntüsünde durum çubuğu yoksa: çubuğun zemini ve yazı rengi */
+  durum?: [string, string]
 }
 
 export const apps: App[] = [
@@ -69,6 +71,7 @@ export const apps: App[] = [
     href: 'https://studytrack.tr',
     icon: 'study',
     shot: '/shots/studytrack.jpg',
+    durum: ['#cce0d4', '#16241b'],
     tint: 'radial-gradient(120% 90% at 50% 0%, #e3efe7, #cde0d4 60%, #a9ccb7)',
     tags: ['Android', 'Wear OS', 'Web'],
     accent: 'var(--c-study)',
@@ -81,6 +84,7 @@ export const apps: App[] = [
     href: 'https://fit.akts.tr',
     icon: 'fit',
     shot: '/shots/aktasfit.jpg?v=2',
+    durum: ['#0b0b0b', '#f5f5f7'],
     tint: 'radial-gradient(120% 90% at 50% 0%, #4a1414, #2a0b0b 55%, #120505)',
     tags: ['Android', 'Yapay zekâ', 'Widget'],
     accent: 'var(--c-fit)',

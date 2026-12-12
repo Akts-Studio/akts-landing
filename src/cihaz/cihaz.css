@@ -123,21 +123,53 @@
 @media (prefers-reduced-motion: reduce) { .cz-pil, .cz-krom-menu, .cz-krom-menu nav a, .cz-menu-btn i { transition: none !important; } }
 
 /* ── Telefon ── */
+/* Android telefon: grafit çerçeve, yan tuşlar, delikli kamera; boyutların hepsi telefon yüksekliğine bağlı */
 .cz-tel {
-  position: relative; height: var(--cz-tel-h); aspect-ratio: 9 / 20;
-  border-radius: calc(var(--cz-tel-h) * 0.085);
-  background: #000; overflow: hidden;
+  position: relative; height: var(--cz-tel-h); aspect-ratio: 9 / 19.6;
+  padding: calc(var(--cz-tel-h) * 0.012);
+  border-radius: calc(var(--cz-tel-h) * 0.064);
+  background: linear-gradient(145deg, #5b5c62, #232428 28%, #3a3b40 62%, #1a1b1e);
   box-shadow:
-    0 0 0 calc(var(--cz-tel-h) * 0.014) #1c1c1e,
-    0 0 0 calc(var(--cz-tel-h) * 0.017) #3a3a3c,
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 calc(var(--cz-tel-h) * 0.005) rgba(0, 0, 0, 0.55),
     0 40px 80px -30px rgba(0, 0, 0, 0.55),
     0 18px 36px -18px rgba(0, 0, 0, 0.45);
 }
-.cz-tel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cz-tel::after { /* camın üst kenarına düşen ışık */
-  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), transparent 32%);
+.cz-tel::before, .cz-tel::after { /* güç ve ses tuşları */
+  content: ''; position: absolute; right: calc(var(--cz-tel-h) * -0.004); width: calc(var(--cz-tel-h) * 0.006);
+  border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #4b4d53, #2a2b2f);
 }
+.cz-tel::before { top: 19%; height: 7%; }
+.cz-tel::after { top: 29.5%; height: 13%; }
+.cz-tel-ekran {
+  position: relative; height: 100%; overflow: hidden; isolation: isolate;
+  border-radius: calc(var(--cz-tel-h) * 0.052); background: #000;
+}
+.cz-tel-ekran::before { /* delikli ön kamera */
+  content: ''; position: absolute; z-index: 3; left: 50%; top: calc(var(--cz-tel-h) * 0.011);
+  width: calc(var(--cz-tel-h) * 0.021); height: calc(var(--cz-tel-h) * 0.021); margin-left: calc(var(--cz-tel-h) * -0.0105);
+  border-radius: 50%; background: radial-gradient(circle at 38% 38%, #2b3445 0 18%, #07080a 46%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.cz-tel-ekran::after { /* camın üst kenarına düşen ışık */
+  content: ''; position: absolute; z-index: 4; inset: 0; pointer-events: none;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03) 26%, transparent 40%);
+}
+.cz-sayfa { position: absolute; inset: 0; background: var(--cz-ust, #000); }
+.cz-sayfa.has-durum { --cz-dc: calc(var(--cz-tel-h) * 0.043); }
+.cz-sayfa img {
+  position: absolute; left: 0; right: 0; bottom: 0; top: var(--cz-dc, 0px);
+  width: 100%; height: calc(100% - var(--cz-dc, 0px)); object-fit: cover; object-position: top;
+}
+.cz-durum {
+  position: absolute; z-index: 1; inset: 0 0 auto; height: var(--cz-dc);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 calc(var(--cz-tel-h) * 0.03); color: var(--cz-dy);
+  font: 600 calc(var(--cz-tel-h) * 0.019) / 1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: 0;
+}
+.cz-durum span:last-child { display: flex; align-items: center; gap: calc(var(--cz-tel-h) * 0.006); }
+.cz-durum svg { height: calc(var(--cz-tel-h) * 0.016); width: auto; fill: currentColor; }
 
 /* ── 1. Açılış: yelpaze açılır ── */
 .cz-acilis { position: relative; height: 230vh; }
@@ -215,9 +247,9 @@ html:not(.booted) .cz-acilis-yazi > *, html:not(.booted) .cz-yelpaze-tel { anima
   transition: background 0.8s var(--cz-ease);
 }
 .cz-sabit .cz-tel { z-index: 1; }
-.cz-sabit .cz-tel img { transition: transform 0.75s var(--cz-ease), opacity 0.75s var(--cz-ease); transform: translateY(100%); }
-.cz-sabit .cz-tel img.is-once { transform: translateY(-14%) scale(0.96); opacity: 0; }
-.cz-sabit .cz-tel img.is-aktif { transform: none; opacity: 1; }
+.cz-sabit .cz-sayfa { transition: transform 0.75s var(--cz-ease), opacity 0.75s var(--cz-ease); transform: translateY(100%); }
+.cz-sabit .cz-sayfa.is-once { transform: translateY(-14%) scale(0.96); opacity: 0; }
+.cz-sabit .cz-sayfa.is-aktif { transform: none; opacity: 1; }
 .cz-sayac { display: flex; flex-direction: column; gap: 8px; z-index: 1; }
 .cz-sayac i { width: 4px; height: 18px; border-radius: 4px; background: var(--cz-y3); opacity: 0.4; transition: opacity 0.3s ease, height 0.4s var(--cz-ease); }
 .cz-sayac i.is-aktif { opacity: 1; height: 34px; background: var(--cz-y); }
@@ -344,9 +376,9 @@ html:not(.booted) .cz-acilis-yazi > *, html:not(.booted) .cz-yelpaze-tel { anima
   .cz-acilis-yazi > *, .cz-yelpaze-tel { animation: none; }
   .cz-yelpaze { --e: 1; }
   .cz-yelpaze-ad { --etiket: 1; }
-  .cz-sabit .cz-tel img { transition: opacity 0.3s ease; transform: none; opacity: 0; }
-  .cz-sabit .cz-tel img.is-once { transform: none; opacity: 0; }
-  .cz-sabit .cz-tel img.is-aktif { opacity: 1; }
+  .cz-sabit .cz-sayfa { transition: opacity 0.3s ease; transform: none; opacity: 0; }
+  .cz-sabit .cz-sayfa.is-once { transform: none; opacity: 0; }
+  .cz-sabit .cz-sayfa.is-aktif { opacity: 1; }
   .cz-belir > * { opacity: 1; transform: none; transition: none; }
   .cz-servis { transition: none; }
 }
