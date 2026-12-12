@@ -46,7 +46,7 @@ export type App = {
   /** kartın rim/ark rengi: uygulamanın kendi rengi (index.css --c-*) */
   accent: string
   /** sahne bölümünün tam ekran zemini ve yazı rengi */
-  stage: { bg: string; fg: string; line?: string }
+  stage: { bg: string; fg: string; line?: string; glow: string }
 }
 
 export const apps: App[] = [
@@ -60,7 +60,7 @@ export const apps: App[] = [
     tint: 'radial-gradient(120% 90% at 50% 0%, #15523f, #0b3b2e 55%, #062419)',
     tags: ['Android', 'Galaxy Watch', 'Widget'],
     accent: 'var(--c-ezan)',
-    stage: { bg: '#0b3b2e', fg: '#eaf6f0' },
+    stage: { bg: '#0b3b2e', fg: '#eaf6f0', glow: '#1f9a6e' },
   },
   {
     name: 'StudyTrack',
@@ -72,7 +72,7 @@ export const apps: App[] = [
     tint: 'radial-gradient(120% 90% at 50% 0%, #e3efe7, #cde0d4 60%, #a9ccb7)',
     tags: ['Android', 'Wear OS', 'Web'],
     accent: 'var(--c-study)',
-    stage: { bg: '#cde0d4', fg: '#0d2418', line: 'rgba(13,36,24,.24)' },
+    stage: { bg: '#cde0d4', fg: '#0d2418', line: 'rgba(13,36,24,.24)', glow: '#4cb572' },
   },
   {
     name: 'Aktaş Fit',
@@ -84,7 +84,7 @@ export const apps: App[] = [
     tint: 'radial-gradient(120% 90% at 50% 0%, #4a1414, #2a0b0b 55%, #120505)',
     tags: ['Android', 'Yapay zekâ', 'Widget'],
     accent: 'var(--c-fit)',
-    stage: { bg: '#2a0b0b', fg: '#fbeaea' },
+    stage: { bg: '#2a0b0b', fg: '#fbeaea', glow: '#d23a2e' },
   },
 ]
 
