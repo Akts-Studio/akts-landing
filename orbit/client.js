@@ -68,6 +68,38 @@ let view,
   joining = false,
   restoring = false;
 const isQuest = /OculusBrowser|Quest/i.test(navigator.userAgent);
+const isMobileTouch = () => matchMedia("(pointer:coarse)").matches && !isQuest;
+function enterFullscreen() {
+  if (!isMobileTouch()) return;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  const el = document.documentElement;
+  const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!fn) return;
+  try {
+    const p = fn.call(el);
+    if (p?.catch) {
+      p.catch(() => {
+        addEventListener(
+          "pointerdown",
+          () => {
+            if (s && s.level >= 0 && s.level < stages && !dialog.open) {
+              try {
+                fn.call(el)?.catch?.(() => {});
+              } catch {}
+            }
+          },
+          { once: true },
+        );
+      });
+    }
+  } catch {}
+}
+function exitFullscreen() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    else if (document.webkitFullscreenElement) document.webkitExitFullscreen?.();
+  } catch {}
+}
 const defaults = {
   quality: matchMedia("(pointer:coarse)").matches ? 1 : 1.5,
   effects: 65,
@@ -635,6 +667,7 @@ function render(m) {
           : "Maceraya başla";
   } else if (done) {
     view.session?.end();
+    exitFullscreen();
     $("score").textContent =
       (s.room.tour ? stages - s.room.start : 1) +
       " harita · " +
@@ -655,6 +688,7 @@ function render(m) {
     if (previous?.level !== s.level) $("mission").hidden = !prefs.tips;
     if ((previous?.level == null || previous.level < 0) && prefs.vrMode && canVR)
       autoVR();
+    if (previous?.level == null || previous.level < 0) enterFullscreen();
     $("mission").textContent = amGhost
       ? "Hayalet oldun! VR’da baktığın yöne uç, PC’de Space yukarı / Shift aşağı."
       : objective(s);
@@ -815,7 +849,10 @@ $("mic").onclick = async () => {
     $("mic").disabled = false;
   }
 };
-$("start").onclick = () => send({ act: "start" });
+$("start").onclick = () => {
+  enterFullscreen();
+  send({ act: "start" });
+};
 $("copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(location.href);
@@ -827,6 +864,7 @@ $("copy").onclick = async () => {
 $("exit").onclick = () => show("leave");
 $("confirmExit").onclick = $("again").onclick = () => {
   leaving = true;
+  exitFullscreen();
   send({ act: "leave" });
   sessionStorage.removeItem("pilot-" + code);
   location.replace(location.pathname);

@@ -1402,17 +1402,21 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const fx = pPos ? pPos[0] : spawn(actor)[0];
       const fz = pPos ? pPos[2] : spawn(actor)[1];
       spawnSplash(fx, 0.15, fz, maps[s.level].theme, isVoid);
-      if (actor === s.me && !fallSeq) {
-        fallSeq = {
-          at: Date.now(),
-          actor,
-          x: fx,
-          z: fz,
-          y: jumpY,
-          yaw,
-          isVoid,
-          personal: true,
-        };
+      if (actor === s.me) {
+        if (fallSeq) {
+          fallSeq.personal = true;
+        } else {
+          fallSeq = {
+            at: Date.now(),
+            actor,
+            x: fx,
+            z: fz,
+            y: jumpY,
+            yaw,
+            isVoid,
+            personal: true,
+          };
+        }
       }
     }
     if (s && s.game?.lost && !prevLost && active) {
@@ -2161,8 +2165,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
           );
           camera.lookAt(fallSeq.x, Math.max(-5.5, dropY + 0.6), fallSeq.z);
         }
-        // If only 1 personal heart was lost (not full team game over), respawn at start after 1.35s!
-        if (fallSeq.personal && elapsed >= 1.35 && !state?.game?.lost) {
+        // If only 1 personal heart was lost (not full team game over), respawn at start after 1.35s (with 2.1s safety fallback)!
+        if (!state?.game?.lost && ((fallSeq.personal && elapsed >= 1.35) || elapsed >= 2.1)) {
           center();
         }
       } else if (amGhost && !state?.game?.lost) {
