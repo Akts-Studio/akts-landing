@@ -23,7 +23,7 @@ async function until(fn) {
   throw Error("Timeout " + fn);
 }
 async function join(code = "", token) {
-  const ws = new WebSocket(url, { origin: "https://akts.tr" });
+  const ws = new WebSocket(url, { origin: "https://yorunge.akts.tr" });
   const p = { ws, send: (m) => ws.send(JSON.stringify(m)) };
   ws.on("message", (raw) => {
     const m = JSON.parse(raw);

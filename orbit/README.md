@@ -10,4 +10,4 @@ Sculta 0.4.6 ile model üretmek için `python3 orbit/models/weaver.py` ve her mo
 
 ## Yayın
 
-Mevcut akts.tr Actions yayını statik dosyalarla Node paketini birlikte gönderir. Node hizmeti yalnız 127.0.0.1:8876 üzerinde çalışır. Nginx /yorunge/ws yolunu iletir, relay.cjs için HTTP erişimini kapatır. Canlı sunucu testini `GAME_URL=wss://akts.tr/yorunge/ws npm test` ile çalıştır. Oyun süreci yeniden başladığında odalar kapanır. WebRTC sesi eşler arasındadır. Mikrofon varsayılan olarak kapalıdır. TURN olmadan bazı ağlarda ses bağlantısı kurulamayabilir.
+Mevcut akts.tr Actions yayını statik dosyalarla Node paketini birlikte gönderir. Node hizmeti yalnız 127.0.0.1:8876 üzerinde çalışır. Nginx /yorunge/ws yolunu iletir, relay.cjs için HTTP erişimini kapatır. Canlı sunucu testini `GAME_URL=wss://yorunge.akts.tr/yorunge/ws npm test` ile çalıştır. Oyun süreci yeniden başladığında odalar kapanır. WebRTC sesi eşler arasındadır. Mikrofon varsayılan olarak kapalıdır. TURN olmadan bazı ağlarda ses bağlantısı kurulamayabilir.

@@ -9,7 +9,7 @@ const wss = new WebSocketServer({
   maxPayload: 16384,
   perMessageDeflate: false,
   verifyClient: ({ origin }) =>
-    origin === "https://akts.tr" ||
+    origin === "https://akts.tr" || origin === "https://yorunge.akts.tr" ||
     (!process.env.LIVE &&
       (!origin || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))),
 });
