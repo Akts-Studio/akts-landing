@@ -1,91 +1,300 @@
 <!doctype html>
-<html lang="tr" class="dark" data-theme="akts">
+<html lang="tr">
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   />
-  <title>Yörünge · AKTS Studio</title>
-  <link rel="stylesheet" href="akts.css" /><link
-    rel="stylesheet"
-    href="style.css"
-  />
+  <title>Yörünge • Gökyüzünden Kaçış</title>
+  <meta name="theme-color" content="#66cde7" />
+  <link rel="stylesheet" href="style.css" />
   <body>
     <canvas id="world"></canvas>
-    <div id="shade"></div>
     <header>
-      <b
-        ><svg
-          viewBox="0 0 40 40"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <circle cx="20" cy="20" r="12" />
-          <ellipse
-            cx="20"
-            cy="20"
-            rx="21"
-            ry="6"
-            transform="rotate(-35 20 20)"
-          />
-          <circle cx="31" cy="10" r="3" fill="currentColor" />
-        </svg>
-        AKTS <span>STUDIO</span></b
-      >
+      <button id="profile">
+        <i data-lucide="circle-user-round"></i
+        ><span id="profileName">Giriş yap</span>
+      </button>
       <nav>
-        <button id="mic">Mikrofon kapalı</button
-        ><button id="vr" hidden>VR’a gir</button
-        ><button id="exit" hidden>Ayrıl</button>
+        <button id="mic" hidden aria-label="Mikrofonu aç" title="Mikrofonu aç">
+          <i data-lucide="mic-off"></i>
+        </button>
+        <button id="vr" hidden><i data-lucide="glasses"></i>VR’a gir</button>
+        <button
+          data-page="help"
+          aria-label="Nasıl oynanır?"
+          title="Nasıl oynanır?"
+        >
+          <i data-lucide="book-open"></i>
+        </button>
+        <button data-page="settings" aria-label="Ayarlar" title="Ayarlar">
+          <i data-lucide="settings"></i>
+        </button>
+        <button id="exit" hidden aria-label="Odadan ayrıl" title="Odadan ayrıl">
+          <i data-lucide="log-out"></i>
+        </button>
       </nav>
     </header>
     <main id="home">
-      <small>ÇEVRİM İÇİ &nbsp; / &nbsp; 2–4 OYUNCU</small>
-      <h1>YÖRÜNGE</h1>
-      <p>
-        Güneş kayboldu. Sekiz adanın sırlarını birlikte çözün, gökyüzüne ışığı
-        geri getirin.
-      </p>
-      <label for="nick">KAŞİF ADI</label
-      ><input
-        id="nick"
-        maxlength="14"
-        placeholder="Adını yaz"
-        autocomplete="nickname"
-      />
-      <button class="gold" id="create">Oda kur <span>↗</span></button>
-      <div class="row">
-        <input
-          id="code"
-          placeholder="Oda kodu"
-          aria-label="Oda kodu"
-          maxlength="5"
-        /><button id="join">Katıl →</button>
+      <h1 aria-label="Yörünge">
+        <svg viewBox="0 0 570 174" role="img" aria-label="Yörünge">
+          <defs>
+            <path id="curve" d="M28 138 Q285 68 542 138" />
+            <text
+              id="mark"
+              text-anchor="middle"
+              font-size="116"
+              font-weight="800"
+            >
+              <textPath
+                href="#curve"
+                startOffset="50%"
+                textLength="495"
+                lengthAdjust="spacingAndGlyphs"
+              >
+                YÖRÜNGE
+              </textPath>
+            </text>
+          </defs>
+          <g stroke-linejoin="round" stroke="#19354b">
+            <use href="#mark" y="10" stroke-width="19" />
+            <use href="#mark" stroke-width="19" />
+            <use
+              href="#mark"
+              y="6"
+              stroke-width="6"
+              stroke="#d16a21"
+              fill="#d16a21"
+            />
+            <use
+              href="#mark"
+              stroke-width="5"
+              stroke="#fff0a7"
+              fill="#fff0a7"
+            />
+            <use href="#mark" y="2" stroke="none" fill="#ffcf49" />
+          </g>
+          <path
+            d="M14 28q4 17 17 19Q17 50 14 65 11 49 0 47q12-3 14-19M534 15q4 21 22 25-18 4-22 25-4-20-22-25 18-4 22-25"
+            fill="#fffada"
+            stroke="#19354b"
+            stroke-width="4"
+          />
+        </svg>
+      </h1>
+      <div class="actions">
+        <button data-page="create" class="primary">
+          <i data-lucide="flag"></i>Oda kur
+        </button>
+        <button data-page="join">
+          <i data-lucide="door-open"></i>Odaya katıl
+        </button>
+        <button data-page="rooms">
+          <i data-lucide="compass"></i>Açık odalar
+        </button>
       </div>
     </main>
-    <main id="lobby" hidden>
-      <small>DAVET KODU</small>
-      <h2 id="room"></h2>
-      <button id="copy">Davet bağlantısını kopyala</button>
+    <section id="lobby" class="paper window" hidden>
+      <h2>Takımın</h2>
+      <button id="copy" title="Davet bağlantısını kopyala">
+        <strong id="room"></strong><i data-lucide="copy"></i>
+      </button>
+      <p id="roomInfo"></p>
       <div id="people"></div>
-      <button id="start" class="gold">Başlat</button>
-      <p id="wait"></p>
-    </main>
-    <div id="game" hidden>
-      <div id="hud"></div>
-      <div id="keys">
-        WASD · Yürü　 Sürükle · Bak　 1–6 · Seç　 Boşluk · İlet　 R · Merkez
-      </div>
-      <button id="center">Merkez</button>
-    </div>
-    <main id="end" hidden>
-      <small>8 / 8 &nbsp; · &nbsp; SEFER TAMAMLANDI</small>
-      <h2>Güneş döndü.</h2>
+      <button id="start" class="primary">Maceraya başla</button>
+    </section>
+    <section id="game" hidden>
+      <button id="goal">
+        <i data-lucide="map"></i><span id="chapter"></span>
+      </button>
+      <div id="mission" hidden></div>
+      <div id="stick"><div></div></div>
+      <button id="use" class="primary" hidden>
+        <i data-lucide="hand"></i><span></span>
+      </button>
+      <button id="center" title="Başlangıca dön" aria-label="Başlangıca dön">
+        <i data-lucide="rotate-ccw"></i>
+      </button>
+    </section>
+    <section id="end" class="paper window" hidden>
+      <h2>Kaçtınız!</h2>
       <p id="score"></p>
-      <button class="gold" id="again">Yeni sefer</button>
-    </main>
-    <footer id="footer">
-      PC &nbsp; + &nbsp; QUEST VR <span>01 — 08 &nbsp; / &nbsp; İLK IŞIK</span>
-    </footer>
+      <button id="again" class="primary">Ana menü</button>
+    </section>
+    <dialog id="dialog" class="paper">
+      <button id="close" aria-label="Kapat"><i data-lucide="x"></i></button>
+      <section id="create" hidden>
+        <h2>Oda kur</h2>
+        <form id="setup">
+          <label>Başlangıç haritası<select id="map"></select></label>
+          <div class="split">
+            <label
+              >Kişi sınırı<select id="limit">
+                <option>2</option>
+                <option>3</option>
+                <option selected>4</option>
+              </select></label
+            >
+            <label
+              >Görünürlük<select id="visibility">
+                <option value="private">Kodla giriş</option>
+                <option value="public">Herkese açık</option>
+              </select></label
+            >
+          </div>
+          <label
+            >Oyun biçimi<select id="mode">
+              <option value="tour">Macera · Sonuna kadar</option>
+              <option value="single">Tek harita</option>
+            </select></label
+          >
+          <label class="toggle"
+            >Sesli sohbet<input type="checkbox" id="enableVoice" checked
+          /></label>
+          <label class="toggle"
+            >Nesneleri işaretle<input type="checkbox" id="hints" checked
+          /></label>
+          <button class="primary">Odayı oluştur</button>
+        </form>
+      </section>
+      <section id="join" hidden>
+        <h2>Odaya katıl</h2>
+        <form id="enter">
+          <label
+            >Oda kodu<input
+              id="code"
+              maxlength="5"
+              required
+              minlength="5"
+              placeholder="ABCDE"
+              autocomplete="off"
+          /></label>
+          <button class="primary">Katıl</button>
+        </form>
+      </section>
+      <section id="rooms" hidden>
+        <h2>Açık odalar</h2>
+        <div id="list"></div>
+        <button id="refresh"><i data-lucide="refresh-cw"></i>Yenile</button>
+      </section>
+      <section id="account" hidden>
+        <h2 id="accountTitle">Giriş yap</h2>
+        <div id="google">
+          <p>
+            Google ile giriş yaparak bitirdiğin haritaları diğer cihazlarında da
+            gör.
+          </p>
+          <div id="googleButton">Google girişi henüz etkin değil.</div>
+        </div>
+        <div id="signed" hidden>
+          <form id="rename">
+            <label
+              >Kullanıcı adı<input
+                id="user"
+                autocomplete="off"
+                required
+                minlength="3"
+                maxlength="16"
+            /></label>
+            <p id="cooldown"></p>
+            <button id="saveName" class="primary">Adı kaydet</button>
+          </form>
+          <h3>Tamamlanan haritalar</h3>
+          <p id="progress"></p>
+          <button id="logout">Çıkış yap</button>
+        </div>
+        <div id="guest">
+          <label
+            >Misafir adı<input
+              id="nick"
+              maxlength="14"
+              placeholder="Gezgin" /></label
+          ><button id="saveGuest">Misafir olarak devam et</button>
+        </div>
+      </section>
+      <section id="settings" hidden>
+        <h2>Ayarlar</h2>
+        <div class="tabs">
+          <button data-tab="sound">Ses</button
+          ><button data-tab="video">Görüntü</button
+          ><button data-tab="input">Kontrol</button>
+        </div>
+        <div id="sound">
+          <label
+            >Oyun efektleri<input
+              type="range"
+              id="effects"
+              min="0"
+              max="100" /></label
+          ><label
+            >Takım sesi<input
+              id="volume"
+              type="range"
+              min="0"
+              max="100" /></label
+          ><label class="toggle"
+            >Konumsal ses<input id="spatial" type="checkbox"
+          /></label>
+        </div>
+        <div id="video" hidden>
+          <label
+            >Grafik kalitesi<select id="quality">
+              <option value="1">Akıcı</option>
+              <option value="1.5">Dengeli</option>
+              <option value="2">Yüksek</option>
+            </select></label
+          ><label class="toggle"
+            >Hareketi azalt<input id="reduced" type="checkbox" /></label
+          ><label class="toggle"
+            >Görev metni<input id="tips" type="checkbox"
+          /></label>
+        </div>
+        <div id="input" hidden>
+          <label
+            >Bakış hassasiyeti<input
+              id="sense"
+              type="range"
+              min="15"
+              max="100" /></label
+          ><label class="toggle"
+            >Dikey bakışı ters çevir<input id="invert" type="checkbox" /></label
+          ><label
+            >VR dönüş açısı<select id="turn">
+              <option>15</option>
+              <option>30</option>
+              <option>45</option>
+            </select></label
+          >
+        </div>
+        <button id="defaults">Varsayılana dön</button>
+      </section>
+      <section id="help" hidden>
+        <h2>Nasıl oynanır?</h2>
+        <p>
+          Bir oda kurup kodunu arkadaşlarına gönder. Her haritada birlikte yolu
+          açın. Geçitten herkes çıktığında ilerlersiniz.
+        </p>
+        <h3>Bilgisayar</h3>
+        <p>
+          WASD ile yürü, sürükleyerek bak. Nesneye yaklaşınca E’ye veya
+          ekrandaki düğmeye bas.
+        </p>
+        <h3>Telefon</h3>
+        <p>
+          Sol çubukla yürü, sağda kaydırarak bak. Nesnenin yanına geldiğinde
+          işlem düğmesine dokun.
+        </p>
+        <h3>Quest</h3>
+        <p>
+          Oyun başlayınca VR’a gir. Sol çubukla yürü, sağla dön. Yakındayken
+          tetikle etkileşime gir. B ile başlangıca dön.
+        </p>
+      </section>
+      <section id="leave" hidden>
+        <h2>Odadan ayrıl?</h2>
+        <p>Başlamış bir oyuna tekrar katılamazsın.</p>
+        <button id="confirmExit">Ayrıl</button>
+      </section>
+    </dialog>
     <output id="msg" hidden></output>
     <script type="module" src="play.js"></script>
   </body>

@@ -1,4 +1,4 @@
-export function voice(send, notice) {
+export function voice(send, notice, prefs) {
   let ctx, mic, me;
   const peers = new Map();
   let local;
@@ -27,6 +27,7 @@ export function voice(send, notice) {
       p.pc.close();
       p.source?.disconnect();
       p.pan.disconnect();
+      p.gain.disconnect();
       p.audio.srcObject = null;
       peers.delete(id);
     }
@@ -83,7 +84,10 @@ export function voice(send, notice) {
         me < id ? pc.addTransceiver("audio", { direction: "sendrecv" }) : null;
       const p = { pc, pan, tx, audio: new Audio(), queue: [] };
       peers.set(id, p);
-      pan.connect(ctx.destination);
+      p.gain = ctx.createGain();
+      pan.connect(p.gain);
+      p.gain.connect(ctx.destination);
+      adjust();
       if (mic && tx) tx.sender.replaceTrack(mic);
       pc.ontrack = (e) => {
         const stream = new MediaStream([e.track]);
@@ -138,7 +142,7 @@ export function voice(send, notice) {
     if (!p) return;
     for (const k of ["X", "Y", "Z"])
       p.pan["position" + k].setTargetAtTime(
-        v[k.toLowerCase()],
+        prefs.spatial ? v[k.toLowerCase()] : k === "Z" ? -1 : 0,
         ctx.currentTime,
         0.045,
       );
@@ -148,11 +152,25 @@ export function voice(send, notice) {
     const o = ctx.createOscillator(),
       g = ctx.createGain();
     o.frequency.value = f;
-    g.gain.value = 0.09;
+    if (!prefs.effects) return;
+    g.gain.value = 0.0014 * prefs.effects;
     g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.58);
     o.connect(g).connect(ctx.destination);
     o.start();
     o.stop(ctx.currentTime + 0.6);
   }
-  return { volume, unlock, reset, toggle, sync, signal, position, tone };
+  function adjust() {
+    for (const p of peers.values()) p.gain.gain.value = prefs.volume / 100;
+  }
+  return {
+    adjust,
+    volume,
+    unlock,
+    reset,
+    toggle,
+    sync,
+    signal,
+    position,
+    tone,
+  };
 }

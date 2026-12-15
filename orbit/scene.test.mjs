@@ -4,8 +4,8 @@ import { readFile } from "node:fs/promises";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { world } from "./world.js";
-import { createPuzzle } from "./logic.mjs";
-test("GLB animation, controller poses and ray selection across all stages", async () => {
+import { maps, initial } from "./logic.mjs";
+test("GLB animation, controller poses and object interaction across all stages", async () => {
   const noop = () => {};
   const ctx = new Proxy(
     { createRadialGradient: () => ({ addColorStop: noop }) },
@@ -75,35 +75,25 @@ test("GLB animation, controller poses and ray selection across all stages", asyn
     on: true,
     name: "Kaşif " + id,
   }));
-  for (let i = 0; i < 32; i++) {
-    const puzzle = createPuzzle(i, () => 0);
-    const state = {
+  for (let i = 0; i < maps.length; i++) {
+    view.update({
       level: i,
+      me: 1,
       players,
-      me: 0,
-      pilot: 0,
-      guide: 1,
-      rule: puzzle.turns[0].rule,
-      type: puzzle.type,
-      step: 0,
-      total: puzzle.turns.length,
-    };
-    view.update(state);
-    loop(150 + i * 50);
-    for (let k = 1; k <= 6; k++) {
-      const target = new T.Vector3((k - 3.5) * 0.65, 1.07, -2.67).project(cam);
-      assert.ok(Math.abs(target.x) < 1 && Math.abs(target.y) < 1);
-      const event = {
-        clientX: (target.x + 1) * 720,
-        clientY: (1 - target.y) * 450,
-        pointerId: 1,
-      };
-      canvas.onpointerdown(event);
-      canvas.onpointerup(event);
-      assert.equal(picked, k);
-    }
-    view.update({ ...state, me: 1, clue: "2" });
-    loop(172 + i * 50);
+      game: initial(),
+      room: { hints: true },
+    });
+    loop(200 + i * 180);
+    assert.equal(picked, "");
+    const o = maps[i].items[0];
+    cam.parent.position.set(o.x, 0, o.z);
+    loop(255 + i * 180);
+    view.use();
+    assert.equal(packet.act, "use");
+    assert.equal(packet.index, 0);
+    scene.traverseVisible((o) =>
+      assert.ok(o.matrixWorld.elements.every(Number.isFinite)),
+    );
   }
   xr.isPresenting = true;
   for (const [i, g] of grip.entries())

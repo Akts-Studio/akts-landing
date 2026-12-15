@@ -1,6 +1,15 @@
 import { WebSocketServer } from "ws";
 import { randomInt, randomBytes } from "node:crypto";
-import { createPuzzle, stages } from "./logic.mjs";
+import {
+  maps,
+  stages,
+  spawn,
+  initial,
+  interact,
+  walkable,
+  updateBridge,
+} from "./logic.mjs";
+import { account, finish, logout, chooseName, clientId } from "./accounts.mjs";
 const rooms = new Map(),
   alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const wss = new WebSocketServer({
@@ -9,7 +18,8 @@ const wss = new WebSocketServer({
   maxPayload: 16384,
   perMessageDeflate: false,
   verifyClient: ({ origin }) =>
-    origin === "https://akts.tr" || origin === "https://yorunge.akts.tr" ||
+    origin === "https://akts.tr" ||
+    origin === "https://yorunge.akts.tr" ||
     (!process.env.LIVE &&
       (!origin || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))),
 });
@@ -20,63 +30,83 @@ function send(s, data) {
 function online(r) {
   return r.players.filter((p) => p.s);
 }
-function roles(r) {
-  const a = online(r),
-    i = (Math.max(0, r.level) + r.step) % a.length;
-  return [a[i], a[(i + 1) % a.length]];
-}
+
 function broadcast(r, event = "") {
-  const [pilot, guide] = roles(r),
-    t = r.puzzle?.turns[r.step];
-  for (const p of online(r)) {
+  const a = online(r);
+  for (const p of a)
     send(p.s, {
       kind: "state",
       code: r.code,
       me: p.id,
+      host: a[0].id,
+      level: r.level,
+      rev: r.rev,
+      event,
+      room: r.room,
+      game: r.game,
       players: r.players.map((q) => ({
         id: q.id,
         name: q.name,
         on: !!q.s,
-        ready: q.ready,
+        member: !!q.uid,
       })),
-      host: online(r)[0].id,
-      level: r.level,
-      step: r.step,
-      total: r.puzzle?.turns.length,
-      type: r.puzzle?.type,
-      rev: r.rev,
-      pilot: pilot.id,
-      guide: guide.id,
-      rule: t?.rule,
-      clue: p === guide ? t?.clue : undefined,
-      signal: r.signal,
-      errors: r.errors,
-      event,
       elapsed: r.start
         ? Math.floor(((r.end || Date.now()) - r.start) / 1000)
         : 0,
     });
-  }
 }
 function advance(r) {
-  r.step = 0;
-  r.signal = "";
-  r.level++;
-  r.puzzle = r.level < stages ? createPuzzle(r.level, randomInt) : null;
-  if (!r.puzzle) r.end = Date.now();
+  if (r.level >= 0)
+    for (const p of online(r))
+      if (p.uid)
+        try {
+          finish(p.uid, r.level);
+        } catch {
+          send(p.s, { kind: "warning", error: "İlerleme kaydedilemedi." });
+        }
+  r.level = r.level === -1 ? r.room.start : r.room.tour ? r.level + 1 : stages;
+  r.game = initial();
+  r.rev++;
+  for (const p of r.players) {
+    p.pos = spawn(p.id);
+    p.last = Date.now();
+  }
+  if (r.level === stages) r.end = Date.now();
+}
+function bridge(r) {
+  if (!updateBridge(r.level, r.game, online(r))) return;
+  for (const q of online(r))
+    if (!walkable(r.level, r.game, ...q.pos)) {
+      q.pos = spawn(q.id);
+      send(q.s, { kind: "reset" });
+    }
+  broadcast(r, "bridge");
 }
 wss.on("connection", (s) => {
-  let p,
+  let user,
+    busy = false,
+    lastAuth = 0,
+    p,
     r,
     count = 0,
     second = 0;
+  const nonce = randomBytes(20).toString("hex");
+  send(s, { kind: "config", clientId, nonce });
+  const profile = () =>
+    send(s, {
+      kind: "account",
+      name: user.name,
+      next: user.next,
+      completed: user.completed || [],
+      session: user.session,
+    });
   s.alive = true;
   s.on("pong", () => (s.alive = true));
   s.on("error", () => s.terminate());
   function fail(error) {
     send(s, { kind: "error", error });
   }
-  s.on("message", (raw) => {
+  s.on("message", async (raw) => {
     let m;
     try {
       m = JSON.parse(raw);
@@ -91,8 +121,57 @@ wss.on("connection", (s) => {
       second = sec;
     }
     if (++count > 40) return;
+
     if (!p) {
+      if (busy) return;
+      if (["google", "resume", "rename"].includes(m.act)) {
+        if (m.act === "google" && now - lastAuth < 1500)
+          return fail("Tekrar denemek için biraz bekle.");
+        busy = true;
+        try {
+          if (m.act === "rename") {
+            if (!user) return fail("Önce Google ile giriş yap.");
+            Object.assign(user, chooseName(user.id, m.name));
+          } else user = await account(m, nonce);
+          profile();
+        } catch (e) {
+          fail(e.code ? "Hesaba erişilemiyor." : e.message);
+        } finally {
+          busy = false;
+          if (m.act === "google") lastAuth = now;
+        }
+        return;
+      }
+      if (m.act === "logout") {
+        logout(user?.session);
+        user = null;
+        send(s, { kind: "logout" });
+        return;
+      }
+      if (m.act === "list") {
+        send(s, {
+          kind: "list",
+          rooms: [...rooms.values()]
+            .filter(
+              (v) =>
+                v.room.public &&
+                v.level === -1 &&
+                online(v).length &&
+                v.players.length < v.room.limit,
+            )
+            .slice(0, 40)
+            .map((v) => ({
+              code: v.code,
+              host: online(v)[0].name,
+              size: online(v).length,
+              limit: v.room.limit,
+              start: v.room.start,
+            })),
+        });
+        return;
+      }
       if (m.act !== "join") return;
+      if (user && !user.name) return fail("Önce bir kullanıcı adı seç.");
       let code = m.code;
       if (code === "") {
         if (rooms.size >= 500) return fail("Sunucu dolu.");
@@ -106,7 +185,15 @@ wss.on("connection", (s) => {
           code,
           players: [],
           level: -1,
-          step: 0,
+          room: {
+            limit: [2, 3, 4].includes(m.limit) ? m.limit : 4,
+            public: m.public === true,
+            start: Number.isInteger(m.start) && maps[m.start] ? m.start : 0,
+            tour: m.tour !== false,
+            voice: m.voice !== false,
+            hints: m.hints !== false,
+          },
+          game: initial(),
           errors: 0,
           rev: 0,
         });
@@ -115,8 +202,7 @@ wss.on("connection", (s) => {
       if (!r) return fail("Oda bulunamadı.");
       p = r.players.find((q) => q.token === m.token && !q.s);
       if (!p) {
-        if (r.players.length >= 4)
-          return fail("Oda dolu. En fazla 4 kişi katılabilir.");
+        if (r.players.length >= r.room.limit) return fail("Oda dolu.");
         if (r.level >= 0) return fail("Oyun başladı. Başka bir oda kur.");
         let id = 0;
         while (r.players.some((q) => q.id === id)) id++;
@@ -125,17 +211,27 @@ wss.on("connection", (s) => {
             .replace(/[^\p{L}\p{N} _-]/gu, "")
             .trim()
             .slice(0, 14) || "Gezgin";
-        p = { id, name, token: randomBytes(18).toString("hex") };
+        if (user && r.players.some((q) => q.uid === user.id))
+          return fail("Bu hesap zaten odada.");
+        p = {
+          id,
+          name: user?.name || "~" + name + " " + (id + 1),
+          uid: user?.id,
+          pos: spawn(id),
+          token: randomBytes(18).toString("hex"),
+        };
         r.players.push(p);
       }
       p.s = s;
+      p.pos = spawn(p.id);
+      p.generation = (p.generation || 0) + 1;
       r.empty = 0;
       r.rev++;
       send(s, { kind: "welcome", token: p.token, code });
       broadcast(r);
       return;
     }
-    if (m.act === "rtc") {
+    if (m.act === "rtc" && r.room.voice) {
       const peer = online(r).find((q) => q.id === m.to && q !== p);
       if (peer)
         send(peer.s, { kind: "rtc", from: p.id, desc: m.desc, ice: m.ice });
@@ -147,6 +243,11 @@ wss.on("connection", (s) => {
         [5, 21].includes(m.pos.length) &&
         m.pos.every((x) => Number.isFinite(x) && Math.abs(x) < 20)
       ) {
+        if (m.level !== r.level || !maps[r.level]) return;
+        const dest = [m.pos[0], m.pos[2]];
+        if (!walkable(r.level, r.game, ...dest)) return;
+        p.pos = dest;
+        bridge(r);
         for (const q of online(r))
           if (q !== p) send(q.s, { kind: "pose", id: p.id, pos: m.pos });
       }
@@ -165,49 +266,58 @@ wss.on("connection", (s) => {
       broadcast(r, "start");
       return;
     }
-    if (r.level < 0 || r.level >= stages || a.length < 2 || m.rev !== r.rev)
-      return;
-    const [pilot, guide] = roles(r),
-      t = r.puzzle.turns[r.step];
-    if (m.act === "signal" && p === guide && !r.signal) {
-      r.signal = t.clue;
-      broadcast(r, "signal");
-    }
+
     if (
-      m.act === "press" &&
-      p === pilot &&
-      Number.isInteger(m.value) &&
-      m.value >= 1 &&
-      m.value <= 6
-    ) {
-      r.rev++;
-      r.signal = "";
-      if (m.value !== t.target) {
-        r.errors++;
-        r.step = Math.max(0, r.step - 1);
-        broadcast(r, "wrong");
-        return;
-      }
-      if (++r.step === r.puzzle.turns.length) {
-        advance(r);
-        broadcast(r, "clear");
-      } else broadcast(r, "hit");
+      m.act !== "use" ||
+      !maps[r.level] ||
+      a.length < 2 ||
+      m.level !== r.level ||
+      !Number.isInteger(m.index)
+    )
+      return;
+    const event = interact(r.level, r.game, p, m.index);
+    if (!event) return;
+    if (event === "alternate" || event === "prepare") {
+      send(s, {
+        kind: "warning",
+        error:
+          event === "alternate"
+            ? "Başka biri çalmalı."
+            : "Önce anahtar ve sandık görevlerini bitirin.",
+      });
+      return;
     }
+    r.rev++;
+    if (a.every((q) => r.game.escaped.includes(q.id))) {
+      advance(r);
+      broadcast(r, "clear");
+    } else broadcast(r, event);
   });
   s.on("close", () => {
     if (!p) return;
     p.s = null;
     r.rev++;
-    r.signal = "";
+    delete r.game.carried[p.id];
+    bridge(r);
     if (!online(r).length) r.empty = Date.now();
+    const generation = p.generation;
     function remove() {
-      if (p.s) return;
+      if (p.s || generation !== p.generation) return;
       r.players = r.players.filter((q) => q !== p);
+      if (r.level === -1)
+        return r.players.length ? broadcast(r) : rooms.delete(r.code);
       r.rev++;
-      r.signal = "";
+
       broadcast(r);
       if (!r.players.length) rooms.delete(r.code);
     }
+    const remaining = online(r);
+    if (
+      remaining.length >= 2 &&
+      maps[r.level] &&
+      remaining.every((q) => r.game.escaped.includes(q.id))
+    )
+      advance(r);
     if (p.quit) remove();
     else {
       broadcast(r);

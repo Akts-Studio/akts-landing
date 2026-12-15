@@ -1,13 +1,17 @@
 # Yörünge
 
-İki ile dört oyuncu için ortak gökyüzü gözlemevi. Ana adada bir ekip üyesi sinyali okur, bir başkası paneldeki kurala göre 1–6 arasından seçer. Her hamlede görevler sırayla değişir. Dördüncü aşamalarda ipucu arka panodadır. Sağ duvardaki harita ilerlemeyi gösterir. Yanlış seçim bir adım geri götürür. Bağlantı kopunca koltuk iki dakika korunur. Seferler bellekte tutulur.
+2–4 kişilik ortak kaçış macerası. Birlikte köprü kurun, anahtarları bulun, sandıkları baskı plakalarına taşıyın, aynalarla ışığı yönlendirin, çanları sırayla çalın ve meşaleleri on saniye içinde iki ayrı oyuncuyla yakın. Çıkış açıldığında herkes geçide gidip etkileşime girmeli.
 
-## Çalıştırma
+## Yerel çalıştırma
 
-Depo kökünde Node 22 ile `npm ci`, `npm test`, `npm run build`. Ayrı terminallerde `node dist/yorunge/relay.cjs` ve `npm run preview`. Yerelde http://localhost:4173/yorunge/ adresini aç. Quest için HTTPS gerekir. Oyuna girdikten sonra VR düğmesini kullan. Sol çubuk yürütür, sağ çubuk 30 derece döndürür, tetik seçim yapar. Masaüstünde WASD, fareyle sürükleme, 1–6, boşluk ve R kullanılabilir.
+Depo kökünde Node 22 ile `npm ci`, `npm test`, `npm run build`. İki ayrı terminalde `node dist/yorunge/relay.cjs` ve `npm run preview`. http://localhost:4173/yorunge/ üzerinden girin. Quest için HTTPS gerekir. WASD, fare sürükleme, E ve R kullanılır. Mobilde çubuk, sürükleme ve bağlama göre işlem düğmesi vardır. VR'da sol çubuk yürütür, sağ çubuk döndürür, tetik nesneyi kullanır ve B konumu sıfırlar.
 
-Sculta 0.4.6 ile model üretmek için `python3 orbit/models/weaver.py` ve her model için `sculta eval --scene --out public/yorunge/pilot.glb orbit/models/pilot.pipe` biçimini kullan. AKTS Studio UI tema değişkenleri public/yorunge/akts.css içinde.
+## Hesap ve odalar
+
+Misafirler kodla veya açık odalar üzerinden oynar. Google Identity Services için web istemcisini https://yorunge.akts.tr kaynağına kaydedin. Sunucunun GOOGLE_CLIENT_ID ortam değişkenine herkese açık istemci kimliğini tanımlayın. Gizli anahtar gerekmez. Bu değişken olmadan Google girişi kapalıdır. Sunucu Google imzası, yayıncı, hedef kitle, zaman ve tek oturum değerini doğrular. Hesaplarda Google öznesinin özeti, benzersiz kullanıcı adı, sonraki ad değişim zamanı ve tamamlanan haritalar tutulur. Ad kayıt ve değişiminden sonra 24 saat beklenir. Tamamlanan haritalar cihazlar arasında taşınır. Süren oyun ve giriş oturumları bellektedir. Ses doğrudan WebRTC ile iletilir. TURN kurulmadığı için bazı ağlarda ses bağlanamayabilir.
 
 ## Yayın
 
-Mevcut akts.tr Actions yayını statik dosyalarla Node paketini birlikte gönderir. Node hizmeti yalnız 127.0.0.1:8876 üzerinde çalışır. Nginx /yorunge/ws yolunu iletir, relay.cjs için HTTP erişimini kapatır. Canlı sunucu testini `GAME_URL=wss://yorunge.akts.tr/yorunge/ws npm test` ile çalıştır. Oyun süreci yeniden başladığında odalar kapanır. WebRTC sesi eşler arasındadır. Mikrofon varsayılan olarak kapalıdır. TURN olmadan bazı ağlarda ses bağlantısı kurulamayabilir.
+Akts-Studio/akts-landing main → deploy.yml. Nginx /yorunge/ws üzerinden yerel oyun hizmetine bağlanır. Systemd StateDirectory kalıcı hesap dosyası içindir. Sunucu değişirse etkin odalar kapandıktan sonra süreci yeniden başlatın. Canlı test `GAME_URL=wss://yorunge.akts.tr/yorunge/ws npm test`. Oyuncuların tekrar bağlanması için koltuk iki dakika korunur.
+
+Sculta 0.4.6 ile `python3 orbit/models/weaver.py` ve `sculta eval --scene --out public/yorunge/pilot.glb orbit/models/pilot.pipe` çalıştırın. Yazı tipleri Baloo 2 ve Nunito, simgeler Lucide.

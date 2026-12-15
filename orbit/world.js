@@ -1,7 +1,15 @@
-import { archipelago } from "./archipelago.js";
+import { skyline, boardwalk } from "./archipelago.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { islands, names, stages } from "./logic.mjs";
+import {
+  maps,
+  stages,
+  spawn,
+  walkable,
+  canReach,
+  usable,
+  distance,
+} from "./logic.mjs";
 const colors = ["#6ef5ed", "#ffad69", "#c5a0ff", "#b7ed81"];
 const vec = () => new T.Vector3();
 export async function world(canvas, send, voice, action, platform = {}) {
@@ -26,7 +34,6 @@ export async function world(canvas, send, voice, action, platform = {}) {
   };
   const lobby = group(scene),
     play = group(scene),
-    land = group(play),
     sky = group(scene);
   let state,
     island = -1,
@@ -36,112 +43,72 @@ export async function world(canvas, send, voice, action, platform = {}) {
     drag,
     prev = 0,
     last = 0,
-    blink = 0;
-  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    terrain,
+    frame,
+    near = -1,
+    label = "",
+    stickX = 0,
+    stickY = 0;
+  const prefs = platform.prefs || { quality: 1, sense: 50, turn: 30 };
   function resize() {
     if (r.xr.isPresenting) return;
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-    r.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
-    camera.fov = active ? Math.max(64, Math.min(100, 62 / camera.aspect)) : 53;
+    r.setPixelRatio(Math.min(devicePixelRatio, prefs.quality));
+    r.setSize(innerWidth, innerHeight, false);
+    camera.fov = active ? 72 : 48;
     camera.updateProjectionMatrix();
     if (!active) {
-      const narrow = innerWidth < 800;
+      const tall = camera.aspect <= 1;
+      const unit = 8 * Math.tan((camera.fov * Math.PI) / 360);
       lobby.position.set(
-        narrow ? 0 : Math.min(3.65, 1.36 * camera.aspect),
-        narrow ? 2.42 : 0.15,
+        tall ? 0 : unit * 0.44 * camera.aspect,
+        tall ? 0.36 : -2.12,
         -8,
       );
-      lobby.scale.setScalar(
-        narrow
-          ? Math.min(0.6, camera.aspect * 1.08)
-          : Math.min(1.22, camera.aspect * 0.69),
-      );
+      const meadow = lobby.getObjectByName("meadow");
+      if (meadow) meadow.rotation.x = tall ? 0.43 : 0;
+      lobby.traverse((o) => {
+        if (o.name === "contact")
+          o.rotation.x = -Math.PI / 2 + (tall ? 0.43 : 0);
+      });
+      lobby.scale.setScalar(tall ? Math.min(1.14, camera.aspect * 2.45) : 2.12);
     }
   }
   addEventListener("resize", resize);
   resize();
-  function mesh(g, geo, c, x, y, z, lit = true) {
-    const m = new T.Mesh(
-      geo,
-      lit
-        ? new T.MeshStandardMaterial({ color: c, roughness: 0.68 })
-        : new T.MeshBasicMaterial({ color: c }),
-    );
-    m.position.set(x, y, z);
-    g.add(m);
-    return m;
-  }
-  const cyl = (g, a, b, h, c, y, n = 48) =>
-    mesh(g, new T.CylinderGeometry(a, b, h, n), c, 0, y, 0);
-  const ring = (g, a, b, c, y) => {
-    const m = mesh(g, new T.TorusGeometry(a, b, 6, 96), c, 0, y, 0, false);
-    m.rotation.x = Math.PI / 2;
-    return m;
-  };
-  scene.add(new T.HemisphereLight(0xffecd4, 0x738cbd, 2.1));
-  const sun = new T.DirectionalLight(0xffdb98, 3.2);
-  sun.position.set(6, 9, 4);
+  scene.add(new T.HemisphereLight(0xfff3df, 0xc8adcc, 1.85));
+  const sun = new T.DirectionalLight(0xffdfaa, 2.15);
+  sun.position.set(6, 8, 5);
   scene.add(sun);
-  const fill = new T.DirectionalLight(0x69dfff, 2.3);
-  fill.position.set(-6, 1, -5);
+  const fill = new T.DirectionalLight(0x85dbff, 1.25);
+  fill.position.set(-5, 4, -6);
   scene.add(fill);
   const dome = new T.Mesh(
-    new T.SphereGeometry(170, 48, 24),
+    new T.SphereGeometry(150, 36, 18),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { hue: { value: new T.Color(0x377e98) } },
+      uniforms: {
+        hue: { value: new T.Color(0x32afe8) },
+        horizon: { value: new T.Color(0xfff4da) },
+      },
       vertexShader:
         "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 v;uniform vec3 hue;void main(){
-  vec3 d=normalize(v);float h=d.y;float s=distance(d,normalize(vec3(.56,.04,-1.)));
-  vec3 c=mix(hue,vec3(.002,.006,.03),smoothstep(-.09,.43,h));
-  c+=vec3(1.,.39,.12)*pow(max(0.,1.-s*.84),4.)*.91;
-  c+=vec3(.96,.5,.18)*exp(-abs(h+.06)*14.)*.44;
-  c=mix(c,vec3(.009,.025,.066),smoothstep(.08,.54,-h));
-  gl_FragColor=vec4(c,1.);
-  #include <colorspace_fragment>
-  }`,
+      fragmentShader: `varying vec3 v;uniform vec3 hue;uniform vec3 horizon;void main(){
+    vec3 d=normalize(v);vec3 c=mix(horizon,hue,smoothstep(-.28,.34,d.y));
+    c+=vec3(.38,.27,.17)*pow(max(0.,dot(d,normalize(vec3(.86,.38,-1.)))),13.);
+    gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+   }`,
     }),
   );
   sky.add(dome);
-  const pts = [];
-  for (let i = 0; i < 3400; i++) {
-    const v = vec().randomDirection().multiplyScalar(100);
-    pts.push(...v.toArray());
-  }
-  const stars = new T.Points(
-    new T.BufferGeometry().setAttribute(
-      "position",
-      new T.Float32BufferAttribute(pts, 3),
-    ),
-    new T.PointsMaterial({
-      size: 0.22,
-      color: 0xfff6dc,
-      transparent: true,
-      opacity: 0.78,
-    }),
-  );
-  sky.add(stars);
-  for (let i = 0; i < 58; i++) {
-    const a = i * 2.4,
-      d = 22 + Math.random() * 31,
-      h = 5 + Math.random() * 13;
-    const shard = mesh(
-      sky,
-      new T.OctahedronGeometry(1),
-      i % 2 ? 0x132b43 : 0x24435c,
-      Math.cos(a) * d,
-      -11 + Math.random() * 5,
-      Math.sin(a) * d,
-    );
-    shard.scale.set(3 + Math.random() * 5, h * 0.78, 6);
-    shard.rotation.z = 0.18;
-  }
+  scene.fog = new T.FogExp2(0xb2e5ee, 0.017);
+  const spin = skyline(sky, lobby);
+  resize();
   const loader = platform.loader ?? new GLTFLoader();
-  const [atlas, beacon, gate, pilot] = await Promise.all(
-    ["atlas", "beacon", "gate", "pilot"].map(
+  const [gate, pilot] = await Promise.all(
+    ["gate", "pilot"].map(
       async (id) => (await loader.loadAsync(id + ".glb")).scene,
     ),
   );
@@ -153,50 +120,6 @@ export async function world(canvas, send, voice, action, platform = {}) {
     part.geometry.boundingBox.getCenter(part.position);
     part.geometry.center();
   }
-  const globe = group(lobby);
-  globe.add(atlas);
-  globe.rotation.z = -0.31;
-  globe.position.y = 0.45;
-  const arc = ring(globe, 2.42, 0.009, 0xffcb77, 0);
-  arc.rotation.x = 0.23;
-  for (let i = 0; i < 48; i++) {
-    const a = (i * Math.PI) / 24,
-      m = mesh(
-        globe,
-        new T.BoxGeometry(0.028, i % 4 ? 0.09 : 0.21, 0.05),
-        0xffdb92,
-        1.78 * Math.sin(a),
-        1.78 * Math.cos(a),
-        0.068,
-        false,
-      );
-    m.rotation.z = -a;
-  }
-  const glowCanvas = document.createElement("canvas");
-  glowCanvas.width = glowCanvas.height = 256;
-  const gc = glowCanvas.getContext("2d"),
-    grad = gc.createRadialGradient(128, 128, 0, 128, 128, 128);
-  for (const [p, c] of [
-    [0, "#ffecd9"],
-    [0.26, "#ffae5088"],
-    [1, "#ff952000"],
-  ])
-    grad.addColorStop(p, c);
-  gc.fillStyle = grad;
-  gc.fillRect(0, 0, 256, 256);
-  const halo = new T.Sprite(
-    new T.SpriteMaterial({
-      map: new T.CanvasTexture(glowCanvas),
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  halo.scale.setScalar(4);
-  globe.add(halo);
-  cyl(lobby, 2.05, 2.25, 0.24, 0x213441, -2.36);
-  ring(lobby, 2.06, 0.025, 0xffc475, -2.26);
-  cyl(lobby, 2.3, 0.15, 3, 0x102435, -4, 9);
   const avatars = [],
     poses = new Map();
   function explorer(id) {
@@ -205,6 +128,19 @@ export async function world(canvas, send, voice, action, platform = {}) {
       head = group(g);
     head.position.y = 1.61;
     g.add(body);
+    const shadow = new T.Mesh(
+      new T.CircleGeometry(0.48, 24),
+      new T.MeshBasicMaterial({
+        color: 0x233824,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      }),
+    );
+    shadow.name = "contact";
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.033;
+    g.add(shadow);
     const parts = [];
     body.traverse((o) => {
       if (o.isMesh) parts.push(o);
@@ -251,7 +187,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       if (/^(finger|tip|thumb)/.test(n))
         parent(o, l.digits[Number(n.match(/[0-3]/)?.[0] ?? 4)]);
     }
-    const badge = panel(g, 1.4, 0.32, 384, 88);
+    const badge = panel(g, 1.07, 0.275, 384, 88);
     badge.m.position.y = 2.16;
     const jaw = head.getObjectByName("jaw"),
       mouth = head.getObjectByName("mouth");
@@ -339,292 +275,196 @@ export async function world(canvas, send, voice, action, platform = {}) {
     return { m, bg, text };
   }
   for (let i = 0; i < 4; i++) avatars.push(explorer(i));
-  const base = cyl(land, 6, 6.2, 0.45, 0x172c3b, -0.235, 64);
-  cyl(land, 6.25, 1.2, 6, 0x162439, -3.46, 12);
-  const trim = ring(land, 5.88, 0.04, 0x71e6db, 0.016);
-  for (const rad of [1.8, 2, 4.8, 5.6]) ring(land, rad, 0.012, 0xc69a62, 0.01);
-  const pillars = [];
-  for (let i = 0; i < 10; i++) {
-    const b = beacon.clone();
-    land.add(b);
-    pillars.push(b);
-  }
-  gate.position.set(0, 2.02, -4.85);
-  land.add(gate);
-  const relic = atlas.clone();
-  relic.scale.setScalar(0.55);
-  relic.position.set(0, 2.25, -6.4);
-  land.add(relic);
-  const map = group(land);
-  archipelago(map, islands);
-  const route = panel(land, 3.2, 1.86, 960, 558);
-  route.m.position.set(4.92, 1.82, 0);
-  route.m.rotation.y = -Math.PI / 2;
-  const board = panel(play, 4.15, 1.54, 1245, 462);
-  board.m.position.set(0, 2.27, -2.74);
-  const controls = [];
-  function button(id, x, y, w, h) {
-    const b = panel(play, w, h, Math.round(w * 320), Math.round(h * 320));
-    b.m.position.set(x, y, -2.67);
-    b.m.userData.id = id;
-    controls.push(b);
-    return b;
-  }
-  for (let i = 0; i < 6; i++) button(i + 1, (i - 2.5) * 0.65, 1.07, 0.57, 0.56);
-  const transmit = button(0, 0, 1.04, 2.74, 0.54);
-  const reset = button(7, -1.46, 0.48, 0.97, 0.32),
-    audio = button(8, 1.46, 0.48, 0.97, 0.32);
-  const guide = panel(play, 3.1, 1.42, 930, 426);
-  guide.m.position.set(0, 1.85, 4.8);
-  guide.m.rotation.y = Math.PI;
-  let muted = true;
-  function renderBoard() {
-    if (!active) return;
-    const s = state,
-      idx = s.level >> 2,
-      chapter = islands[idx],
-      role = s.me === s.pilot,
-      reader = s.me === s.guide;
-    const name = (id) => s.players.find((p) => p.id === id)?.name;
-    const paused = s.players.filter((x) => x.on).length < 2,
-      search = s.level % 4 === 3;
-    route.bg();
-    route.text("SEFER HARİTASI", 52, 41, "#8deade");
-    islands.forEach(([name], i) =>
-      route.text(
-        (i < idx ? "✓ " : i === idx ? "◆ " : "◇ ") + (i + 1) + "   " + name,
-        116 + i * 55,
-        36,
-        i === idx ? "#ffca86" : i < idx ? "#7cd5c8" : "#b2c1c9",
-      ),
-    );
-    board.bg();
-    board.text(
-      idx +
-        1 +
-        " / 8    " +
-        chapter[0] +
-        "    ·    " +
-        names[s.type] +
-        "    " +
-        ((s.level % 4) + 1) +
-        "/4",
-      54,
-      39,
-      "#90ede4",
-    );
-    board.text(
-      paused
-        ? "Takım arkadaşın bekleniyor"
-        : role
-          ? "Sıra sende"
-          : reader
-            ? "Sinyal sende"
-            : name(s.pilot) + " kumandada",
-      140,
-      70,
-    );
-    board.text(
-      paused
-        ? "Bağlantı gelince devam edeceksiniz."
-        : s.event === "wrong"
-          ? "Tekrar dene · " + s.rule
-          : s.rule,
-      226,
-      50,
-    );
-    board.text(
-      paused
-        ? ""
-        : s.signal
-          ? "Gelen sinyal   " + s.signal
-          : reader
-            ? search
-              ? "Arkandaki işarete bak"
-              : "İpucun   " + s.clue
-            : name(s.guide) + " sinyali okuyor",
-      315,
-      51,
-      "#ffce84",
-    );
-    board.text(
-      "◆ ".repeat(s.step) +
-        "◇ ".repeat(s.total - s.step) +
-        "    " +
-        (s.step + 1) +
-        " / " +
-        s.total,
-      404,
-      39,
-      "#8deade",
-    );
-    guide.bg();
-    guide.text(chapter[0], 66, 46, "#85efe3");
-    guide.text(reader ? "Sinyal   " + s.clue : chapter[1], 197, 67);
-    guide.text(
-      reader
-        ? "Sinyali iletmek için buraya dokun"
-        : "Ön panele dönmek için dokun",
-      344,
-      39,
-    );
-    guide.m.userData.id = reader ? 0 : 7;
-    controls.slice(0, 6).forEach((b, i) => {
-      b.m.visible = role && !paused;
-      b.bg("#112d40", colors[s.me]);
-      b.text(i + 1, 89, 98);
-    });
-    transmit.m.visible = !role && !paused;
-    transmit.bg(reader ? "#195555" : "#14293d");
-    transmit.text(
-      reader
-        ? s.signal
-          ? "Sinyal iletildi"
-          : search
-            ? "Arkaya dön"
-            : "Sinyal ilet →"
-        : "Sıradaki hamleyi bekle",
-      86,
-      54,
-    );
-    transmit.m.userData.id = reader && search ? 9 : 0;
-    reset.bg();
-    reset.text("Merkez", 50, 42);
-    audio.bg();
-    audio.text(muted ? "Mikrofon aç" : "Sustur", 50, 39);
-  }
+  const keys = new Set();
+  const hud = panel(camera, 1.32, 0.28, 1188, 252);
+  hud.m.position.set(0, -0.42, -1.5);
+  hud.m.visible = false;
+  hud.m.renderOrder = 9;
+  hud.m.material.depthTest = false;
   function center() {
-    rig.position.set(
-      active ? (state.me - 1.5) * 0.62 : 0,
-      0,
-      active ? 0.35 : 0,
-    );
-    yaw = active ? Math.atan2(rig.position.x, 3.1) : 0;
-    pitch = 0;
+    const [x, z] = active ? spawn(state.me) : [0, 0];
+    rig.position.set(x, 0, z);
+    const lever =
+      active &&
+      maps[state.level].water &&
+      !state.game.bridge &&
+      maps[state.level].items[0];
+    yaw =
+      lever && camera.aspect < 0.92 && !r.xr.isPresenting
+        ? Math.atan2(x - lever.x, z - lever.z)
+        : 0;
+    pitch = active ? -0.1 : 0;
     rig.rotation.y = yaw;
-    camera.position.set(0, r.xr.isPresenting || !active ? 0 : 1.62, 0);
-    camera.rotation.set(0, 0, 0);
-  }
-  function headReset(i) {
-    avatars[i].head.rotation.set(0, 0, 0);
+    camera.position.set(0, active && !r.xr.isPresenting ? 1.58 : 0, 0);
+    camera.rotation.set(pitch, 0, 0);
   }
   function update(s) {
     state = s;
     const was = active;
     active = !!s && s.level >= 0 && s.level < stages;
-    lobby.visible = !active;
     play.visible = active;
-    if (was !== active) {
+    lobby.visible = !active;
+    if (active && island !== s.level) {
+      island = s.level;
+      poses.clear();
+      if (terrain) {
+        terrain.traverse((m) => {
+          if (m.isInstancedMesh) m.dispose();
+          if (m.userData.private) m.material.dispose();
+        });
+        play.remove(terrain);
+      }
+      terrain = group(play);
+      frame = boardwalk(terrain, island, gate);
       center();
       resize();
-    }
-    if (active && island !== s.level >> 2) {
-      island = s.level >> 2;
+      dome.material.uniforms.hue.value.set(
+        [
+          0x32afe8, 0x62cbc5, 0x259fdc, 0x383582, 0xec8263, 0x77cbed, 0xc8503b,
+          0xffaa47,
+        ][island],
+      );
+      dome.material.uniforms.horizon.value.set(
+        island === 3 ? 0xb78cdd : 0xfff4da,
+      );
+    } else if (!active && was) {
       center();
-      const color = new T.Color(islands[island][2]);
-      trim.material.color.copy(color);
-      dome.material.uniforms.hue.value.copy(color).multiplyScalar(0.36);
-      base.material.color.copy(color).multiplyScalar(0.11);
-      map.rotation.y = (island * Math.PI) / 4 + 1.3;
-      pillars.forEach((b, i) => {
-        let a = ((i + 1) * Math.PI * 2) / 11;
-        b.position.set(5.55 * Math.sin(a), 0, -5.55 * Math.cos(a));
-        b.scale.setScalar(0.52 + 0.65 * Math.pow(Math.sin(i * 4 + island), 2));
-      });
+      resize();
+      island = -1;
+      action("");
     }
-    if (!active) dome.material.uniforms.hue.value.set(0x377e98);
-    if (s?.event === "wrong") blink = 0.5;
-    if (s?.event === "clear") blink = 1;
-    avatars.forEach(({ g, badge }, i) => {
+    avatars.forEach(({ g, head, badge, animate }, i) => {
       const p = s?.players.find((x) => x.id === i && x.on);
       g.visible = active ? !!p && i !== s.me : s ? !!p : i === 0;
       if (!g.visible) {
-        avatars[i].animate(0, 0, 0.1, null);
+        animate(0, 0, 0.1, null);
         poses.delete(i);
         return;
       }
       if (!active) {
-        headReset(i);
+        head.rotation.set(0, 0, 0);
         lobby.add(g);
-        g.scale.setScalar(s ? 0.9 : 1.29);
-        g.position.set(s ? (i - 1.5) * 0.86 : -1.26, -2.24, 1.12);
-        g.rotation.y = s ? 0 : 0.36;
+        g.getObjectByName("contact").rotation.x =
+          -Math.PI / 2 + (camera.aspect <= 1 ? 0.43 : 0);
+        const slots = s?.players.filter((p) => p.on) || [];
+        const at =
+          slots.findIndex((p) => p.id === i) - (slots.length - 1) * 0.5;
+        g.scale.setScalar(s ? (slots.length > 3 ? 0.57 : 0.73) : 1);
+        g.position.set(s ? at * (slots.length > 3 ? 0.69 : 0.87) : 0, 0, 0);
+        g.rotation.y = s ? 0 : -0.23;
       } else {
         scene.add(g);
-        g.scale.setScalar(0.89);
-        if (!poses.has(i)) g.position.set((i - 1.5) * 0.62, 0, 0.35);
+        g.getObjectByName("contact").rotation.x = -Math.PI / 2;
+        g.scale.setScalar(0.98);
+        if (!poses.has(i)) {
+          const [x, z] = spawn(i);
+          g.position.set(x, 0, z);
+        }
       }
       badge.m.visible = !!p;
       if (p) {
-        badge.bg("#091724ee", colors[i]);
-        badge.text(p.name, 42, 42, colors[i]);
+        badge.bg("#19354b", colors[i]);
+        badge.text(p.name, 42, 40, "#fff6da");
       }
     });
-    renderBoard();
+    if (active) {
+      nearest(true);
+      frame(s, 0, poses, camera);
+    }
+  }
+  function nearest(force = false) {
+    const pos = [rig.position.x, rig.position.z],
+      s = state;
+    near = -1;
+    let best = Infinity;
+    if (s.players.filter((p) => p.on).length >= 2)
+      maps[island].items.forEach((o, i) => {
+        if (!usable(s.game, o, i, s.me) || !canReach(island, s.game, pos, o))
+          return;
+        const d = distance(pos, o);
+        if (d < best) {
+          near = i;
+          best = d;
+        }
+      });
+    let text = maps[island].items[near]?.label || "";
+    if (near === 0 && s.game.keeper === s.me && s.game.bridge) text = "";
+    if (force || text !== label) {
+      label = text;
+      action(text);
+      hud.bg("#163344ef", "#ffe3a9");
+      hud.text(maps[island].name, 48, 44, "#ffd65d");
+      hud.text(platform.objective?.(s) || maps[island].task, 126, 39);
+      hud.text(text ? "Tetik · " + text : "", 201, 47, "#99f4bc");
+    }
+  }
+  function use() {
+    if (!active || platform.paused?.()) return;
+    nearest();
+    if (near >= 0) {
+      send({
+        act: "pose",
+        level: island,
+        pos: [rig.position.x, 1.58, rig.position.z, yaw, pitch],
+      });
+      send({ act: "use", level: island, index: near });
+    }
   }
   update(null);
-  const ray = new T.Raycaster(),
-    keys = new Set(),
-    pointer = new T.Vector2();
-  function hit() {
-    return ray.intersectObjects(
-      [...controls.map((b) => b.m), guide.m].filter((m) => m.visible),
-      false,
-    )[0]?.object;
-  }
-  function press(o) {
-    if (!active || !o) return;
-    const id = o.userData.id;
-    if (id === 7) center();
-    else if (id === 9) {
-      center();
-      yaw = Math.PI - Math.atan2(rig.position.x, 4.45);
-    } else {
-      action(id);
-      if (o === guide.m) center();
-    }
-  }
-  function aim(e) {
-    pointer.set(
-      (2 * e.clientX) / innerWidth - 1,
-      1 - (2 * e.clientY) / innerHeight,
-    );
-    ray.setFromCamera(pointer, camera);
-    return hit();
-  }
   canvas.onpointerdown = (e) => {
-    if (active) {
-      canvas.setPointerCapture(e.pointerId);
-      drag = [e.clientX, e.clientY, 0];
-    }
+    if (!active || drag) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
   };
   canvas.onpointermove = (e) => {
-    if (!active) return;
-    if (drag) {
-      const dx = e.clientX - drag[0],
-        dy = e.clientY - drag[1];
-      drag = [e.clientX, e.clientY, drag[2] + Math.abs(dx) + Math.abs(dy)];
-      yaw -= dx * 0.005;
-      pitch = T.MathUtils.clamp(pitch - dy * 0.005, -1.15, 1.15);
-    } else canvas.style.cursor = aim(e) ? "pointer" : "grab";
+    if (!drag || e.pointerId !== drag.id) return;
+    const f = prefs.sense * 0.00011;
+    yaw -= (e.clientX - drag.x) * f;
+    pitch = T.MathUtils.clamp(
+      pitch - (e.clientY - drag.y) * f * (prefs.invert ? -1 : 1),
+      -1.14,
+      1.14,
+    );
+    drag.x = e.clientX;
+    drag.y = e.clientY;
   };
-  canvas.onpointerup = (e) => {
-    if (drag && drag[2] < 8) press(aim(e));
-    drag = null;
-  };
-  canvas.onpointercancel = () => (drag = null);
-  addEventListener("keydown", (e) => {
-    if (!active || e.repeat) return;
-    keys.add(e.code);
-    if (e.code === "Space") {
-      e.preventDefault();
-      action(0);
+  canvas.onlostpointercapture = () => (drag = null);
+  const stick = platform.stick;
+  if (stick) {
+    function move(e) {
+      if (!stick.hasPointerCapture(e.pointerId)) return;
+      const rect = stick.getBoundingClientRect(),
+        r = rect.width / 2;
+      const dx = e.clientX - rect.left - r,
+        dy = e.clientY - rect.top - r,
+        k = Math.max(r * 0.68, Math.hypot(dx, dy));
+      stickX = dx / k;
+      stickY = dy / k;
+      stick.firstElementChild.style.transform =
+        "translate(" + stickX * r * 0.61 + "px," + stickY * r * 0.61 + "px)";
     }
+    stick.onpointerdown = (e) => {
+      stick.setPointerCapture(e.pointerId);
+      move(e);
+    };
+    stick.onpointermove = move;
+    stick.onlostpointercapture = () => {
+      stickX = stickY = 0;
+      stick.firstElementChild.style.transform = "";
+    };
+  }
+  addEventListener("keydown", (e) => {
+    if (!active || e.repeat || platform.paused?.()) return;
+    keys.add(e.code);
+    if (e.code === "KeyE") use();
     if (e.code === "KeyR") center();
-    if (/^[1-6]$/.test(e.key)) action(+e.key);
   });
   addEventListener("keyup", (e) => keys.delete(e.code));
-  addEventListener("blur", () => keys.clear());
+  addEventListener("blur", () => {
+    keys.clear();
+    stickX = stickY = 0;
+    drag = null;
+  });
   const grips = [0, 1].map((i) => {
     const grip = r.xr.getControllerGrip(i);
     rig.add(grip);
@@ -632,19 +472,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     grip.addEventListener("disconnected", () => (grip.userData.src = null));
     return grip;
   });
-  const hands = [0, 1].map((i) => {
+  [0, 1].map((i) => {
     const h = r.xr.getController(i);
     rig.add(h);
-    const line = new T.Line(
-      new T.BufferGeometry().setFromPoints([vec(), new T.Vector3(0, 0, -1)]),
-      new T.LineBasicMaterial({ color: 0x75ffe8 }),
-    );
-    line.scale.z = 3;
-    h.add(line);
-    h.addEventListener("selectstart", () => {
-      ray.setFromXRController(h);
-      press(hit());
-    });
+    h.addEventListener("selectstart", use);
     return h;
   });
   r.xr.addEventListener("sessionstart", center);
@@ -652,7 +483,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     center();
     resize();
   });
-  let snap = false;
+  let snap = false,
+    resetHeld = false;
   const v = vec(),
     q = new T.Quaternion(),
     euler = new T.Euler(0, 0, 0, "YXZ"),
@@ -661,21 +493,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const dt = Math.min(0.06, (ms - prev) / 1000);
     prev = ms;
     const xr = r.xr.isPresenting;
-    if (!reduced) {
-      globe.rotation.y = 0.32 * Math.sin(ms * 0.00046);
-      arc.rotation.z = ms * 0.00022;
-      globe.position.y = 0.48 + 0.08 * Math.sin(ms * 0.001);
-      stars.rotation.y = ms * 0.000009;
-      relic.rotation.y = ms * 0.0005;
-      blink = Math.max(0, blink - dt);
-      fill.intensity = 2.3 + blink * 6;
-    }
+    const reduced = prefs.reduced,
+      t = reduced ? 0 : ms * 0.001;
+    spin(t);
+    hud.m.visible = xr && active;
+    if (active) frame(state, t, poses, camera);
     for (const a of avatars)
       if (!active || (!a.g.visible && !xr))
         a.animate(reduced ? 0 : ms * 0.001, 0, dt, null);
     if (active) {
-      let x = +keys.has("KeyD") - +keys.has("KeyA"),
-        z = +keys.has("KeyS") - +keys.has("KeyW");
+      let x = stickX + +keys.has("KeyD") - +keys.has("KeyA"),
+        z = stickY + +keys.has("KeyS") - +keys.has("KeyW");
       if (xr) {
         for (const src of r.xr.getSession().inputSources) {
           const a = src.gamepad?.axes;
@@ -685,16 +513,31 @@ export async function world(canvas, send, voice, action, platform = {}) {
             z = Math.abs(a[3]) > 0.2 ? a[3] : 0;
           } else {
             if (!snap && Math.abs(a[2]) > 0.7)
-              yaw -= (Math.sign(a[2]) * Math.PI) / 6;
+              yaw -= (Math.sign(a[2]) * Math.PI * prefs.turn) / 180;
             snap = Math.abs(a[2]) > 0.4;
+            const held = src.gamepad.buttons[5]?.pressed;
+            if (held && !resetHeld) center();
+            resetHeld = held;
           }
         }
       }
+      if (platform.paused?.()) {
+        x = z = 0;
+        keys.clear();
+      }
+      if (keys.has("ArrowLeft")) yaw += dt * 2.2;
+      if (keys.has("ArrowRight")) yaw -= dt * 2.2;
       rig.rotation.y = yaw;
       if (!xr) camera.rotation.x = pitch;
-      v.set(x, 0, z).clampLength(0, 1).applyQuaternion(rig.quaternion);
-      rig.position.addScaledVector(v, dt * 2.4).clampLength(0, 4.45);
-      rig.position.z = Math.max(-1.67, rig.position.z);
+      const pos = rig.position;
+      v.set(x, 0, z)
+        .clampLength(0, 1)
+        .applyQuaternion(rig.quaternion)
+        .multiplyScalar(dt * (xr ? 2.8 : 4.65));
+      if (walkable(island, state.game, pos.x + v.x, pos.z)) pos.x += v.x;
+      if (walkable(island, state.game, pos.x, pos.z + v.z)) pos.z += v.z;
+      if (!walkable(island, state.game, pos.x, pos.z)) center();
+      nearest();
       camera.updateWorldMatrix(true, false);
       inv.copy(camera.matrixWorld).invert();
       const data = [];
@@ -724,6 +567,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         euler.setFromQuaternion(q);
         send({
           act: "pose",
+          level: island,
           pos: [v.x, v.y, v.z, euler.y, euler.x, ...data].map(
             (n) => +n.toFixed(3),
           ),
@@ -751,11 +595,6 @@ export async function world(canvas, send, voice, action, platform = {}) {
           .multiply(camera.getWorldQuaternion(q));
         voice.position(i, v.copy(g.position).setY(1.55).applyMatrix4(inv));
       });
-      if (xr)
-        for (const h of hands) {
-          ray.setFromXRController(h);
-          h.children[0].material.color.set(hit() ? 0xffc76d : 0x75ffe8);
-        }
     }
     r.render(scene, camera);
   });
@@ -763,10 +602,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     update,
     center,
     pose: (m) => poses.set(m.id, m.pos),
-    mic: (on) => {
-      muted = !on;
-      renderBoard();
-    },
+    resize,
+    use,
     get session() {
       return r.xr.getSession();
     },

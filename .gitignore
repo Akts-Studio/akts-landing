@@ -16,3 +16,4 @@ yedek/
 skillui/
 
 __pycache__/
+.orbit-data/

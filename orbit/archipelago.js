@@ -1,145 +1,711 @@
 import * as T from "three";
-// Each island is built once and batched by shape so the headsets reuse geometry.
-export function archipelago(parent, islands) {
-  const prism = new T.CylinderGeometry(1, 1, 1, 8);
-  const spire = new T.ConeGeometry(1, 1, 7);
-  const block = new T.BoxGeometry();
-  const gem = new T.OctahedronGeometry();
-  const hoop = new T.TorusGeometry(1, 0.038, 6, 42);
-  const geometry = [prism, spire, block, gem, hoop];
-  const batches = geometry.map(() => []);
-  const copper = 0xb86d39,
-    stone = 0x264052,
-    snow = 0xc6e9e7;
-  for (let i = 0; i < 8; i++) {
-    const angle = (i * Math.PI) / 4 + 0.35,
-      d = 12 + (i % 3) * 3;
-    const root = new T.Object3D();
-    root.position.set(
-      Math.cos(angle) * d,
-      1 + Math.sin(i * 8) * 2,
-      Math.sin(angle) * d,
+import { maps } from "./logic.mjs";
+const wood = 0x89452d,
+  cedar = 0xc5723c,
+  cream = 0xffedbf,
+  leaf = 0x46a668,
+  teal = 0x18826e,
+  gold = 0xffbb24,
+  rock = 0x816459;
+const shape = {
+  box: new T.BoxGeometry(),
+  cone: new T.ConeGeometry(1, 1, 9),
+  round: new T.DodecahedronGeometry(1, 0),
+  pole: new T.CylinderGeometry(1, 1, 1, 12),
+  cloud: new T.IcosahedronGeometry(1, 1),
+  ring: new T.TorusGeometry(1, 0.12, 8, 28),
+  gem: new T.OctahedronGeometry(),
+};
+const flat = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.92 });
+function group(parent, x = 0, y = 0, z = 0) {
+  const g = new T.Group();
+  parent.add(g);
+  g.position.set(x, y, z);
+  return g;
+}
+function put(g, type, c, x, y, z, w, h = w, d = w, rz = 0, rx = 0) {
+  const ob = new T.Mesh(shape[type], flat);
+  ob.position.set(x, y, z);
+  ob.scale.set(w, h, d);
+  ob.rotation.set(rx, 0, rz);
+  ob.userData.color = c;
+  g.add(ob);
+  return ob;
+}
+// Batch the static scenery by geometry, keeping moving parts separate.
+function bake(root) {
+  const groups = new Map();
+  root.updateWorldMatrix(true, true);
+  const inv = root.matrixWorld.clone().invert();
+  root.traverse((m) => {
+    if (!m.isMesh || !m.userData.color) return;
+    const a = groups.get(m.geometry) || [];
+    a.push(m);
+    groups.set(m.geometry, a);
+  });
+  for (const [geo, parts] of groups) {
+    const batch = new T.InstancedMesh(geo, flat, parts.length);
+    parts.forEach((m, i) => {
+      batch.setColorAt(i, new T.Color(m.userData.color));
+      batch.setMatrixAt(i, inv.clone().multiply(m.matrixWorld));
+      m.removeFromParent();
+    });
+    root.add(batch);
+  }
+}
+function tree(parent, x, z, k = 1, fall = false) {
+  const g = group(parent, x, 0, z);
+  g.scale.setScalar(k);
+  put(g, "pole", wood, 0, 1.22, 0, 0.17, 2.44, 0.17);
+  for (let j = 0; j < 3; j++)
+    put(
+      g,
+      "cone",
+      (fall ? [0xbb4631, 0xe77639, 0xffb336] : [teal, leaf, 0x86c94c])[j],
+      0,
+      1.35 + 0.67 * j,
+      0,
+      1.07 - j * 0.22,
+      1.74,
+      1.07 - j * 0.22,
     );
-    root.rotation.y = -angle - Math.PI / 2;
-    root.updateMatrix();
-    const hue = islands[i][2];
-    function put(shape, c, x, y, z, w, h, l, rz = 0, rx = 0) {
-      const obj = new T.Object3D();
-      obj.position.set(x, y, z);
-      obj.rotation.set(rx, 0, rz);
-      obj.scale.set(w, h, l);
-      obj.updateMatrix();
-      batches[shape].push([
-        root.matrix.clone().multiply(obj.matrix),
-        new T.Color(c),
-      ]);
+}
+function island(g, x, y, z, r) {
+  const p = group(g, x, y, z);
+  put(p, "pole", 0x87c649, 0, -0.16, 0, r, 0.4, r);
+  put(p, "cone", rock, 0, -r * 0.79, 0, r * 0.97, r * 1.49, r * 0.97, Math.PI);
+  for (let i = 0; i < 10; i++) {
+    const a = i * 0.628;
+    put(
+      p,
+      "round",
+      i % 2 ? 0x985a3a : rock,
+      0.78 * r * Math.sin(a),
+      -0.58 * r,
+      0.78 * r * Math.cos(a),
+      r * 0.25,
+      r * (0.38 + 0.23 * (i % 3)),
+      r * 0.25,
+    );
+  }
+  return p;
+}
+function mill(p, rotors) {
+  put(p, "pole", cream, 0, 1.62, 0, 1.15, 3.24, 1.15);
+  put(p, "pole", wood, 0, 3.24, 0, 1.26, 0.19, 1.26);
+  put(p, "cone", 0xe85630, 0, 4.1, 0, 1.51, 1.76, 1.51);
+  put(p, "pole", wood, 0, 5, 0, 0.05, 1.25, 0.05);
+  put(p, "box", 0xfb6242, 0.46, 5.3, 0, 0.9, 0.45, 0.065);
+  put(p, "box", wood, 0, 0.68, 1.12, 0.68, 1.36, 0.13);
+  const r = group(p, 0, 2.8, 1.44);
+  for (let i = 0; i < 4; i++) {
+    const a = group(r);
+    a.rotation.z = (i * Math.PI) / 2;
+    put(a, "box", wood, 0, 1.14, 0, 0.12, 2.64, 0.13);
+    put(a, "box", cream, 0.24, 1.67, 0, 0.43, 1.43, 0.07);
+    put(a, "box", 0xf2693a, 0.24, 2.22, 0.01, 0.44, 0.18, 0.08);
+  }
+  put(r, "round", gold, 0, 0, 0.13, 0.29);
+  rotors.push(r);
+}
+function flower(p, x, z, h, c) {
+  put(p, "pole", teal, x, h / 2, z, 0.023, h, 0.023);
+  for (let j = 0; j < 5; j++) {
+    const a = j * 1.2566;
+    put(
+      p,
+      "round",
+      c,
+      x + 0.077 * Math.sin(a),
+      h + 0.077 * Math.cos(a),
+      z,
+      0.066,
+      0.066,
+      0.039,
+    );
+  }
+  put(p, "round", gold, x, h, z + 0.044, 0.06);
+}
+export function skyline(sky, lobby) {
+  const clouds = group(sky),
+    rotors = [];
+  for (let i = 0; i < 38; i++) {
+    const a = i * 2.4,
+      d = 42 + (i % 6) * 4,
+      p = group(clouds, d * Math.cos(a), -7 + ((i * 7) % 25), d * Math.sin(a));
+    p.rotation.y = Math.PI / 2 - a;
+    for (let j = -3; j <= 3; j++)
+      put(
+        p,
+        "cloud",
+        0xfffcf0,
+        j * 2,
+        0.18 * (9 - j * j),
+        0,
+        2.4,
+        1.22 + (((j + 4) * 7 + i) % 3) * 0.71,
+        2.42,
+      );
+  }
+  bake(clouds);
+  const outside = group(sky);
+  for (let i = 0; i < 13; i++) {
+    const a = (i * Math.PI * 2) / 13 + 0.04,
+      d = 29 + (i % 3) * 4,
+      p = island(
+        outside,
+        d * Math.sin(a),
+        -0.6 + 2.6 * Math.sin(i * 9.6),
+        -d * Math.cos(a),
+        3.25 + (i % 3),
+      );
+    if (i === 0 || i === 4 || i === 8) mill(p, rotors);
+    tree(p, -2, 0.3, 1.25);
+    tree(p, 1.9, -1, 0.85, true);
+  }
+  // Bake rotors in their own local frame before the distant islands.
+  for (const r of rotors) bake(r);
+  bake(outside);
+  const meadow = group(lobby);
+  meadow.name = "meadow";
+  put(meadow, "pole", 0x8bc94b, 0, -0.28, 1.58, 4.9, 0.55, 3.12);
+
+  for (let i = 0; i < 58; i++) {
+    const a = i * 2.4,
+      r = 1.2 + (i % 11) * 0.16,
+      x = Math.sin(a) * r,
+      z = Math.cos(a) * r;
+    if ((Math.abs(x) < 1.38 && z > 0) || z < -1.22) continue;
+    if (i % 4 === 0)
+      flower(meadow, x, z, 0.22 + (i % 5) * 0.058, i % 8 ? 0xff885e : 0xfff3cd);
+    else
+      put(
+        meadow,
+        "cone",
+        i % 2 ? 0x559638 : 0xbde346,
+        x,
+        0.08,
+        z,
+        0.055,
+        0.28,
+        0.08,
+        x * 0.21,
+      );
+  }
+  for (const x of [-1.5, 1.54])
+    put(meadow, "round", 0x57a240, x, 0.11, -0.44, 0.74, 0.47, 0.58);
+  tree(meadow, 1.98, -1.28, 0.88);
+  for (let i = 0; i < 42; i++) {
+    const x = 4.35 * Math.sin(i * 3.4),
+      z = 1.3 + (i % 8) * 0.31;
+    if (Math.abs(x) < 0.62) continue;
+    if (x * x + z * z < 22)
+      put(
+        meadow,
+        "cone",
+        i % 2 ? 0x649e38 : 0x9ed04a,
+        x,
+        0.035,
+        z,
+        0.07,
+        0.23,
+        0.07,
+        -0.2,
+      );
+  }
+  bake(meadow);
+  return (t) => {
+    clouds.rotation.y = t * 0.004;
+    for (const m of rotors) m.rotation.z = t * 0.58;
+  };
+}
+export function boardwalk(root, index, gate) {
+  const data = maps[index],
+    land = group(root),
+    dynamic = [],
+    rotors = [];
+  const ground = [
+    0x92c74e, 0x669d48, 0xc1905e, 0x8183a8, 0xc6a77d, 0xc5e8f3, 0xe38b54,
+    0xecc669,
+  ][index];
+  const castle = [3, 4, 6, 7].includes(index);
+  const bridge = group(root),
+    foam = group(root);
+  const floor = (w, d, z) => {
+    put(land, "box", ground, 0, -0.38, z, w, 0.76, d);
+    put(land, "box", rock, 0, -1.42, z, w - 0.28, 1.45, d - 0.28);
+  };
+  if (data.water) {
+    floor(26, 11, -7.5);
+    floor(26, 11, 7.5);
+    put(
+      land,
+      "box",
+      index === 5 ? 0x458dd9 : 0x17bdda,
+      0,
+      -0.48,
+      0,
+      26,
+      0.28,
+      4.2,
+    );
+    for (let i = 0; i < 45; i++)
+      put(
+        foam,
+        "box",
+        i % 2 ? 0x92edee : 0xddfcfe,
+        11.6 * Math.sin(i * 4.91),
+        -0.321,
+        1.85 * Math.cos(i * 2.77),
+        0.26 + (0.7 * (i % 4)) / 4,
+        0.015,
+        0.067,
+      );
+    bake(foam);
+    for (const side of [-1, 1])
+      for (const x of [-1.89, 1.89]) {
+        put(land, "pole", wood, x, 0.53, side * 2.12, 0.15, 1.15, 0.15);
+        put(land, "pole", gold, x, 1.07, side * 2.12, 0.185, 0.13, 0.185);
+        put(land, "round", cream, x, 1.29, side * 2.12, 0.18);
+        for (let j = 0; j < 11; j++)
+          put(
+            land,
+            "round",
+            rock,
+            x + Math.sign(x) * (j + 0.6),
+            -0.07,
+            side * 2.15,
+            0.56,
+            0.27 + (j % 3) * 0.064,
+            0.42,
+          );
+      }
+    for (let j = 0; j < 14; j++) {
+      const z = 2.82 + j * 0.72;
+      for (const side of [-1, 1])
+        put(
+          land,
+          "pole",
+          index === 5 ? 0xe3fbff : 0xe2b875,
+          0.35 * Math.sin(j * 0.8),
+          0.014,
+          side * z,
+          1.02,
+          0.024,
+          0.52,
+        );
     }
-    put(1, stone, 0, -2, 0, 2.4, 4, 2.4, Math.PI);
-    put(0, stone, 0, 0.01, 0, 2.4, 0.22, 2.4);
-    put(4, hue, 0, 0.15, 0, 2.25, 2.25, 2.25, 0, Math.PI / 2);
-    switch (i) {
-      case 0:
-        for (let k = 0; k < 3; k++) {
-          put(0, stone, 0, k + 0.6, 0, 1 - k * 0.19, 1, 1 - k * 0.19);
-          put(0, copper, 0, k + 1.1, 0, 1.08 - k * 0.19, 0.11, 1.08 - k * 0.19);
-        }
-        put(0, hue, 0, 3.55, 0, 0.54, 0.8, 0.54);
-        put(1, copper, 0, 4.55, 0, 0.93, 1.26, 0.93);
-        break;
-      case 1:
-        for (const side of [-1, 1]) {
-          put(2, snow, side * 1.14, 1.6, 0, 0.33, 3, 0.36);
-          put(3, hue, side * 1.14, 3.4, 0, 0.4, 0.72, 0.4);
-        }
-        put(4, copper, 0, 2, 0, 1.25, 1.25, 1.25);
-        put(3, hue, 0, 2, 0, 0.45, 0.9, 0.45);
-        break;
-      case 2:
-      case 6:
-        for (let j = 0; j < 13; j++) {
-          const a = j * 2.4,
-            r = 1.5 * Math.sqrt(j / 13);
-          put(
-            3,
-            j % 3 ? hue : snow,
-            r * Math.sin(a),
-            0.87,
-            r * Math.cos(a),
-            0.48,
-            3.3 - r * 1.25,
-            0.48,
-            -0.4 * r * Math.sin(a),
+    for (let j = -5; j <= 5; j++)
+      put(
+        bridge,
+        "box",
+        j % 2 ? wood : cedar,
+        0,
+        -0.055,
+        j * 0.39,
+        3.7,
+        0.17,
+        0.37,
+      );
+    for (const x of [-1.8, 1.8]) {
+      put(bridge, "box", wood, x, 0.45, 0, 0.11, 0.1, 4.5);
+      for (const z of [-2, 0, 2])
+        put(bridge, "pole", wood, x, 0.24, z, 0.08, 0.68, 0.08);
+    }
+    bake(bridge);
+  } else floor(26, 26, 0);
+  for (let i = 0; i < 4; i++) {
+    const side = group(land);
+    side.rotation.y = (i * Math.PI) / 2;
+    for (let j = -6; j <= 6; j++) {
+      if (i === 0 && Math.abs(j) < 2) continue;
+      const x = j * 2;
+      if (castle) {
+        put(
+          side,
+          "box",
+          index === 6 ? 0xb54f38 : 0x778298,
+          x,
+          1.37,
+          -13.24,
+          1.99,
+          2.74,
+          0.81,
+        );
+        put(
+          side,
+          "box",
+          index === 6 ? 0xe1905c : 0xacb8c3,
+          x,
+          2.96,
+          -13.24,
+          1.08,
+          0.52,
+          0.87,
+        );
+      } else {
+        put(side, "pole", wood, x, 0.48, -13, 0.105, 1.16, 0.105);
+        for (const y of [0.32, 0.8])
+          put(side, "box", cedar, x, y, -13, 2, 0.14, 0.12);
+        if ((i + j) % 2 === 0)
+          tree(
+            side,
+            x,
+            -14.2,
+            1 + 0.35 * Math.cos(i * j),
+            index === 1 && j % 3 === 0,
           );
-        }
-        break;
-      case 3:
-        for (let j = 0; j < 11; j++) {
-          const a = j * 2.4,
-            r = 1.8 * Math.sqrt(j / 11);
-          for (let k = 0; k < 3; k++)
-            put(
-              1,
-              [0x124e45, 0x247560, 0x57aa80][k],
-              r * Math.sin(a),
-              0.8 + k * 0.62,
-              r * Math.cos(a),
-              0.72 - 0.12 * k,
-              2 - 0.26 * r,
-              0.72 - 0.12 * k,
-            );
-        }
-        break;
-      case 4:
-        put(2, stone, 0, 2, 0, 1.94, 4, 1.7);
-        put(1, copper, 0, 4.84, 0, 1.7, 2, 1.7);
-        put(4, hue, 0, 2.87, 0.88, 0.78, 0.78, 0.78);
-        put(2, hue, 0, 3.16, 0.93, 0.08, 0.6, 0.04);
-        put(2, hue, 0.22, 2.8, 0.93, 0.5, 0.08, 0.04, -0.34);
-        break;
-      case 5:
-        for (let k = 0; k < 5; k++)
-          put(
-            4,
-            k % 2 ? hue : copper,
-            0,
-            1 + k * 0.54,
-            0,
-            1.57,
-            0.94,
-            1,
-            0.14 * k,
-            1.18,
-          );
-        break;
-      case 7:
-        put(3, hue, 0, 2.4, 0, 1, 1.3, 1);
-        put(4, copper, 0, 2.4, 0, 1.45, 1.45, 1.45);
-        for (let j = 0; j < 14; j++) {
-          const a = (j * Math.PI) / 7;
-          put(
-            3,
-            hue,
-            -Math.sin(a) * 1.82,
-            2.4 + Math.cos(a) * 1.82,
-            0,
-            0.12,
-            0.36,
-            0.12,
-            a,
-          );
-        }
+      }
     }
   }
-  batches.forEach((items, i) => {
-    const mesh = new T.InstancedMesh(
-      geometry[i],
-      new T.MeshStandardMaterial({ roughness: 0.68 }),
-      items.length,
+  if (index === 0) mill(group(land, -8, 0, -10), rotors);
+  if (index === 2) {
+    for (let j = -25; j <= 25; j++)
+      put(
+        land,
+        "box",
+        j % 3 ? 0xc18755 : 0xd49d6c,
+        0,
+        0.008,
+        j * 0.508,
+        25.9,
+        0.015,
+        0.485,
+      );
+    for (const x of [-10, 10]) {
+      put(land, "pole", wood, x, 3, -12, 0.08, 6, 0.08);
+      put(land, "box", cream, x + 1.22, 4.25, -12, 2.45, 2.7, 0.15);
+    }
+  }
+  if (index === 4 || index === 7)
+    for (const x of [-10, 10]) {
+      put(land, "pole", 0x718295, x, 3, -13, 1.72, 6, 1.72);
+      put(
+        land,
+        "cone",
+        index === 7 ? gold : 0xbc4558,
+        x,
+        7.55,
+        -13,
+        2.2,
+        3.8,
+        2.2,
+      );
+    }
+  for (const [x, z, w, d] of data.walls) {
+    put(land, "box", castle ? 0x676180 : teal, x, 1.11, z, w, 2.22, d);
+    for (let j = 0; j < Math.max(w, d); j++)
+      for (let k = 0; k < 3; k++) {
+        const u = x + (w > d ? j - w / 2 + 0.5 : 0),
+          v = z + (d > w ? j - d / 2 + 0.5 : 0);
+        if (castle)
+          put(
+            land,
+            "box",
+            k % 2 ? 0x987e83 : 0x816c77,
+            u,
+            k * 0.68 + 0.38,
+            v,
+            w > d ? 0.969 : w + 0.08,
+            0.65,
+            d > w ? 0.969 : d + 0.08,
+          );
+        else
+          put(
+            land,
+            "round",
+            [0x1a7660, 0x27834d, 0x53a450][k],
+            u,
+            k * 0.68 + 0.39,
+            v,
+            0.81,
+            0.72,
+            0.81,
+          );
+      }
+    put(
+      land,
+      "box",
+      castle ? 0xc4af9b : leaf,
+      x,
+      2.23,
+      z,
+      w + 0.14,
+      0.25,
+      d + 0.14,
     );
-    items.forEach(([m, c], j) => {
-      mesh.setMatrixAt(j, m);
-      mesh.setColorAt(j, c);
+    if (!castle)
+      for (let j = 0; j < Math.max(w, d); j++)
+        put(
+          land,
+          "round",
+          index === 5 ? cream : j % 2 ? leaf : teal,
+          x + (w > d ? j - w / 2 + 0.5 : 0),
+          1.94,
+          z + (d > w ? j - d / 2 + 0.5 : 0),
+          0.72,
+          0.76,
+          0.73,
+        );
+  }
+  for (let i = 0; i < 125; i++) {
+    const x = Math.sin(i * 7.43) * 12,
+      z = Math.cos(i * 5.813) * 12;
+    if ((data.water && Math.abs(z) < 2.4) || index === 2) continue;
+    if (i % 3 === 0 && !castle && index !== 5)
+      flower(land, x, z, 0.23, i % 2 ? cream : 0xff9764);
+    else
+      put(
+        land,
+        "pole",
+        new T.Color(ground).multiplyScalar(0.8 + (i % 6) * 0.077).getHex(),
+        x,
+        0.009,
+        z,
+        0.45,
+        0.014,
+        0.3,
+      );
+  }
+  for (const r of rotors) bake(r);
+  bake(land);
+  function chest(p) {
+    put(p, "box", cedar, 0, 0.54, 0, 1.01, 1.01, 1.01);
+    for (const x of [-0.44, 0.44])
+      for (const z of [-0.44, 0.44])
+        put(p, "box", wood, x, 0.54, z, 0.18, 1.1, 0.18);
+    for (const y of [0.12, 0.96]) put(p, "box", gold, 0, y, 0, 1.12, 0.1, 1.12);
+    put(p, "box", wood, 0, 0.55, 0.52, 1.23, 0.12, 0.06, 0.72);
+  }
+  const crates = [];
+  for (const o of data.items) {
+    const g = group(root, o.x, 0, o.z),
+      model = group(g),
+      mobile = group(g);
+    const marker = put(g, "gem", gold, 0, 2.4, 0, 0.15, 0.26, 0.15);
+    if (o.kind === "exit") {
+      const door = gate.clone();
+      door.position.y = 1.88;
+      model.add(door);
+      put(
+        mobile,
+        "pole",
+        0x642f2c,
+        0,
+        1.87,
+        0,
+        1.88,
+        0.18,
+        1.88,
+        0,
+        Math.PI / 2,
+      );
+      for (let j = -5; j <= 5; j++) {
+        const height = Math.sqrt(1.88 ** 2 - (j * 0.326) ** 2);
+        put(
+          mobile,
+          "box",
+          j % 2 ? wood : cedar,
+          j * 0.326,
+          1.87,
+          0.12,
+          0.298,
+          height * 1.92,
+          0.12,
+        );
+      }
+      for (const y of [0.98, 2.8]) {
+        put(mobile, "box", 0x274658, 0, y, 0.25, 3.28, 0.22, 0.13);
+        for (const x of [-1.38, -0.86, 0.86, 1.38])
+          put(mobile, "round", gold, x, y, 0.34, 0.084);
+      }
+      put(mobile, "ring", gold, 0, 2, 0.36, 0.38, 0.43, 0.91);
+      put(mobile, "box", gold, 0, 1.63, 0.38, 1.04, 0.73, 0.24);
+      put(mobile, "round", wood, 0, 1.72, 0.516, 0.14, 0.14, 0.04);
+      put(mobile, "box", wood, 0, 1.55, 0.52, 0.12, 0.24, 0.05);
+      for (const side of [-1, 1]) {
+        put(model, "pole", wood, side * 2.56, 2.05, 0, 0.09, 4.1, 0.09);
+        put(
+          model,
+          "box",
+          index % 2 ? 0x0a8273 : 0xc83e32,
+          side * 2.56,
+          3.02,
+          0,
+          0.79,
+          1.86,
+          0.13,
+        );
+        put(model, "gem", gold, side * 2.56, 3.12, 0.11, 0.24, 0.46, 0.11);
+        put(
+          model,
+          "pole",
+          gold,
+          side * 2.56,
+          4.01,
+          0,
+          0.13,
+          0.97,
+          0.13,
+          Math.PI / 2,
+        );
+      }
+      if (data.song)
+        for (let j = 0; j < data.song.length; j++) {
+          const gem = put(
+            g,
+            "gem",
+            data.items[data.song[j]].color,
+            (j - 2) * 0.86,
+            4.8,
+            0,
+            0.38,
+            0.55,
+            0.38,
+          );
+          gem.name = "note" + j;
+        }
+    } else if (o.kind === "lever" || o.kind === "lock") {
+      put(model, "box", cedar, 0, 0.61, 0, 0.76, 1.22, 0.76);
+      for (const y of [0.12, 1.15])
+        put(model, "box", wood, 0, y, 0, 0.98, 0.18, 0.98);
+      for (const z of [-0.44, 0.44]) {
+        put(model, "ring", gold, 0, 0.65, z, 0.34, 0.34, 0.55);
+        put(model, "round", 0x145664, 0, 0.65, z, 0.18);
+        for (let k = 0; k < 3; k++)
+          put(
+            model,
+            "box",
+            gold,
+            0,
+            0.65,
+            z,
+            0.07,
+            0.81,
+            0.06,
+            (k * Math.PI) / 3,
+          );
+      }
+      put(model, "box", 0x173849, 0, 1.26, 0, 0.72, 0.08, 0.31);
+      put(mobile, "pole", 0x24364d, 0, 0.36, 0, 0.083, 0.8, 0.083);
+      put(mobile, "round", 0xed4129, 0, 0.81, 0, 0.24);
+      mobile.position.y = 1.25;
+      put(model, "ring", gold, 0, 0.05, 0, 1.24, 1.24, 0.23, 0, Math.PI / 2);
+    } else if (o.kind === "crate") chest(model);
+    else if (o.kind === "pad") {
+      put(model, "pole", cedar, 0, 0.053, 0, 1.05, 0.12, 1.05);
+      put(model, "ring", gold, 0, 0.12, 0, 0.86, 0.86, 0.45, 0, Math.PI / 2);
+      chest(mobile);
+    } else if (o.kind === "key") {
+      put(mobile, "ring", gold, 0, 1.61, 0, 0.32, 0.32, 0.75);
+      put(mobile, "box", gold, 0, 1.02, 0, 0.13, 0.79, 0.14);
+      put(mobile, "box", gold, 0.13, 0.65, 0, 0.33, 0.14, 0.14);
+      put(mobile, "box", gold, 0.1, 0.9, 0, 0.29, 0.1, 0.14);
+    } else if (o.kind === "mirror") {
+      put(model, "pole", rock, 0, 0.52, 0, 0.44, 1.04, 0.44);
+      put(mobile, "box", 0x7dfaff, 0, 1.52, 0, 1.21, 1.01, 0.15);
+      put(mobile, "box", 0x39efff, 0, 1.56, 1.43, 0.067, 0.067, 2.8);
+      const a = (o.target * Math.PI) / 2;
+      put(
+        model,
+        "gem",
+        gold,
+        Math.sin(a) * 2.87,
+        1.56,
+        Math.cos(a) * 2.87,
+        0.33,
+        0.58,
+        0.33,
+      );
+    } else {
+      put(model, "pole", wood, 0, 0.61, 0, 0.18, 1.22, 0.18);
+      if (o.kind === "bell") {
+        put(model, "cone", o.color, 0, 1.61, 0, 0.73, 1.22, 0.73);
+        put(model, "pole", o.color, 0, 1.1, 0, 0.76, 0.13, 0.76);
+        put(model, "round", gold, 0, 1, 0, 0.22);
+      } else {
+        put(model, "pole", rock, 0, 1.1, 0, 0.48, 0.35, 0.48);
+        put(mobile, "gem", 0xff932c, 0, 1.76, 0, 0.37, 0.72, 0.37);
+      }
+    }
+    bake(model);
+    bake(mobile);
+    bakeMarker(g, marker);
+    g.children
+      .filter((n) => n.name.startsWith("note"))
+      .forEach((n) => bakeMarker(g, n));
+    dynamic.push({ model, mobile, marker, g });
+  }
+  function bakeMarker(g, m) {
+    m.material = new T.MeshBasicMaterial({ color: m.userData.color });
+    m.userData.private = true;
+  }
+  for (let i = 0; i < 4; i++) {
+    const c = group(root);
+    chest(c);
+    bake(c);
+    c.scale.setScalar(0.52);
+    crates.push(c);
+  }
+  const carried = group(root);
+  chest(carried);
+  bake(carried);
+  carried.scale.setScalar(0.31);
+  const offset = new T.Vector3();
+  function frame(s, t, poses, camera) {
+    foam.position.x = 0.48 * Math.sin(t * 1.35);
+    carried.visible = s.game.carried[s.me] != null;
+    if (carried.visible) {
+      camera.getWorldQuaternion(carried.quaternion);
+      camera.getWorldPosition(carried.position);
+      carried.position.add(
+        offset.set(0, -0.57, -0.68).applyQuaternion(carried.quaternion),
+      );
+    }
+    bridge.visible = s.game.bridge;
+    for (const r of rotors) r.rotation.z = t * 0.6;
+    const d = s.game;
+    dynamic.forEach(({ model, mobile, marker, g }, i) => {
+      const o = data.items[i],
+        done = d.done.includes(i);
+      marker.visible = s.room.hints && !done && o.kind !== "exit";
+      marker.position.y = 2.48 + 0.12 * Math.sin(t * 2 + i);
+      marker.rotation.y = t;
+      if (o.kind === "exit") {
+        mobile.visible = !d.open;
+        marker.visible = d.open;
+        marker.position.y = 2;
+        marker.material.color.set(0x4eff99);
+        if (data.song)
+          for (let j = 0; j < data.song.length; j++)
+            g.getObjectByName("note" + j).position.y = j < d.song ? 5.35 : 4.8;
+      }
+      if (o.kind === "crate") {
+        model.visible = !done && !Object.values(d.carried).includes(i);
+        marker.visible = marker.visible && model.visible;
+      }
+      if (o.kind === "key") {
+        mobile.visible = !done;
+        mobile.rotation.y = t;
+      }
+      if (o.kind === "pad") mobile.visible = done;
+      if (o.kind === "fire")
+        mobile.visible = done || d.fires[i]?.until > Date.now();
+      if (o.kind === "mirror")
+        mobile.rotation.y = ((d.angles[i] || 0) * Math.PI) / 2;
+      if (o.kind === "lever" || o.kind === "lock")
+        mobile.rotation.z = done || (o.kind === "lever" && d.bridge) ? 0.42 : 0;
     });
-    parent.add(mesh);
-  });
+    crates.forEach((c, i) => {
+      const p = poses.get(i);
+      c.visible = i !== s.me && d.carried[i] != null && !!p;
+      if (c.visible)
+        c.position.set(
+          p[0] - 0.48 * Math.sin(p[3]),
+          0.73,
+          p[2] - 0.48 * Math.cos(p[3]),
+        );
+    });
+  }
+  return frame;
 }

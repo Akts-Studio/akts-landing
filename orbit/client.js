@@ -1,153 +1,426 @@
+import {
+  createIcons,
+  createElement,
+  CircleUserRound,
+  BookOpen,
+  Settings,
+  MicOff,
+  Mic,
+  Glasses,
+  LogOut,
+  Flag,
+  DoorOpen,
+  Compass,
+  Copy,
+  Map as MapIcon,
+  Hand,
+  RotateCcw,
+  X,
+  RefreshCw,
+  UserRound,
+  Star,
+} from "lucide";
 import { world } from "./world.js";
 import { voice } from "./voice.js";
-import { islands, stages } from "./logic.mjs";
-const $ = (id) => document.getElementById(id);
-let ws,
+import { maps, stages } from "./logic.mjs";
+const $ = (id) => document.getElementById(id),
+  dialog = $("dialog");
+createIcons({
+  icons: {
+    CircleUserRound,
+    BookOpen,
+    Settings,
+    MicOff,
+    Glasses,
+    LogOut,
+    Flag,
+    DoorOpen,
+    Compass,
+    Copy,
+    Map: MapIcon,
+    Hand,
+    RotateCcw,
+    X,
+    RefreshCw,
+  },
+});
+let view,
+  ws,
   s,
-  token,
+  auth,
   code,
-  leaving = false,
-  retry,
-  timer,
+  token,
   canVR = false,
-  view,
-  connected = false;
-function notice(text) {
-  $("msg").textContent = text;
-  $("msg").hidden = false;
+  leaving = false,
+  timer,
+  joining = false,
+  restoring = false;
+const defaults = {
+  quality: matchMedia("(pointer:coarse)").matches ? 1 : 1.5,
+  effects: 65,
+  volume: 85,
+  spatial: true,
+  sense: 50,
+  turn: 30,
+  invert: false,
+  reduced: matchMedia("(prefers-reduced-motion:reduce)").matches,
+  tips: true,
+};
+const prefs = {
+  ...defaults,
+  ...JSON.parse(localStorage.getItem("orbit-settings") || "{}"),
+};
+const audio = voice(send, notice, prefs);
+function settings() {
+  for (const k of Object.keys(defaults)) {
+    const field = $(k),
+      prop = typeof defaults[k] === "boolean" ? "checked" : "value";
+    field[prop] = prefs[k];
+    field.oninput = () => {
+      prefs[k] = prop === "checked" ? field.checked : +field.value;
+      apply();
+    };
+  }
+  apply();
+}
+function apply() {
+  localStorage.setItem("orbit-settings", JSON.stringify(prefs));
+  document.body.classList.toggle("still", prefs.reduced);
+  view?.resize();
+  audio.adjust();
+  $("mission").hidden = !prefs.tips;
+}
+settings();
+$("defaults").onclick = () => {
+  Object.assign(prefs, defaults);
+  settings();
+};
+const tabs = [...document.querySelectorAll("[data-tab]")];
+for (const t of tabs)
+  t.onclick = () =>
+    tabs.forEach((b) => {
+      b.classList.toggle("active", b === t);
+      $(b.dataset.tab).hidden = b !== t;
+      b.setAttribute("aria-pressed", String(b === t));
+    });
+tabs[0].click();
+function show(id) {
+  for (const el of dialog.querySelectorAll("section")) el.hidden = el.id !== id;
+  $("msg").hidden = true;
+  if (!dialog.open) dialog.showModal();
+  if (id === "rooms") list();
+  if (id === "join") $("code").focus();
+}
+document
+  .querySelectorAll("[data-page]")
+  .forEach((b) => (b.onclick = () => show(b.dataset.page)));
+$("close").onclick = () => dialog.close();
+dialog.onclose = () => {
+  $("msg").hidden = true;
+  document.body.append($("msg"));
+};
+function notice(str) {
+  const box = $("msg");
+  (dialog.open ? dialog : document.body).append(box);
+  box.textContent = str;
+  box.hidden = false;
   clearTimeout(timer);
-  timer = setTimeout(() => ($("msg").hidden = true), 4200);
+  timer = setTimeout(() => (box.hidden = true), 3400);
 }
-function send(data) {
-  if (ws?.readyState === 1) ws.send(JSON.stringify(data));
-}
-const audio = voice(send, notice);
-function action(id) {
-  if (id === 8) {
-    $("mic").click();
-    return;
+function send(m) {
+  if (ws?.readyState === 1) {
+    ws.send(JSON.stringify(m));
+    return true;
   }
-  if (!s) return;
-  if (id === 0 && s.me !== s.guide) return;
-  if (id > 0 && s.me !== s.pilot) return;
-  send({ act: id ? "press" : "signal", value: id, rev: s.rev });
+  if (m.act !== "pose") notice("Bağlantı bekleniyor.");
+  return false;
 }
-function render(m) {
-  const prior = s;
-  s = m;
-  const lobby = s.level < 0,
-    done = s.level >= stages,
-    active = !lobby && !done;
-  $("home").hidden = true;
-  $("lobby").hidden = !lobby;
-  $("end").hidden = !done;
-  $("game").hidden = !active;
-  $("exit").hidden = false;
-  $("vr").hidden = !canVR || !active;
-  document.body.classList.toggle("play", active);
-  $("footer").hidden = done || lobby;
-  if (lobby) {
-    $("room").textContent = s.code;
-    $("people").replaceChildren(
-      ...s.players.map((p) => {
-        const el = document.createElement("div");
-        el.textContent =
-          (p.on ? "●  " : "○  ") +
-          p.name +
-          (p.id === s.me ? "  ·  Sen" : "") +
-          (p.id === s.host ? "  /  Kaptan" : "");
-        return el;
-      }),
-    );
-    const host = s.host === s.me,
-      ready = s.players.filter((x) => x.on).length >= 2;
-    $("start").disabled = !host || !ready;
-    $("start").textContent = host ? "Sefere başla →" : "Kaptan bekleniyor";
-    $("wait").textContent = ready
-      ? "İpucunu sıradaki kâşife ilet. Her doğru seçimde roller değişir."
-      : "Oda kodunu paylaş. Başlamak için en az iki kişi gerekiyor.";
-  } else if (done) {
-    view.session?.end();
-    $("score").textContent =
-      "32 aşama  ·  " +
-      Math.floor(s.elapsed / 60) +
-      " dk " +
-      (s.elapsed % 60) +
-      " sn  ·  " +
-      s.errors +
-      " yanlış seçim";
-  } else {
-    $("hud").textContent =
-      s.code +
-      "   /   " +
-      islands[s.level >> 2][0] +
-      "   ·   " +
-      (s.level + 1) +
-      "/32";
-    if (prior?.level !== s.level && s.level % 4 === 0)
-      notice(islands[s.level >> 2][1]);
-    if (s.event === "wrong") notice("Frekans tutmadı. Bir adım geri.");
-  }
-  if (s.event)
-    audio.tone(
-      { wrong: 128, clear: 880, signal: 390, start: 523 }[s.event] ||
-        490 + s.step * 55,
-    );
-  view.update(s);
-  if (window.RTCPeerConnection) audio.sync(s);
-}
-function join(c) {
-  code = c;
-  audio.unlock();
-  clearTimeout(retry);
-  if (ws && ws.readyState < 2) return;
-  token = sessionStorage.getItem("pilot-" + code);
-  const url =
+function connect() {
+  ws = new WebSocket(
     location.protocol === "https:"
       ? "wss://" + location.host + "/yorunge/ws"
-      : "ws://127.0.0.1:8876";
-  ws = new WebSocket(url);
-  ws.onopen = () => send({ act: "join", code, name: $("nick").value, token });
+      : "ws://" + location.hostname + ":8876",
+  );
+  ws.onopen = () => {
+    if (s) {
+      send({ act: "join", code, token });
+      return;
+    }
+    const session = sessionStorage.getItem("account");
+    if (session) {
+      restoring = true;
+      send({ act: "resume", session });
+    }
+    if (dialog.open && !$("rooms").hidden) list();
+  };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    if (m.kind === "config" && m.clientId) setupGoogle(m);
     if (m.kind === "error") {
+      joining = false;
+      if (restoring) {
+        restoring = false;
+        sessionStorage.removeItem("account");
+        profile(null);
+      }
       notice(m.error);
-      connected = false;
-      ws.close();
-      if (s) setTimeout(() => location.replace(location.pathname), 4000);
+      if (s) {
+        leaving = true;
+        setTimeout(() => location.replace(location.pathname), 2900);
+      }
+    }
+    if (m.kind === "warning") notice(m.error);
+    if (m.kind === "account") {
+      if (!restoring) dialog.close();
+      restoring = false;
+      sessionStorage.setItem("account", m.session);
+      profile(m);
+    }
+    if (m.kind === "logout") {
+      sessionStorage.removeItem("account");
+      profile(null);
+      dialog.close();
     }
     if (m.kind === "welcome") {
-      connected = true;
       code = m.code;
       token = m.token;
+      joining = false;
       sessionStorage.setItem("pilot-" + code, token);
-      localStorage.setItem("pilot-name", $("nick").value);
       history.replaceState(null, "", "#" + code);
+      dialog.close();
     }
+    if (m.kind === "list") roomList(m.rooms);
     if (m.kind === "state") render(m);
+    if (m.kind === "reset") view.center();
     if (m.kind === "pose") view.pose(m);
     if (m.kind === "rtc") audio.signal(m);
   };
   ws.onclose = () => {
     audio.reset();
-    if (leaving) return;
-    if (connected) {
-      notice("Yeniden bağlanılıyor…");
-      retry = setTimeout(() => join(code), 1500);
-    } else if (!s && $("msg").hidden) notice("Oda sunucusuna ulaşılamadı.");
+    joining = false;
+    if (!leaving) {
+      if (s) notice("Yeniden bağlanılıyor…");
+      setTimeout(connect, 1800);
+    }
   };
 }
+function setupGoogle(config) {
+  const ready = () => {
+    const google = window.google.accounts.id;
+    google.initialize({
+      client_id: config.clientId,
+      nonce: config.nonce,
+      callback: (r) => send({ act: "google", credential: r.credential }),
+    });
+    $("googleButton").replaceChildren();
+    google.renderButton($("googleButton"), {
+      locale: "tr",
+      theme: "outline",
+      shape: "pill",
+      size: "large",
+    });
+  };
+  if (window.google?.accounts) return ready();
+  const script = document.createElement("script");
+  script.src = "https://accounts.google.com/gsi/client";
+  script.onload = ready;
+  script.onerror = () =>
+    ($("googleButton").textContent =
+      "Google yüklenemedi. Misafir olarak oynayabilirsin.");
+  document.head.append(script);
+}
+function profile(m) {
+  auth = m;
+  $("profileName").textContent =
+    m?.name || (m ? "Ad seç" : $("nick").value || "Giriş yap");
+  $("accountTitle").textContent = m
+    ? m.name
+      ? "Profilim"
+      : "Adını seç"
+    : "Giriş yap";
+  $("google").hidden = $("guest").hidden = !!m;
+  $("signed").hidden = !m;
+  $("progress").textContent =
+    m?.completed.map((i) => maps[i].name).join(", ") ||
+    "İlk kaçışın burada görünecek.";
+  $("user").value = m?.name || "";
+  refreshName();
+  if (m && !m.name) show("account");
+}
+function refreshName() {
+  const wait = auth?.next > Date.now();
+  $("user").disabled = $("saveName").disabled = wait;
+  $("cooldown").textContent = wait
+    ? "Sonraki değişiklik " +
+      new Date(auth.next).toLocaleString("tr-TR", {
+        day: "numeric",
+        month: "long",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "Benzersiz bir ad seç. 24 saatte bir değiştirebilirsin.";
+}
 $("nick").value = localStorage.getItem("pilot-name") || "";
+profile(null);
+$("profile").onclick = () => {
+  refreshName();
+  show("account");
+};
+$("saveGuest").onclick = () => {
+  localStorage.setItem("pilot-name", $("nick").value.trim());
+  profile(null);
+  dialog.close();
+};
+$("logout").onclick = () => send({ act: "logout" });
+$("rename").onsubmit = (e) => {
+  e.preventDefault();
+  send({ act: "rename", name: $("user").value });
+};
+function join(c) {
+  if (joining || restoring) return;
+  if (auth && !auth.name) return show("account");
+  if (!view) return notice("Harita yükleniyor, biraz sonra tekrar dene.");
+  audio.unlock();
+  joining = send({
+    act: "join",
+    code: c,
+    token: sessionStorage.getItem("pilot-" + c),
+    name: auth?.name || $("nick").value,
+    public: $("visibility").value === "public",
+    limit: +$("limit").value,
+    start: +$("map").value,
+    tour: $("mode").value === "tour",
+    voice: $("enableVoice").checked,
+    hints: $("hints").checked,
+  });
+}
+maps.forEach((m, i) => $("map").add(new Option(m.name, i)));
+$("setup").onsubmit = (e) => {
+  e.preventDefault();
+  join("");
+};
+$("enter").onsubmit = (e) => {
+  e.preventDefault();
+  join($("code").value);
+};
 $("code").value = location.hash.slice(1, 6).toUpperCase();
 $("code").oninput = (e) =>
   (e.target.value = e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""));
+function list() {
+  $("list").textContent = "Odalar aranıyor…";
+  send({ act: "list" });
+}
+$("refresh").onclick = list;
+function roomList(rooms) {
+  $("list").replaceChildren();
+  if (!rooms.length)
+    $("list").textContent = "Şu an açık oda yok. İlk odayı sen kurabilirsin.";
+  for (const room of rooms) {
+    const b = document.createElement("button");
+    b.append(
+      createElement(Flag),
+      room.host +
+        " · " +
+        maps[room.start].name +
+        " · " +
+        room.size +
+        "/" +
+        room.limit,
+    );
+    b.onclick = () => join(room.code);
+    $("list").append(b);
+  }
+}
+function render(m) {
+  const previous = s;
+  s = m;
+  const lobby = m.level < 0,
+    done = m.level === stages,
+    active = !lobby && !done;
+  $("profile").hidden = $("home").hidden = true;
+  $("lobby").hidden = !lobby;
+  $("game").hidden = !active;
+  $("end").hidden = !done;
+  $("mic").hidden = !m.room.voice;
+  $("exit").hidden = done;
+  $("vr").hidden = !canVR || !active;
+  document.body.classList.toggle("play", active);
+  document.body.classList.toggle("inroom", lobby);
+  if (lobby) {
+    $("room").textContent = m.code;
+    $("roomInfo").textContent = [
+      maps[m.room.start].name,
+      m.room.tour ? "Macera" : "Tek harita",
+      m.room.public ? "Açık" : "Özel",
+      m.players.filter((p) => p.on).length + "/" + m.room.limit,
+    ].join(" · ");
+    $("people").replaceChildren(
+      ...m.players.map((p) => {
+        const el = document.createElement("div");
+        el.append(
+          createElement(p.id === s.host ? Star : UserRound),
+          p.name +
+            (p.id === s.me ? " (Sen)" : "") +
+            (p.on ? "" : " · Bağlanıyor"),
+        );
+        return el;
+      }),
+    );
+    $("start").disabled =
+      s.host !== s.me || m.players.filter((p) => p.on).length < 2;
+    $("start").textContent =
+      s.host !== s.me
+        ? "Kaptan bekleniyor"
+        : $("start").disabled
+          ? "Arkadaşını davet et"
+          : "Maceraya başla";
+  } else if (done) {
+    view.session?.end();
+    $("score").textContent =
+      (s.room.tour ? stages - s.room.start : 1) +
+      " harita · " +
+      Math.floor(m.elapsed / 60) +
+      " dk " +
+      (m.elapsed % 60) +
+      " sn";
+  } else {
+    $("chapter").textContent = maps[m.level].name;
+    if (previous?.level !== s.level) $("mission").hidden = !prefs.tips;
+    $("mission").textContent = objective(s);
+    if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
+    if (m.event === "open") notice("Geçit açıldı!");
+  }
+  if (m.event)
+    audio.tone(
+      { wrong: 145, open: 935, clear: 780, start: 505 }[m.event] || 620,
+    );
+  view.update(m);
+  if (m.room.voice && window.RTCPeerConnection) audio.sync(m);
+}
+function objective(m) {
+  const g = m.game;
+  if (m.players.filter((p) => p.on).length < 2)
+    return "Bir arkadaşının yeniden bağlanması bekleniyor.";
+  if (g.escaped.includes(m.me)) return "Takımının geçide gelmesini bekle.";
+  if (g.open) return "Yeşil geçide gidip çıkışı kullanın.";
+  if (g.carried[m.me] != null) return "Sandığı boş bir bakır plakaya götür.";
+  if (g.keeper === m.me && g.bridge && !g.locked)
+    return "Halkada kal. Arkadaşın karşıdaki kolu indirsin.";
+  if (g.bridge && !g.locked) return "Köprü açık! Karşıya geç ve kolu indir.";
+  if (g.locked) return "Sandığı karşıdaki plakaya taşı.";
+  if (m.level === 1) return "Altın anahtarlar · " + g.done.length + "/3";
+  if (m.level === 4) return "Çanları kapıdaki sırayla çalın · " + g.song + "/5";
+  return maps[m.level].task;
+}
+$("goal").onclick = () => ($("mission").hidden = !$("mission").hidden);
 $("mic").onclick = async () => {
   $("mic").disabled = true;
   try {
     const on = await audio.toggle();
     $("mic").classList.toggle("live", on);
-    $("mic").textContent = on ? "Mikrofon açık" : "Mikrofon kapalı";
-    view?.mic(on);
+    $("mic").replaceChildren(createElement(on ? Mic : MicOff));
+    $("mic").title = on ? "Mikrofonu kapat" : "Mikrofonu aç";
+    $("mic").setAttribute("aria-label", $("mic").title);
   } finally {
     $("mic").disabled = false;
   }
@@ -161,7 +434,8 @@ $("copy").onclick = async () => {
     notice("Oda kodu " + code);
   }
 };
-$("exit").onclick = $("again").onclick = () => {
+$("exit").onclick = () => show("leave");
+$("confirmExit").onclick = $("again").onclick = () => {
   leaving = true;
   send({ act: "leave" });
   sessionStorage.removeItem("pilot-" + code);
@@ -169,32 +443,32 @@ $("exit").onclick = $("again").onclick = () => {
 };
 $("center").onclick = () => view.center();
 $("vr").onclick = () =>
-  view
-    .enter()
-    .catch(() => notice("VR oturumu açılamadı. Quest tarayıcısını kullan."));
-$("create").disabled = $("join").disabled = true;
-world($("world"), send, audio, action)
+  view.enter().catch(() => notice("Quest tarayıcısında VR iznini kontrol et."));
+$("use").onclick = () => view.use();
+function promptAction(label) {
+  const b = $("use");
+  b.hidden = !label;
+  if (label) b.querySelector("span").textContent = label;
+}
+if ($("code").value.length === 5) show("join");
+connect();
+world($("world"), send, audio, promptAction, {
+  prefs,
+  objective,
+  paused: () => dialog.open,
+  stick: $("stick"),
+})
   .then((w) => {
     view = w;
-    $("create").disabled = $("join").disabled = false;
-    $("create").onclick = () => join("");
-    $("join").onclick = () =>
-      $("code").value.length === 5
-        ? join($("code").value)
-        : notice("Beş karakterli oda kodunu gir.");
-    $("code").onkeydown = (e) => {
-      if (e.key === "Enter") $("join").click();
-    };
-    if (navigator.xr)
-      navigator.xr
-        .isSessionSupported("immersive-vr")
-        .then((ok) => {
-          canVR = ok;
-          if (s && s.level >= 0 && s.level < stages) $("vr").hidden = !ok;
-        })
-        .catch(() => {});
+    navigator.xr
+      ?.isSessionSupported("immersive-vr")
+      .then((ok) => {
+        canVR = ok;
+        if (s && s.level >= 0 && s.level < stages) $("vr").hidden = !ok;
+      })
+      .catch(() => {});
   })
-  .catch((err) => {
-    console.error(err);
-    notice("3B sahne açılamadı. WebGL 2 desteğini kontrol et.");
+  .catch((e) => {
+    console.error(e);
+    notice("3B dünya yüklenemedi. WebGL 2 desteğini kontrol et.");
   });
