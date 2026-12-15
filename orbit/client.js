@@ -191,7 +191,8 @@ function connect() {
       token = m.token;
       joining = false;
       sessionStorage.setItem("pilot-" + code, token);
-      history.replaceState(null, "", "#" + code);
+      history.replaceState({ guard: true }, "", "#" + code);
+      history.pushState({ inGame: true }, "", "#" + code);
       dialog.close();
     }
     if (m.kind === "list") roomList(m.rooms);
@@ -469,6 +470,18 @@ $("confirmExit").onclick = $("again").onclick = () => {
   sessionStorage.removeItem("pilot-" + code);
   location.replace(location.pathname);
 };
+addEventListener("beforeunload", (e) => {
+  if (s && !leaving && s.level < stages) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+addEventListener("popstate", () => {
+  if (s && !leaving && s.level < stages) {
+    history.pushState({ inGame: true }, "", "#" + code);
+    show("leave");
+  }
+});
 $("center").onclick = () => view.center();
 $("jump").onpointerdown = (e) => {
   e.preventDefault();
