@@ -68,6 +68,7 @@ const defaults = {
   spatial: true,
   sense: 50,
   vrMode: isQuest,
+  turnMode: "smooth",
   turn: 30,
   invert: false,
   reduced: matchMedia("(prefers-reduced-motion:reduce)").matches,
@@ -84,7 +85,12 @@ function settings() {
       prop = typeof defaults[k] === "boolean" ? "checked" : "value";
     field[prop] = prefs[k];
     field.oninput = () => {
-      prefs[k] = prop === "checked" ? field.checked : +field.value;
+      prefs[k] =
+        prop === "checked"
+          ? field.checked
+          : typeof defaults[k] === "string"
+            ? field.value
+            : +field.value;
       apply();
     };
   }
@@ -414,7 +420,8 @@ function render(m) {
       (m.elapsed % 60) +
       " sn";
   } else {
-    $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name}`;
+    const hearts = "♥".repeat(Math.max(0, m.lives ?? 3));
+    $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name} · ${hearts}`;
     if (previous?.level !== s.level) $("mission").hidden = !prefs.tips;
     if ((previous?.level == null || previous.level < 0) && prefs.vrMode && canVR)
       autoVR();
@@ -423,10 +430,16 @@ function render(m) {
     if (m.event === "open") notice("Geçit açıldı!");
     if (m.event === "fell") {
       const who = m.players.find((p) => p.id === m.actor);
+      const cause = m.item === -1 ? "boşluğa düştü" : "suya düştü";
+      const selfCause = m.item === -1 ? "Boşluğa düştün" : "Suya düştün";
+      const livesNote =
+        m.item === -2
+          ? "3 hakkın bitti! Bölüm sıfırlandı…"
+          : `Kalan hak: ${m.lives ?? 3}/3 — bölüm yeniden başlıyor…`;
       const msg =
         m.actor === m.me
-          ? "Suya düştün! Kaybettin — bölüm yeniden başlıyor…"
-          : `${who?.name || "Bir oyuncu"} suya düştü! Bölüm yeniden başlıyor…`;
+          ? `${selfCause}! Kaybettin · ${livesNote}`
+          : `${who?.name || "Bir oyuncu"} ${cause}! Kaybettin · ${livesNote}`;
       const banner = $("loseBanner");
       banner.textContent = msg;
       banner.hidden = false;
@@ -435,7 +448,7 @@ function render(m) {
       loseTimer = setTimeout(() => {
         banner.hidden = true;
         document.body.classList.remove("splash");
-      }, 2600);
+      }, 2800);
     }
   }
   if (m.event)

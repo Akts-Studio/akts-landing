@@ -114,7 +114,7 @@ test("GLB animation, controller poses and object interaction across all stages",
   loop(4600);
   const fingers = [];
   scene.traverseVisible((o) => {
-    if (o.name === "finger0L" && o.parent.rotation.x < -0.5) fingers.push(o);
+    if (o.name === "vrFinger0L" && o.parent.rotation.y < -0.5) fingers.push(o);
   });
   assert.equal(fingers.length, 2);
   view.jump();

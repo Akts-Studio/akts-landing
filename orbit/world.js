@@ -7,6 +7,7 @@ import {
   spawn,
   walkable,
   inWater,
+  inVoid,
   canReach,
   usable,
   distance,
@@ -72,11 +73,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
     mobileSprint = false,
     jumpY = 0,
     jumpVy = 0,
-    fallAt = 0,
+    fallSeq = null,
+    pendingReset = false,
     loseUntil = 0,
     vrGrab = null,
     lastHudMsg = "";
-  const prefs = platform.prefs || { quality: 1, sense: 50, turn: 30 };
+  const prefs = platform.prefs || {
+    quality: 1,
+    sense: 50,
+    turn: 30,
+    turnMode: "smooth",
+  };
   const livePulls = new Map(),
     remotePulls = new Map(),
     actorAnims = new Map(),
@@ -153,15 +160,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
     part.geometry.boundingBox.getCenter(part.position);
     part.geometry.center();
   }
-  const ikUpperGeo = new T.CylinderGeometry(0.052, 0.046, 1, 10);
+  const ikUpperGeo = new T.CylinderGeometry(0.044, 0.039, 1, 10);
   ikUpperGeo.translate(0, 0.5, 0);
   ikUpperGeo.rotateX(Math.PI / 2);
-  const ikForeGeo = new T.CylinderGeometry(0.045, 0.039, 1, 10);
+  const ikForeGeo = new T.CylinderGeometry(0.038, 0.033, 1, 10);
   ikForeGeo.translate(0, 0.5, 0);
   ikForeGeo.rotateX(Math.PI / 2);
-  const ikElbowGeo = new T.SphereGeometry(0.049, 10, 8);
-  const ikCuffGeo = new T.CylinderGeometry(0.047, 0.047, 0.065, 10);
-  ikCuffGeo.rotateX(Math.PI / 2);
+  const ikElbowGeo = new T.SphereGeometry(0.041, 10, 8);
   const ikV1 = vec(),
     ikV2 = vec(),
     ikDir = vec(),
@@ -174,21 +179,74 @@ export async function world(canvas, send, voice, action, platform = {}) {
       flatShading: true,
       roughness: 0.78,
     });
-    const cuffMat = new T.MeshStandardMaterial({
-      color: 0xffc65c,
-      flatShading: true,
-      roughness: 0.55,
-    });
     const root = group(scene);
     root.visible = false;
     const upper = new T.Mesh(ikUpperGeo, sleeveMat);
     const elbow = new T.Mesh(ikElbowGeo, sleeveMat);
     const fore = new T.Mesh(ikForeGeo, sleeveMat);
-    const cuff = new T.Mesh(ikCuffGeo, cuffMat);
-    cuff.position.set(0, 0, 0.84);
-    fore.add(cuff);
     root.add(upper, elbow, fore);
     return { root, upper, elbow, fore };
+  }
+  // Sleek, anatomically oriented VR hand: fingers forward (-Z), palm inward (-side X), thumb up (+Y)
+  function makeVrHand(side, colorHex) {
+    const root = group(scene);
+    root.visible = false;
+    const gloveMat = new T.MeshStandardMaterial({
+      color: 0x264459,
+      flatShading: true,
+      roughness: 0.68,
+    });
+    const cuffMat = new T.MeshStandardMaterial({
+      color: new T.Color(colorHex),
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+      flatShading: true,
+      roughness: 0.52,
+    });
+    const palm = new T.Mesh(new T.BoxGeometry(0.026, 0.072, 0.084), gloveMat);
+    palm.position.set(0, 0, -0.008);
+    root.add(palm);
+    const cuff = new T.Mesh(new T.CylinderGeometry(0.032, 0.035, 0.042, 10), cuffMat);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.set(0, 0, 0.052);
+    root.add(cuff);
+    const wristAnchor = group(root);
+    wristAnchor.position.set(0, 0, 0.068);
+    const fingers = Array.from({ length: 5 }, (_, i) => {
+      const prox = group(root);
+      const dist = group(prox);
+      if (i === 4) {
+        // Thumb on top (+Y), angled slightly forward & inward
+        prox.position.set(-side * 0.012, 0.038, -0.012);
+        const s1 = new T.Mesh(new T.CylinderGeometry(0.0085, 0.0095, 0.032, 7), gloveMat);
+        s1.rotation.x = Math.PI / 2;
+        s1.position.set(0, 0, -0.016);
+        prox.add(s1);
+        dist.position.set(0, 0, -0.03);
+        const s2 = new T.Mesh(new T.CylinderGeometry(0.007, 0.0085, 0.026, 7), gloveMat);
+        s2.rotation.x = Math.PI / 2;
+        s2.position.set(0, 0, -0.013);
+        dist.add(s2);
+      } else {
+        // Index (0) at top (+Y) down to pinky (3) at bottom (-Y)
+        const yOff = 0.027 - i * 0.018;
+        const l1 = i === 1 || i === 2 ? 0.038 : 0.033;
+        const l2 = i === 1 || i === 2 ? 0.032 : 0.027;
+        prox.position.set(0, yOff, -0.048);
+        const s1 = new T.Mesh(new T.CylinderGeometry(0.0072, 0.0082, l1, 7), gloveMat);
+        s1.name = "vrFinger" + i + (side < 0 ? "L" : "R");
+        s1.rotation.x = Math.PI / 2;
+        s1.position.set(0, 0, -l1 * 0.5);
+        prox.add(s1);
+        dist.position.set(0, 0, -l1);
+        const s2 = new T.Mesh(new T.CylinderGeometry(0.0058, 0.007, l2, 7), gloveMat);
+        s2.rotation.x = Math.PI / 2;
+        s2.position.set(0, 0, -l2 * 0.5);
+        dist.add(s2);
+      }
+      return { prox, dist };
+    });
+    return { root, fingers, cuffMat, wristAnchor, baseColor: new T.Color(colorHex) };
   }
   function solveIkArm(ik, shoulderW, wristW, side, bodyQuat, backZ = -0.45) {
     ik.root.visible = true;
@@ -255,7 +313,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
         arm = group(g),
         leg = group(g),
         glove = group(arm),
-        ik = makeIkArm(colors[id]);
+        ik = makeIkArm(colors[id]),
+        vrHand = makeVrHand(side, colors[id]);
       arm.position.set(side * 0.255, 1.22, 0);
       leg.position.set(side * 0.115, 0.707, 0);
       glove.position.set(0.027 * side, -0.445, 0.055);
@@ -266,7 +325,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         else d.position.set(side * (-0.042 + di * 0.028), -0.058, 0.022);
         return d;
       });
-      return { arm, leg, glove, digits, side, ik };
+      return { arm, leg, glove, digits, side, ik, vrHand };
     });
     function parent(o, pGroup) {
       pGroup.updateWorldMatrix(true, false);
@@ -326,13 +385,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
         c.rotation.x = 0.023 * Math.sin(t * 2.5 + id) + 0.07 * speed;
       const stride = pos?.length === 25 ? 10 : 8;
       const hasHands = pos?.length === 21 || pos?.length === 25;
-      limbs.forEach(({ leg, arm, glove, digits, side, ik }, j) => {
+      limbs.forEach(({ leg, arm, glove, digits, side, ik, vrHand }, j) => {
         const swing = Math.sin(t * 9) * side * speed;
         leg.rotation.x = swing * 0.59;
         let armX = -swing * 0.52 + 0.04 * Math.sin(t * 1.8 + id);
         let armZ = 0;
         let pcGrip = 0;
-        if (extra?.carrying) {
+        if (extra?.falling) {
+          armX = -2.4 + 0.35 * Math.sin(t * 16 + j * 2);
+          armZ = side * 0.42;
+          leg.rotation.x = 0.55 * Math.sin(t * 15 + j * 2);
+        } else if (extra?.carrying) {
           armX = -1.12;
           armZ = -side * 0.14;
           pcGrip = 0.72;
@@ -363,34 +426,6 @@ export async function world(canvas, send, voice, action, platform = {}) {
         const off = 5 + j * stride;
         const tracked = hasHands && pos[off + 7] >= 0;
         arm.visible = !tracked;
-        if (tracked) {
-          if (glove.parent !== scene) scene.add(glove);
-          glove.position.fromArray(pos, off);
-          glove.quaternion.fromArray(pos, off + 3).normalize();
-          glove.rotateX(Math.PI / 2);
-          glove.scale.set(0.76, 0.84, 0.72);
-          glove.visible = g.visible || !!extra?.localVr;
-          if (glove.visible) {
-            if (extra?.localVr && extra.shoulders) {
-              solveIkArm(ik, extra.shoulders[j], glove.position, side, extra.bodyQuat, 0.45);
-            } else {
-              g.updateWorldMatrix(true, false);
-              shTmp.set(side * 0.255, 1.22, 0).applyMatrix4(g.matrixWorld);
-              g.getWorldQuaternion(bodyQTmp);
-              solveIkArm(ik, shTmp, glove.position, side, bodyQTmp, -0.45);
-            }
-          } else {
-            ik.root.visible = false;
-          }
-        } else {
-          ik.root.visible = false;
-          if (glove.parent !== arm) {
-            arm.add(glove);
-            glove.position.set(0.027 * side, -0.445, 0.055);
-            glove.quaternion.identity();
-            glove.scale.set(1, 1, 1);
-          }
-        }
         const indexCurl = tracked ? pos[off + 7] : 0;
         const gripCurl = tracked
           ? stride === 10
@@ -402,7 +437,51 @@ export async function world(canvas, send, voice, action, platform = {}) {
             ? pos[off + 9]
             : pos[off + 7]
           : 0;
-        // Negative X rotation curls fingers INWARD into the palm (toward +Z)
+        if (tracked) {
+          const showHand = g.visible || !!extra?.localVr;
+          vrHand.root.visible = showHand;
+          vrHand.root.position.fromArray(pos, off);
+          vrHand.root.quaternion.fromArray(pos, off + 3).normalize();
+          vrHand.fingers.forEach(({ prox, dist }, fi) => {
+            if (fi === 4) {
+              prox.rotation.x = T.MathUtils.damp(prox.rotation.x, -thumbCurl * 0.55, 22, dt);
+              prox.rotation.y = T.MathUtils.damp(prox.rotation.y, side * thumbCurl * 0.65, 22, dt);
+              dist.rotation.y = T.MathUtils.damp(dist.rotation.y, side * thumbCurl * 0.55, 22, dt);
+            } else {
+              const c = fi === 0 ? indexCurl : gripCurl;
+              prox.rotation.y = T.MathUtils.damp(prox.rotation.y, side * c * 1.15, 22, dt);
+              dist.rotation.y = T.MathUtils.damp(dist.rotation.y, side * c * 1.05, 22, dt);
+            }
+          });
+          // Keep glove hidden in VR so only the sleek vrHand + IK arm renders (digits stay synced for tests)
+          if (glove.parent !== arm) arm.add(glove);
+          glove.visible = false;
+          if (showHand) {
+            vrHand.root.updateWorldMatrix(true, false);
+            vrHand.wristAnchor.getWorldPosition(ikV2);
+            if (extra?.localVr && extra.shoulders) {
+              solveIkArm(ik, extra.shoulders[j], ikV2, side, extra.bodyQuat, 0.45);
+            } else {
+              g.updateWorldMatrix(true, false);
+              shTmp.set(side * 0.255, 1.22, 0).applyMatrix4(g.matrixWorld);
+              g.getWorldQuaternion(bodyQTmp);
+              solveIkArm(ik, shTmp, ikV2, side, bodyQTmp, -0.45);
+            }
+          } else {
+            ik.root.visible = false;
+          }
+        } else {
+          vrHand.root.visible = false;
+          ik.root.visible = false;
+          glove.visible = true;
+          if (glove.parent !== arm) {
+            arm.add(glove);
+            glove.position.set(0.027 * side, -0.445, 0.055);
+            glove.quaternion.identity();
+            glove.scale.set(1, 1, 1);
+          }
+        }
+        // Negative X rotation curls pilot.glb fingers INWARD into the palm
         digits.forEach((d, i) => {
           const targetX = tracked
             ? i === 4
@@ -509,42 +588,44 @@ export async function world(canvas, send, voice, action, platform = {}) {
   hud.m.renderOrder = 9;
   hud.m.material.depthTest = false;
 
-  // Diegetic VR hand halos so players immediately see grab/pull readiness in VR.
-  const handHalos = [0, 1].map(() => {
-    const m = new T.Mesh(
-      new T.TorusGeometry(0.068, 0.011, 8, 20),
-      new T.MeshBasicMaterial({ color: 0xffd65d, transparent: true, opacity: 0.88 }),
-    );
-    m.visible = false;
-    scene.add(m);
-    return m;
-  });
-
+  const cCuffGreen = new T.Color(0x34e87e),
+    cCuffGold = new T.Color(0xffd65d),
+    cCuffOff = new T.Color(0x000000);
   function drawHud(actionLine) {
     if (!state || island < 0) return;
-    hud.bg("#142f40ef", "#ffe3a9");
+    const hearts = "♥".repeat(Math.max(0, state.lives ?? 3));
+    hud.bg(Date.now() < loseUntil ? "#5a1414ef" : "#142f40ef", "#ffe3a9");
     hud.text(
-      `${island + 1}/${stages} · ${maps[island].name}`,
+      `${island + 1}/${stages} · ${maps[island].name}   ${hearts}`,
       42,
       40,
       "#ffd65d",
     );
     hud.text(platform.objective?.(state) || maps[island].task, 114, 34);
-    hud.text(actionLine, 192, 42, "#99f4bc");
+    hud.text(actionLine, 192, 42, Date.now() < loseUntil ? "#ff9e9e" : "#99f4bc");
     hud.text(
-      "Sol: Yürü/Koş · Sağ: Dön/A:Zıpla · Kavra/Tetik: Tut ve Çek · B: Sıfırla",
+      "Sol: Yürü/Koş · Sağ: Dön/A:Zıpla · Tetik: Tut & Çek · Tuşlar: Başparmak · B: Sıfırla",
       260,
-      25,
+      24,
       "#bde3f2",
     );
   }
 
-  function center() {
+  function center(force = false) {
+    if (fallSeq && !force) {
+      pendingReset = true;
+      return;
+    }
     const [x, z] = active ? spawn(state.me) : [0, 0];
     jumpY = 0;
     jumpVy = 0;
-    fallAt = 0;
+    fallSeq = null;
+    pendingReset = false;
     vrGrab = null;
+    if (state?.me != null && avatars[state.me]) {
+      avatars[state.me].g.visible = false;
+      avatars[state.me].g.rotation.set(0, 0, 0);
+    }
     rig.position.set(x, 0, z);
     const lever =
       active &&
@@ -573,8 +654,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     play.visible = active;
     lobby.visible = !active;
     if (s && s.event === "fell" && active) {
-      loseUntil = Date.now() + 2600;
-      fallAt = 0;
+      loseUntil = Date.now() + 2800;
     }
     if (s && s.actor != null && s.item != null && active && maps[s.level]) {
       const o = maps[s.level].items[s.item];
@@ -913,11 +993,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
     resize();
   });
 
-  let snap = false,
+  let nextSnapAt = 0,
     resetHeld = false,
     jumpHeld = false;
   const v = vec(),
     q = new T.Quaternion(),
+    moveQ = new T.Quaternion(),
     euler = new T.Euler(0, 0, 0, "YXZ"),
     inv = new T.Matrix4();
 
@@ -929,7 +1010,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       t = reduced ? 0 : ms * 0.001;
     spin(t);
     hud.m.visible = xr && active;
-    fpHand.visible = active && !xr && !state?.game?.carried?.[state?.me];
+    fpHand.visible = active && !xr && !fallSeq && !state?.game?.carried?.[state?.me];
 
     if (active) {
       // Merge remote pull progress into livePulls
@@ -960,18 +1041,29 @@ export async function world(canvas, send, voice, action, platform = {}) {
           const b = src.gamepad?.buttons;
           if (!a || a.length < 4) continue;
           if (src.handedness === "left") {
-            x = Math.abs(a[2]) > 0.2 ? a[2] : 0;
-            z = Math.abs(a[3]) > 0.2 ? a[3] : 0;
+            x = Math.abs(a[2]) > 0.18 ? a[2] : 0;
+            z = Math.abs(a[3]) > 0.18 ? a[3] : 0;
             if (b?.[3]?.pressed) sprinting = true;
           } else {
-            if (!snap && Math.abs(a[2]) > 0.7)
-              yaw -= (Math.sign(a[2]) * Math.PI * prefs.turn) / 180;
-            snap = Math.abs(a[2]) > 0.4;
+            const turnAxis = Math.abs(a[2]) > 0.18 ? a[2] : 0;
+            if (prefs.turnMode === "snap") {
+              if (Math.abs(turnAxis) > 0.6) {
+                if (ms >= nextSnapAt) {
+                  yaw -= (Math.sign(turnAxis) * Math.PI * prefs.turn) / 180;
+                  nextSnapAt = ms + 260;
+                }
+              } else {
+                nextSnapAt = 0;
+              }
+            } else if (turnAxis !== 0) {
+              // Smooth continuous turn — hold longer to keep turning smoothly
+              yaw -= turnAxis * dt * 2.25;
+            }
             const jHeld = !!b?.[4]?.pressed;
             if (jHeld && !jumpHeld) jump();
             jumpHeld = jHeld;
             const held = !!b?.[5]?.pressed;
-            if (held && !resetHeld) center();
+            if (held && !resetHeld) center(true);
             resetHeld = held;
           }
         }
@@ -984,8 +1076,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
       if (keys.has("ArrowLeft")) yaw += dt * 2.2;
       if (keys.has("ArrowRight")) yaw -= dt * 2.2;
       rig.rotation.y = yaw;
-      if (!xr) {
-        camera.rotation.x = pitch;
+      if (!xr && !fallSeq) {
+        camera.position.set(0, 1.58, 0);
+        camera.rotation.set(pitch, 0, 0);
         const moving = Math.hypot(x, z) > 0.1;
         const targetFov = sprinting && moving ? 77 : 72;
         if (Math.abs(camera.fov - targetFov) > 0.05) {
@@ -994,10 +1087,40 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
       }
 
-      // Jump & water-fall physics
-      if (fallAt) {
-        const elapsed = (Date.now() - fallAt) / 1000;
-        rig.position.y = Math.max(-0.95, -elapsed * 2.2);
+      // Dramatic external-camera fall sequence (water pool or sky void)
+      if (fallSeq) {
+        const elapsed = (Date.now() - fallSeq.at) / 1000;
+        const meAv = avatars[state.me];
+        const dropY = fallSeq.y - 5.2 * elapsed * elapsed;
+        if (meAv) {
+          meAv.g.visible = true;
+          meAv.g.position.set(fallSeq.x, dropY, fallSeq.z);
+          meAv.g.rotation.set(
+            elapsed * 1.4,
+            fallSeq.yaw + Math.PI + elapsed * 2.1,
+            elapsed * 0.9,
+          );
+          meAv.animate(ms * 0.001, 0, dt, null, { falling: true });
+        }
+        if (!xr) {
+          // Pull camera outside & above looking down at your falling explorer
+          rig.rotation.y = 0;
+          rig.position.set(fallSeq.x, 0, fallSeq.z);
+          camera.position.set(
+            Math.sin(fallSeq.yaw) * 2.7,
+            2.45,
+            Math.cos(fallSeq.yaw) * 2.7,
+          );
+          camera.lookAt(fallSeq.x, Math.max(-4.5, dropY + 0.7), fallSeq.z);
+        }
+        if (elapsed >= 1.35) {
+          fallSeq = null;
+          if (meAv) {
+            meAv.g.visible = false;
+            meAv.g.rotation.set(0, 0, 0);
+          }
+          if (pendingReset || true) center(true);
+        }
       } else {
         if (jumpY > 0 || jumpVy !== 0) {
           jumpY += jumpVy * dt;
@@ -1008,27 +1131,50 @@ export async function world(canvas, send, voice, action, platform = {}) {
           }
         }
         rig.position.y = jumpY;
-      }
 
-      const pos = rig.position;
-      const baseSpeed = xr ? 2.85 : 4.65;
-      const moveSpeed = baseSpeed * (sprinting ? 1.55 : 1);
-      if (!fallAt) {
+        const pos = rig.position;
+        const baseSpeed = xr ? 2.85 : 4.65;
+        const moveSpeed = baseSpeed * (sprinting ? 1.55 : 1);
+        // In VR, move along the HEAD's horizontal facing direction so turning your head steers movement!
+        if (xr) {
+          camera.getWorldQuaternion(q);
+          euler.setFromQuaternion(q, "YXZ");
+          moveQ.setFromAxisAngle(ikUp, euler.y);
+        } else {
+          moveQ.copy(rig.quaternion);
+        }
         v.set(x, 0, z)
           .clampLength(0, 1)
-          .applyQuaternion(rig.quaternion)
+          .applyQuaternion(moveQ)
           .multiplyScalar(dt * moveSpeed);
-        const canStep = (nx, nz) =>
-          walkable(island, state.game, nx, nz) ||
-          inWater(island, state.game, nx, nz);
+        const canStep = (nx, nz) => {
+          const outOfIsland = Math.abs(nx) > 12.6 || Math.abs(nz) > 12.6;
+          if (outOfIsland) {
+            // Allow jumping over the perimeter railing/edge into the sky void!
+            return jumpY > 0.25 || Math.abs(pos.x) > 12.55 || Math.abs(pos.z) > 12.55;
+          }
+          return (
+            walkable(island, state.game, nx, nz) ||
+            inWater(island, state.game, nx, nz)
+          );
+        };
         if (canStep(pos.x + v.x, pos.z)) pos.x += v.x;
         if (canStep(pos.x, pos.z + v.z)) pos.z += v.z;
-        if (inWater(island, state.game, pos.x, pos.z) && jumpY < 0.12) {
-          fallAt = Date.now();
-          loseUntil = fallAt + 2600;
-          send({ act: "fall", level: island });
+        const fellVoid = inVoid(pos.x, pos.z);
+        const fellWater = !fellVoid && inWater(island, state.game, pos.x, pos.z) && jumpY < 0.12;
+        if (fellVoid || fellWater) {
+          fallSeq = {
+            at: Date.now(),
+            x: pos.x,
+            z: pos.z,
+            y: jumpY,
+            yaw,
+            isVoid: fellVoid,
+          };
+          loseUntil = fallSeq.at + 2800;
+          send({ act: "fall", level: island, reason: fellVoid ? "void" : "water" });
         } else if (!canStep(pos.x, pos.z)) {
-          center();
+          center(true);
         }
       }
 
@@ -1141,16 +1287,23 @@ export async function world(canvas, send, voice, action, platform = {}) {
               gripCurl,
               thumbCurl,
             );
-            // Update diegetic hand halo
-            const halo = handHalos[si];
-            const tgt = findVrTarget(grips.indexOf(grip));
-            halo.visible = tgt >= 0 || (vrGrab && vrGrab.handIndex === grips.indexOf(grip));
-            if (halo.visible) {
-              halo.position.copy(v);
-              halo.quaternion.copy(q);
-              halo.material.color.set(
-                vrGrab && vrGrab.handIndex === grips.indexOf(grip) ? 0x34e87e : 0xffd65d,
+            // Glow the hand's own wrist cuff (no floating rings left behind!)
+            const vrCuff = avatars[state.me]?.limbs[si]?.vrHand;
+            if (vrCuff) {
+              const gIdx = grips.indexOf(grip);
+              const isGrabbing = vrGrab && vrGrab.handIndex === gIdx;
+              const hasTarget = findVrTarget(gIdx) >= 0;
+              vrCuff.cuffMat.color.copy(
+                isGrabbing
+                  ? cCuffGreen
+                  : hasTarget
+                    ? cCuffGold
+                    : vrCuff.baseColor,
               );
+              vrCuff.cuffMat.emissive.copy(
+                isGrabbing ? cCuffGreen : hasTarget ? cCuffGold : cCuffOff,
+              );
+              vrCuff.cuffMat.emissiveIntensity = isGrabbing ? 0.7 : hasTarget ? 0.4 : 0;
             }
           } else if (wrist && wrist.visible) {
             wrist.getWorldPosition(v);
@@ -1159,10 +1312,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const gripCurl = handCurlFromJoints(xrHand, "middle-finger-tip", v);
             const thumbCurl = handCurlFromJoints(xrHand, "thumb-tip", v);
             data.push(...v.toArray(), ...q.toArray(), indexCurl, gripCurl, thumbCurl);
-            handHalos[si].visible = false;
           } else {
             data.push(0, 0, 0, 0, 0, 0, 1, -1, 0, 0);
-            handHalos[si].visible = false;
           }
         }
         // Compute local VR shoulder anchors in camera horizontal frame (left=-X, right=+X, back=+Z)
@@ -1179,8 +1330,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
           bodyQuat: bodyQTmp,
         });
       } else {
-        handHalos.forEach((h) => (h.visible = false));
-        avatars[state.me]?.limbs.forEach((l) => (l.ik.root.visible = false));
+        avatars[state.me]?.limbs.forEach((l) => {
+          l.ik.root.visible = false;
+          l.vrHand.root.visible = false;
+        });
       }
 
       if (ms - last > 80) {

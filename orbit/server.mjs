@@ -46,6 +46,7 @@ function broadcast(r, event = "", meta = null) {
       actor: meta?.actor,
       item: meta?.item,
       room: r.room,
+      lives: r.lives ?? 3,
       game: r.game,
       players: r.players.map((q) => ({
         id: q.id,
@@ -76,7 +77,10 @@ function advance(r) {
   }
   if (r.level === stages) r.end = Date.now();
 }
-function resetStage(r, actorId) {
+function resetStage(r, actorId, reason = "water") {
+  r.lives = (r.lives ?? 3) - 1;
+  const outOfLives = r.lives <= 0;
+  if (outOfLives) r.lives = 3;
   r.game = initial();
   r.rev++;
   for (const q of r.players) {
@@ -84,7 +88,10 @@ function resetStage(r, actorId) {
     q.last = Date.now();
   }
   for (const q of online(r)) send(q.s, { kind: "reset" });
-  broadcast(r, "fell", { actor: actorId });
+  broadcast(r, "fell", {
+    actor: actorId,
+    item: outOfLives ? -2 : reason === "void" ? -1 : 0,
+  });
 }
 function bridge(r) {
   if (!updateBridge(r.level, r.game, online(r))) return;
@@ -207,6 +214,7 @@ wss.on("connection", (s) => {
             hints: m.hints !== false,
           },
           game: initial(),
+          lives: 3,
           errors: 0,
           rev: 0,
         });
@@ -272,8 +280,8 @@ wss.on("connection", (s) => {
       return;
     }
     if (m.act === "fall") {
-      if (m.level === r.level && (maps[r.level]?.water || maps[r.level]?.pits?.length)) {
-        resetStage(r, p.id);
+      if (m.level === r.level && maps[r.level]) {
+        resetStage(r, p.id, m.reason === "void" ? "void" : "water");
       }
       return;
     }

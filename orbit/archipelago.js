@@ -377,7 +377,10 @@ export function boardwalk(root, index, gate) {
         put(side, "pole", wood, x, 0.48, -13, 0.105, 1.16, 0.105);
         for (const y of [0.32, 0.8])
           put(side, "box", cedar, x, y, -13, 2, 0.14, 0.12);
-        if ((i + j) % 2 === 0)
+        if ((i + j) % 2 === 0) {
+          // Give each outer perimeter tree its own solid grass + rock islet so it never floats in mid-air
+          put(side, "pole", ground, x, -0.24, -14.2, 1.38, 0.52, 1.38);
+          put(side, "cone", rock, x, -1.08, -14.2, 1.32, 1.32, 1.32, Math.PI);
           tree(
             side,
             x,
@@ -385,6 +388,7 @@ export function boardwalk(root, index, gate) {
             1 + 0.35 * Math.cos(i * j),
             index === 1 && j % 3 === 0,
           );
+        }
       }
     }
   }
@@ -409,14 +413,14 @@ export function boardwalk(root, index, gate) {
   }
   if (data.theme === "tower" || data.theme === "sun" || data.theme === "summit" || data.theme === "observatory")
     for (const x of [-10, 10]) {
-      put(land, "pole", 0x718295, x, 3, -13, 1.72, 6, 1.72);
+      put(land, "pole", 0x718295, x, 3, -12.6, 1.72, 6, 1.72);
       put(
         land,
         "cone",
         data.theme === "sun" || data.theme === "summit" ? gold : 0xbc4558,
         x,
         7.55,
-        -13,
+        -12.6,
         2.2,
         3.8,
         2.2,
