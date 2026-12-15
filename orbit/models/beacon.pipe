@@ -1,0 +1,6 @@
+base = cyl(.52,.22,segs=8) | align_z0(0) | color(.12,.18,.25)
+foot = cone(.46,.28,.32,segs=8) | align_z0(.22) | color(.62,.32,.12)
+shaft = cyl(.27,1.8,segs=8) | align_z0(.54) | color(.1,.22,.29)
+rim = cyl(.34,.09,segs=8) | align_z0(2.32) | color(.86,.51,.22)
+bowl = cone(.3,.54,.26,segs=8) | align_z0(2.41) | color(.18,.31,.37)
+lamp = cone(.26,0,.75,segs=6) | align_z0(2.67) | mat("ice",color=(.2,1,1),emissive=(.15,.9,1))

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="tr" class="dark" data-theme="akts">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>Yörünge · AKTS Studio</title>
+  <link rel="stylesheet" href="akts.css" /><link
+    rel="stylesheet"
+    href="style.css"
+  />
+  <body>
+    <canvas id="world"></canvas>
+    <div id="shade"></div>
+    <header>
+      <b
+        ><svg
+          viewBox="0 0 40 40"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="20" cy="20" r="12" />
+          <ellipse
+            cx="20"
+            cy="20"
+            rx="21"
+            ry="6"
+            transform="rotate(-35 20 20)"
+          />
+          <circle cx="31" cy="10" r="3" fill="currentColor" />
+        </svg>
+        AKTS <span>STUDIO</span></b
+      >
+      <nav>
+        <button id="mic">Mikrofon kapalı</button
+        ><button id="vr" hidden>VR’a gir</button
+        ><button id="exit" hidden>Ayrıl</button>
+      </nav>
+    </header>
+    <main id="home">
+      <small>ÇEVRİM İÇİ &nbsp; / &nbsp; 2–4 OYUNCU</small>
+      <h1>YÖRÜNGE</h1>
+      <p>
+        Güneş kayboldu. Sekiz adanın sırlarını birlikte çözün, gökyüzüne ışığı
+        geri getirin.
+      </p>
+      <label for="nick">KAŞİF ADI</label
+      ><input
+        id="nick"
+        maxlength="14"
+        placeholder="Adını yaz"
+        autocomplete="nickname"
+      />
+      <button class="gold" id="create">Oda kur <span>↗</span></button>
+      <div class="row">
+        <input
+          id="code"
+          placeholder="Oda kodu"
+          aria-label="Oda kodu"
+          maxlength="5"
+        /><button id="join">Katıl →</button>
+      </div>
+    </main>
+    <main id="lobby" hidden>
+      <small>DAVET KODU</small>
+      <h2 id="room"></h2>
+      <button id="copy">Davet bağlantısını kopyala</button>
+      <div id="people"></div>
+      <button id="start" class="gold">Başlat</button>
+      <p id="wait"></p>
+    </main>
+    <div id="game" hidden>
+      <div id="hud"></div>
+      <div id="keys">
+        WASD · Yürü　 Sürükle · Bak　 1–6 · Seç　 Boşluk · İlet　 R · Merkez
+      </div>
+      <button id="center">Merkez</button>
+    </div>
+    <main id="end" hidden>
+      <small>8 / 8 &nbsp; · &nbsp; SEFER TAMAMLANDI</small>
+      <h2>Güneş döndü.</h2>
+      <p id="score"></p>
+      <button class="gold" id="again">Yeni sefer</button>
+    </main>
+    <footer id="footer">
+      PC &nbsp; + &nbsp; QUEST VR <span>01 — 08 &nbsp; / &nbsp; İLK IŞIK</span>
+    </footer>
+    <output id="msg" hidden></output>
+    <script type="module" src="play.js"></script>
+  </body>
+</html>
