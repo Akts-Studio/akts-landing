@@ -89,7 +89,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     loseUntil = 0,
     vrGrab = null,
     lastHudMsg = "",
-    localPreviewStyle = { color: "aqua", hat: "none", back: "none" },
+    localPreviewStyle = { color: "aqua", hat: "goggles", back: "none" },
     wardrobeOpen = false,
     wardrobeMix = 0,
     wardrobeSpin = 0,
@@ -483,6 +483,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
       return { eg, side };
     });
+    const goggleGroup = group(head);
+    for (const o of parts) {
+      if (/^(goggle|bridge|shine|light)/.test(o.name)) {
+        parent(o, goggleGroup);
+      }
+    }
     const cloak = parts.filter((o) => /^(cape|border|edge)/.test(o.name));
     // 3D Cartoon Head Cosmetics (snugly fitted to pilot.glb head: y=0.11 x=±0.150, y=0.16 x=±0.083)
     const hatGoldMat = new T.MeshStandardMaterial({
@@ -494,8 +500,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
       flatShading: true,
     });
     const hatCrown = group(head);
-    hatCrown.position.set(0, 0.205, -0.02);
+    hatCrown.position.set(0, 0.19, -0.018);
     hatCrown.rotation.x = -0.08;
+    hatCrown.scale.setScalar(1.35);
     const crownBand = new T.Mesh(new T.CylinderGeometry(0.095, 0.086, 0.062, 10), hatGoldMat);
     hatCrown.add(crownBand);
     for (let ci = 0; ci < 5; ci++) {
@@ -512,8 +519,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatCrown.add(crownGem);
 
     const hatWizard = group(head);
-    hatWizard.position.set(0, 0.142, -0.028);
+    hatWizard.position.set(0, 0.135, -0.025);
     hatWizard.rotation.x = -0.12;
+    hatWizard.scale.setScalar(1.34);
     const wizMat = new T.MeshStandardMaterial({
       color: 0x3b358c,
       roughness: 0.72,
@@ -527,8 +535,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatWizard.add(wizBrim, wizCone, wizBand);
 
     const hatPirate = group(head);
-    hatPirate.position.set(0, 0.136, -0.025);
+    hatPirate.position.set(0, 0.132, -0.02);
     hatPirate.rotation.x = -0.08;
+    hatPirate.scale.setScalar(1.32);
     const pirMat = new T.MeshStandardMaterial({
       color: 0x1d2b3a,
       roughness: 0.75,
@@ -550,7 +559,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatPirate.add(pirBase, pirCrest, pirStripe, pirEmblem);
 
     const hatHalo = group(head);
-    hatHalo.position.set(0, 0.375, -0.02);
+    hatHalo.position.set(0, 0.39, -0.02);
+    hatHalo.scale.setScalar(1.18);
     const haloRing = new T.Mesh(
       new T.TorusGeometry(0.13, 0.02, 8, 22),
       new T.MeshBasicMaterial({ color: 0xffe066 }),
@@ -559,8 +569,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatHalo.add(haloRing);
 
     const hatCrystal = group(head);
-    hatCrystal.position.set(0, 0.212, -0.005);
+    hatCrystal.position.set(0, 0.2, -0.005);
     hatCrystal.rotation.x = -0.08;
+    hatCrystal.scale.setScalar(1.32);
     const crysMat = new T.MeshStandardMaterial({
       color: 0x6ef5ed,
       emissive: 0x1ba8b8,
@@ -585,8 +596,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     });
 
     const hatExplorer = group(head);
-    hatExplorer.position.set(0, 0.112, -0.02);
+    hatExplorer.position.set(0, 0.088, -0.015);
     hatExplorer.rotation.x = -0.06;
+    hatExplorer.scale.setScalar(1.24);
     const expMat = new T.MeshStandardMaterial({
       color: 0xc9894c,
       roughness: 0.78,
@@ -602,8 +614,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatExplorer.add(expDome, expVisor, expBadge);
 
     const hatFlower = group(head);
-    hatFlower.position.set(0, 0.195, -0.02);
+    hatFlower.position.set(0, 0.18, -0.018);
     hatFlower.rotation.x = -0.1;
+    hatFlower.scale.setScalar(1.35);
     const vineMat = new T.MeshStandardMaterial({ color: 0x4bbf6b, roughness: 0.75, flatShading: true });
     const vine = new T.Mesh(new T.TorusGeometry(0.088, 0.014, 6, 16), vineMat);
     vine.rotation.x = Math.PI / 2;
@@ -620,8 +633,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     }
 
     const hatViking = group(head);
-    hatViking.position.set(0, 0.108, -0.018);
+    hatViking.position.set(0, 0.085, -0.015);
     hatViking.rotation.x = -0.05;
+    hatViking.scale.setScalar(1.26);
     const ironMat = new T.MeshStandardMaterial({ color: 0x78889a, metalness: 0.5, roughness: 0.42, flatShading: true });
     const hornMat = new T.MeshStandardMaterial({ color: 0xfff0d4, roughness: 0.6, flatShading: true });
     const vikDome = new T.Mesh(new T.SphereGeometry(0.164, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), ironMat);
@@ -656,6 +670,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatAstro.add(astroBubble, astroCollar);
 
     const hats = {
+      goggles: goggleGroup,
       explorer: hatExplorer,
       crown: hatCrown,
       flower: hatFlower,
@@ -667,6 +682,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       astro: hatAstro,
     };
     Object.values(hats).forEach((h) => (h.visible = false));
+    goggleGroup.visible = true;
 
     // 3D Cartoon Back Accessories (positioned outside pilot.glb cape slope z∈[-0.27,-0.34] at y∈[0.95,1.2])
     const backPack = group(body);
@@ -766,18 +782,25 @@ export async function world(canvas, send, voice, action, platform = {}) {
           l.vrHand.sleeveMat.color.set(hex).multiplyScalar(0.58);
         }
       }
-      const hatId = style?.hat || "none";
+      const hatId = style?.hat || "goggles";
       for (const [k, mesh] of Object.entries(hats)) {
         mesh.visible = k === hatId;
       }
-      // Keep fox ears ALWAYS visible — fold them cutely outward under full-coverage hats so zero baldness & zero clipping!
+      // Keep fox ears ALWAYS visible — fold them cutely outward under full-sized hats so zero baldness & zero clipping!
       const foldEars = hatId === "explorer" || hatId === "wizard" || hatId === "pirate" || hatId === "viking";
+      const tiltEars = hatId === "crown" || hatId === "flower" || hatId === "crystal";
       const shrinkEars = hatId === "astro";
       for (const { eg, side } of earPivots) {
-        eg.rotation.z = foldEars ? -side * 0.62 : shrinkEars ? -side * 0.24 : 0;
+        eg.rotation.z = foldEars
+          ? -side * 0.72
+          : tiltEars
+            ? -side * 0.34
+            : shrinkEars
+              ? -side * 0.24
+              : 0;
         eg.position.set(
-          side * (foldEars ? 0.145 : 0.115),
-          foldEars ? 0.015 : 0.055,
+          side * (foldEars ? 0.155 : tiltEars ? 0.13 : 0.115),
+          foldEars ? 0.005 : tiltEars ? 0.04 : 0.055,
           -0.035,
         );
         eg.scale.setScalar(shrinkEars ? 0.72 : 1);
@@ -815,11 +838,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
       for (const c of cloak)
         c.rotation.x = 0.023 * Math.sin(t * 2.5 + id) + 0.07 * speed;
       if (hatHalo.visible) {
-        hatHalo.position.y = 0.375 + 0.016 * Math.sin(t * 3.1 + id);
+        hatHalo.position.y = 0.39 + 0.016 * Math.sin(t * 3.1 + id);
         hatHalo.rotation.y = t * 0.9;
       }
       if (hatCrystal.visible) {
-        hatCrystal.position.y = 0.212 + 0.008 * Math.sin(t * 2.7 + id);
+        hatCrystal.position.y = 0.2 + 0.008 * Math.sin(t * 2.7 + id);
       }
       if (backWings.visible) {
         for (const { wg, ws } of wingParts) {
@@ -2528,7 +2551,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     setFlyUp: (on) => (mobileFlyUp = !!on),
     setPtt: (on) => (mobilePtt = !!on),
     setPreviewStyle: (style) => {
-      localPreviewStyle = style || { color: "aqua", hat: "none", back: "none" };
+      localPreviewStyle = style || { color: "aqua", hat: "goggles", back: "none" };
       const focusIdx = state ? state.me : 0;
       if (!active) avatars[focusIdx]?.setStyle(localPreviewStyle);
     },

@@ -14,8 +14,9 @@ export const OUTFIT_COLORS = [
 ];
 
 export const HATS = [
-  { id: "none", name: "Şapkasız", icon: "🦊", price: 0 },
-  { id: "explorer", name: "Kaşif Kasketi", icon: "🧢", price: 100 },
+  { id: "none", name: "Şapkasız", icon: "", price: 0 },
+  { id: "goggles", name: "Kaşif Gözlüğü", icon: "", price: 0 },
+  { id: "explorer", name: "Kaşif Kasketi", icon: "", price: 100 },
   { id: "crown", name: "Altın Taç", icon: "👑", price: 150 },
   { id: "flower", name: "Çiçek Tacı", icon: "🌸", price: 150 },
   { id: "wizard", name: "Büyücü Şapkası", icon: "🧙", price: 200 },
@@ -45,7 +46,7 @@ export function validStyle(style) {
   const color = OUTFIT_COLORS.some((c) => c.id === style?.color)
     ? style.color
     : null;
-  const hat = HATS.some((h) => h.id === style?.hat) ? style.hat : "none";
+  const hat = HATS.some((h) => h.id === style?.hat) ? style.hat : "goggles";
   const back = BACKS.some((b) => b.id === style?.back) ? style.back : "none";
   return { color, hat, back };
 }

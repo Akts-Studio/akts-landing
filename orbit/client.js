@@ -92,7 +92,7 @@ const defaultWardrobe = {
   ownedHats: HATS.filter((h) => h.price === 0).map((h) => h.id),
   ownedBacks: BACKS.filter((b) => b.price === 0).map((b) => b.id),
   color: "aqua",
-  hat: "none",
+  hat: "goggles",
   back: "none",
 };
 const wardrobe = (() => {
