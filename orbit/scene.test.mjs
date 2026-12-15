@@ -102,7 +102,14 @@ test("GLB animation, controller poses and object interaction across all stages",
       type: "connected",
       data: {
         handedness: i ? "right" : "left",
-        gamepad: { buttons: [{ value: 0.8 }, { value: 0.9 }, { value: 0 }, { touched: true }] },
+        gamepad: {
+          buttons: [
+            { value: 0.8 },
+            { value: 0.9 },
+            { value: 0 },
+            { touched: true },
+          ],
+        },
       },
     });
   loop(4500);
@@ -123,6 +130,36 @@ test("GLB animation, controller poses and object interaction across all stages",
   scene.traverseVisible((o) =>
     assert.ok(o.matrixWorld.elements.every(Number.isFinite)),
   );
+  const game = initial();
+  const state = { level: 2, me: 1, players, game, room: { hints: true } };
+  view.update(state);
+  cam.parent.position.set(-10, 0, 9);
+  grip[0].position.set(-0.3, 0.8, -0.45);
+  grip[1].position.set(2, 1, 0);
+  loop(4800);
+  hand[0].dispatchEvent({ type: "selectstart" });
+  assert.equal(packet.act, "use");
+  assert.equal(packet.index, 0);
+  game.carried[1] = 0;
+  view.update(state);
+  grip[0].position.y += 0.5;
+  loop(4900);
+  assert.equal(packet.both, false);
+  assert.ok(
+    Math.abs(packet.load[0] + 10) < 0.01 && Math.abs(packet.load[2] - 8) < 0.01,
+  );
+  assert.ok(packet.load[1] > 0.4 && packet.load[1] <= 0.5);
+  grip[1].position.set(0.3, 1.3, -0.45);
+  hand[1].dispatchEvent({ type: "squeezestart" });
+  loop(5000);
+  assert.equal(packet.both, true);
+  hand[0].dispatchEvent({ type: "selectend" });
+  loop(5100);
+  assert.equal(packet.both, false);
+  hand[1].dispatchEvent({ type: "squeezeend" });
+  assert.equal(packet.act, "drop");
+  assert.ok(packet.height > 0.4);
+  assert.ok(Math.abs(packet.pos[0] + 10) < 0.01);
   view.update({ level: maps.length, players, me: 0 });
-  loop(4700);
+  loop(5200);
 });

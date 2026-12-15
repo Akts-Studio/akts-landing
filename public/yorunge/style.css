@@ -393,6 +393,7 @@ input[type="checkbox"] {
   color: var(--ink);
   opacity: 0.75;
 }
+#braceBtn,
 #dropBtn {
   bottom: calc(max(6vh, env(safe-area-inset-bottom)) + 64px);
   right: 5vw;
@@ -1184,4 +1185,44 @@ body.wardrobe #wardrobeBtn {
     width: 100%;
     padding: 9px 12px;
   }
+}
+
+#braceBtn {
+  position: fixed;
+  bottom: calc(max(6vh, env(safe-area-inset-bottom)) + 124px);
+  background: #ffd060;
+}
+@media (pointer: coarse), (max-width: 820px) {
+  #center {
+    right: 4vw;
+    top: calc(max(18px, env(safe-area-inset-top)) + 120px);
+  }
+  #game:has(#dropBtn:not([hidden])) #touchPads,
+  #game:has(#dropBtn:not([hidden])) #use {
+    display: none;
+  }
+  #braceBtn, #dropBtn {
+    right: 4vw;
+    min-height: 46px;
+    font-size: 16px;
+    padding: 6px 12px;
+  }
+  #dropBtn { bottom: max(6vh, env(safe-area-inset-bottom)); }
+  #braceBtn { bottom: calc(max(6vh, env(safe-area-inset-bottom)) + 58px); }
+}
+@media (max-width: 600px) {
+  #hotbar {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+  .slot { width: 42px; height: 42px; min-height: 42px; }
+  #stick, #use, #dropBtn { bottom: calc(66px + env(safe-area-inset-bottom)); }
+  #braceBtn, #touchPads { bottom: calc(128px + env(safe-area-inset-bottom)); }
+  #touchPads { gap: 5px; }
+  #touchPads button { width: 52px; height: 52px; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  #center { top: 77px; right: 154px; }
+  #livesHud { top: 77px; }
+  #stick { width: 94px; height: 94px; }
 }

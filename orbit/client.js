@@ -64,7 +64,6 @@ let view,
   canVR = false,
   leaving = false,
   timer,
-  loseTimer,
   joining = false,
   restoring = false;
 const isQuest = /OculusBrowser|Quest/i.test(navigator.userAgent);
@@ -97,7 +96,8 @@ function enterFullscreen() {
 function exitFullscreen() {
   try {
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-    else if (document.webkitFullscreenElement) document.webkitExitFullscreen?.();
+    else if (document.webkitFullscreenElement)
+      document.webkitExitFullscreen?.();
   } catch {}
 }
 const defaults = {
@@ -151,7 +151,11 @@ const wardrobe = (() => {
 })();
 let wardrobeActive = false,
   wardrobeTab = "color",
-  previewStyle = { color: wardrobe.color, hat: wardrobe.hat, back: wardrobe.back },
+  previewStyle = {
+    color: wardrobe.color,
+    hat: wardrobe.hat,
+    back: wardrobe.back,
+  },
   focusedChoice = null;
 
 function saveWardrobe() {
@@ -234,7 +238,9 @@ function updatePreviewBar() {
     buyBtn.classList.toggle("locked-poor", !canAfford);
     buyBtn.onclick = () => {
       if (wardrobe.points < unowned.item.price) {
-        notice(`Yetersiz puan (${unowned.item.price} ⭐ gerekli). Bölüm tamamlayarak kazan!`);
+        notice(
+          `Yetersiz puan (${unowned.item.price} ⭐ gerekli). Bölüm tamamlayarak kazan!`,
+        );
         return;
       }
       wardrobe.points -= unowned.item.price;
@@ -270,7 +276,11 @@ function renderWardrobe() {
       b.type = "button";
       b.className =
         "w-card" +
-        (isEquipped && isPreview ? " equipped" : isPreview ? " previewing" : "");
+        (isEquipped && isPreview
+          ? " equipped"
+          : isPreview
+            ? " previewing"
+            : "");
       let media;
       if (wardrobeTab === "color") {
         media = `<span class="swatch-dot" style="background:${item.hex}"></span>`;
@@ -317,8 +327,12 @@ for (const wt of wTabs) {
     renderWardrobe();
   };
 }
-$("wardrobeBtn").onclick = $("homeWardrobe").onclick = $("lobbyWardrobe").onclick = openWardrobe;
-$("closeWardrobe").onclick = $("wardrobeDone").onclick = () => closeWardrobe(true);
+$("wardrobeBtn").onclick =
+  $("homeWardrobe").onclick =
+  $("lobbyWardrobe").onclick =
+    openWardrobe;
+$("closeWardrobe").onclick = $("wardrobeDone").onclick = () =>
+  closeWardrobe(true);
 saveWardrobe();
 const audio = voice(send, notice, prefs);
 function settings() {
@@ -360,7 +374,15 @@ function autoVR() {
     const retry = () => {
       waitingVrGesture = false;
       removeEventListener("pointerdown", retry);
-      if (prefs.vrMode && canVR && s && s.level >= 0 && s.level < stages && !view.session && !dialog.open)
+      if (
+        prefs.vrMode &&
+        canVR &&
+        s &&
+        s.level >= 0 &&
+        s.level < stages &&
+        !view.session &&
+        !dialog.open
+      )
         view.enter().catch(() => {});
     };
     addEventListener("pointerdown", retry, { once: true });
@@ -622,6 +644,7 @@ function roomList(rooms) {
   }
 }
 function render(m) {
+  m.clockOffset = (m.serverTime || Date.now()) - Date.now();
   const previous = s;
   s = m;
   const lobby = m.level < 0,
@@ -680,18 +703,25 @@ function render(m) {
     document.body.classList.toggle("ghost", amGhost);
     $("ghostBadge").hidden = !amGhost;
     renderHotbar(m);
-    $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name}`;
+    $("chapter").textContent =
+      `${m.level + 1}/${stages} · ${maps[m.level].name}`;
     renderHearts($("livesHud"), m.lives);
     const loot = lootSummary(m);
     $("lootBar").textContent = loot;
     $("lootBar").hidden = !loot;
     if (previous?.level !== s.level) $("mission").hidden = !prefs.tips;
-    if ((previous?.level == null || previous.level < 0) && prefs.vrMode && canVR)
+    if (
+      (previous?.level == null || previous.level < 0) &&
+      prefs.vrMode &&
+      canVR
+    )
       autoVR();
     if (previous?.level == null || previous.level < 0) enterFullscreen();
     $("mission").textContent = amGhost
       ? "Hayalet oldun! VR’da baktığın yöne uç, PC’de Space yukarı / Shift aşağı."
       : objective(s);
+    if (m.event === "timeout")
+      notice("Süre doldu. İlk ışıktan tekrar başlayın.");
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
     if (m.event === "open") notice("Geçit açıldı!");
     if (m.event === "unlock") notice("Anahtar kilidi açtı!");
@@ -715,9 +745,11 @@ function render(m) {
     $("loseScreen").hidden = !lost;
     document.body.classList.toggle("splash", !!lost);
     if (lost) {
-      if (document.pointerLockElement === $("world")) document.exitPointerLock?.();
+      if (document.pointerLockElement === $("world"))
+        document.exitPointerLock?.();
       const who = m.players.find((p) => p.id === lost.actor);
-      const isLava = maps[m.level].theme === "volcano" && lost.reason !== "void";
+      const isLava =
+        maps[m.level].theme === "volcano" && lost.reason !== "void";
       const selfCause =
         lost.reason === "void"
           ? "Boşluğa düştün!"
@@ -745,7 +777,8 @@ function render(m) {
   }
   if (m.event)
     audio.tone(
-      { wrong: 145, fell: 120, open: 935, clear: 780, start: 505 }[m.event] || 620,
+      { wrong: 145, fell: 120, open: 935, clear: 780, start: 505 }[m.event] ||
+        620,
     );
   view.update(m);
   if (m.room.voice && window.RTCPeerConnection) audio.sync(m);
@@ -771,6 +804,7 @@ function renderHotbar(m) {
   const inv = m?.game?.inv?.[m?.me] || [];
   const carrying = m?.game?.carried?.[m?.me] != null;
   $("dropBtn").hidden = !carrying;
+  $("braceBtn").hidden = !carrying;
   bar.replaceChildren();
   for (let i = 0; i < 4; i++) {
     const b = document.createElement("button");
@@ -790,6 +824,28 @@ function renderHotbar(m) {
     bar.append(b);
   }
 }
+function countdown(m) {
+  const g = m.game;
+  if (!g || g.open || g.lost) return 0;
+  const deadline = Math.max(
+    g.until || 0,
+    ...Object.values(g.fires).map((f) => f.until),
+  );
+  return Math.max(
+    0,
+    Math.ceil((deadline - Date.now() - (m.clockOffset || 0)) / 1000),
+  );
+}
+let previousTime = 0;
+setInterval(() => {
+  if (!s || !maps[s.level]) return;
+  const remaining = countdown(s);
+  if (remaining !== previousTime) {
+    previousTime = remaining;
+    $("lootBar").textContent = lootSummary(s);
+    view?.refreshHud();
+  }
+}, 200);
 function lootSummary(m) {
   const map = maps[m.level],
     g = m.game;
@@ -808,10 +864,25 @@ function lootSummary(m) {
   if (pads) parts.push(`📦 ${pads[0]}/${pads[1]}`);
   const mirrors = countKind("mirror");
   if (mirrors) parts.push(`🪞 ${mirrors[0]}/${mirrors[1]}`);
+  if (map.limit) parts.push("Bayrak " + g.song + "/" + (map.items.length - 1));
+  if (map.gates)
+    parts.push(
+      "Kapı " +
+        Math.floor(Math.min(g.done.length, 2 * map.gates.length) / 2) +
+        "/" +
+        map.gates.length,
+    );
+  if (map.items[0].kind === "node")
+    parts.push(
+      "Işık " + g.lit.filter(Boolean).length + "/" + (map.items.length - 1),
+    );
   if (map.song) parts.push(`🔔 ${g.song}/${map.song.length}`);
   const fires = countKind("fire");
   if (fires) parts.push(`🔥 ${fires[0]}/${fires[1]}`);
-  if (map.water) parts.push(g.locked ? "🌉 Sabit" : g.bridge ? "🌉 Açık" : "🌉 Kapalı");
+  if (map.water)
+    parts.push(g.locked ? "🌉 Sabit" : g.bridge ? "🌉 Açık" : "🌉 Kapalı");
+  const remaining = countdown(m);
+  if (remaining) parts.push(remaining + " sn");
   return parts.join("  ·  ");
 }
 function objective(m) {
@@ -821,8 +892,10 @@ function objective(m) {
     return "Bir arkadaşının yeniden bağlanması bekleniyor.";
   if (g.escaped.includes(m.me)) return "Takımının geçide gelmesini bekle.";
   if (g.open) return "Yeşil geçit halkasına girip bekleyin.";
-  if (g.inv?.[m.me]?.length) return "Elindeki anahtarı geçit kapısındaki kilide götür.";
-  if (g.carried[m.me] != null) return "Sandığı bakır plakaya götür (Bırak: G / Tetiği bırak).";
+  if (g.inv?.[m.me]?.length)
+    return "Elindeki anahtarı geçit kapısındaki kilide götür.";
+  if (g.carried[m.me] != null)
+    return "İkinci elle hızlan. Plaka yeşil yanınca bırak.";
   if (g.keeper === m.me && g.bridge && !g.locked)
     return "Halkada kal. Arkadaşın karşıdaki kolu indirsin.";
   if (g.bridge && !g.locked) return "Köprü açık! Karşıya geç ve kolu indir.";
@@ -830,10 +903,17 @@ function objective(m) {
   const keysDone = map.items.filter(
     (x, i) => x.kind === "key" && g.done.includes(i),
   ).length;
+  if (map.gates && g.gate >= 0)
+    return g.operator === m.me
+      ? "Kapı açık. Arkadaşın mührü etkinleştirsin."
+      : "Açık kapıdan geç ve arkasındaki mühre dokun.";
+  if (map.gates && g.done.length >= 2 * map.gates.length)
+    return "İki meşaleyi birlikte yakın.";
+  if (map.reverse || map.memory || map.wind) return map.task;
   if (map.song && g.song < map.song.length)
     return `Çanları kapıdaki sırayla çalın · ${g.song}/${map.song.length}`;
   if (keysTotal > 1 && keysDone < keysTotal && !map.water)
-    return `Altın anahtarlar · ${keysDone}/${keysTotal}`;
+    return `Renkli anahtarlar · ${keysDone}/${keysTotal}`;
   return map.task;
 }
 $("goal").onclick = () => ($("mission").hidden = !$("mission").hidden);
@@ -881,7 +961,11 @@ addEventListener("popstate", () => {
     show("leave");
   }
 });
-$("center").onclick = () => view.center();
+$("center").onclick = () => {
+  view.drop();
+  view.center();
+};
+$("braceBtn").onclick = () => view?.toggleBrace();
 $("dropBtn").onclick = () => view?.drop();
 $("retry").onclick = () => send({ act: "retry" });
 $("jump").onpointerdown = (e) => {
@@ -890,8 +974,10 @@ $("jump").onpointerdown = (e) => {
   view?.jump();
   view?.setFlyUp(true);
 };
-$("jump").onpointerup = $("jump").onpointercancel = $("jump").onpointerleave = () =>
-  view?.setFlyUp(false);
+$("jump").onpointerup =
+  $("jump").onpointercancel =
+  $("jump").onpointerleave =
+    () => view?.setFlyUp(false);
 let sprintOn = false,
   crouchOn = false;
 $("sprint").onclick = () => {
@@ -932,13 +1018,15 @@ function triggerInteract() {
   if (!near) return;
   const { index, item } = near;
   if (item.kind === "lever" || item.kind === "lock") {
-    if (document.pointerLockElement === $("world")) document.exitPointerLock?.();
+    if (document.pointerLockElement === $("world"))
+      document.exitPointerLock?.();
     activeWidget = { kind: "lever", index };
     $("actionTitle").textContent = item.label;
     $("actionHint").textContent = "Kırmızı topuzu aşağı çek";
     const box = document.createElement("div");
     box.className = "lever-box";
-    box.innerHTML = '<div class="lever-slot"></div><div class="lever-knob">▼</div>';
+    box.innerHTML =
+      '<div class="lever-slot"></div><div class="lever-knob">▼</div>';
     const knob = box.querySelector(".lever-knob");
     $("actionBody").replaceChildren(box);
     $("actionUi").hidden = false;
@@ -979,63 +1067,19 @@ function triggerInteract() {
     return;
   }
   if (item.kind === "mirror") {
-    if (document.pointerLockElement === $("world")) document.exitPointerLock?.();
-    activeWidget = { kind: "mirror", index };
-    $("actionTitle").textContent = "Aynayı Çevir";
-    $("actionHint").textContent = "Çarkı döndür veya dokun";
-    const wrap = document.createElement("div");
-    const wheel = document.createElement("div");
-    wheel.className = "mirror-wheel";
-    wheel.innerHTML = '<div class="mirror-bar"><div class="mirror-handle"></div></div>';
-    const curDeg = ((s.game.angles[index] || 0) * 90) % 360;
-    wheel.style.transform = `rotate(${curDeg}deg)`;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "primary";
-    btn.textContent = "90° Çevir";
-    let turned = false;
-    const finishTurn = () => {
-      if (turned) return;
-      turned = true;
-      wheel.style.transition = "transform 0.22s ease";
-      wheel.style.transform = `rotate(${curDeg + 90}deg)`;
-      audio.tone(680);
-      setTimeout(() => {
-        if (activeWidget?.index === index) {
-          closeWidget(false);
-          view.commit(index);
-        }
-      }, 180);
-    };
-    btn.onclick = finishTurn;
-    let dragStart = null;
-    wheel.onpointerdown = (e) => {
-      const r = wheel.getBoundingClientRect();
-      dragStart = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
-      wheel.setPointerCapture(e.pointerId);
-    };
-    wheel.onpointermove = (e) => {
-      if (dragStart == null || turned) return;
-      const r = wheel.getBoundingClientRect();
-      const ang = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
-      let delta = ((ang - dragStart) * 180) / Math.PI;
-      if (Math.abs(delta) > 45) finishTurn();
-      else wheel.style.transform = `rotate(${curDeg + delta}deg)`;
-    };
-    wheel.onpointerup = () => (dragStart = null);
-    wrap.append(wheel, btn);
-    $("actionBody").replaceChildren(wrap);
-    $("actionUi").hidden = false;
+    view.commit(index);
     return;
   }
   if (item.kind === "fire") {
-    if (document.pointerLockElement === $("world")) document.exitPointerLock?.();
+    if (document.pointerLockElement === $("world"))
+      document.exitPointerLock?.();
     activeWidget = { kind: "fire", index };
     $("actionTitle").textContent = "Meşaleyi Yak";
     $("actionHint").textContent = "Kıvılcımı sağa kaydır";
     const track = document.createElement("div");
     track.className = "spark-track";
-    track.innerHTML = '<div class="spark-fill"></div><div class="spark-knob">🔥</div>';
+    track.innerHTML =
+      '<div class="spark-fill"></div><div class="spark-knob">🔥</div>';
     const fill = track.querySelector(".spark-fill");
     const knob = track.querySelector(".spark-knob");
     $("actionBody").replaceChildren(track);
@@ -1107,6 +1151,9 @@ world($("world"), send, audio, promptAction, {
   objective,
   lootSummary,
   paused: () => dialog.open || !!activeWidget,
+  brace: (on) => {
+    $("braceBtn").textContent = on ? "Tek el (F)" : "İkinci el (F)";
+  },
   onInteractKey: () => triggerInteract(),
   stick: $("stick"),
   savePrefs: () => apply(),

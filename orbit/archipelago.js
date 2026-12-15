@@ -1,5 +1,6 @@
 import * as T from "three";
-import { maps } from "./logic.mjs";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import { maps, trace, elevation, mirrorAngle } from "./logic.mjs";
 const wood = 0x89452d,
   cedar = 0xc5723c,
   cream = 0xffedbf,
@@ -243,7 +244,16 @@ export function boardwalk(root, index, gate) {
     summit: 0xe6cb7a,
   };
   const ground = themeGround[data.theme] ?? 0x92c74e;
-  const castle = ["moon", "tower", "red", "sun", "observatory", "volcano", "glacier", "summit"].includes(data.theme);
+  const castle = [
+    "moon",
+    "tower",
+    "red",
+    "sun",
+    "observatory",
+    "volcano",
+    "glacier",
+    "summit",
+  ].includes(data.theme);
   const icy = data.theme === "ice" || data.theme === "glacier";
   const warmWall = data.theme === "red" || data.theme === "volcano";
   const bridge = group(root),
@@ -255,17 +265,23 @@ export function boardwalk(root, index, gate) {
   if (data.water) {
     floor(26, 11, -7.5);
     floor(26, 11, 7.5);
-      put(
-        land,
-        "box",
-        icy ? 0x458dd9 : data.theme === "volcano" ? 0xe05a2b : data.theme === "coral" ? 0x1dd6c0 : 0x17bdda,
-        0,
-        -0.48,
-        0,
-        26,
-        0.28,
-        4.2,
-      );
+    put(
+      land,
+      "box",
+      icy
+        ? 0x458dd9
+        : data.theme === "volcano"
+          ? 0xe05a2b
+          : data.theme === "coral"
+            ? 0x1dd6c0
+            : 0x17bdda,
+      0,
+      -0.48,
+      0,
+      26,
+      0.28,
+      4.2,
+    );
     for (let i = 0; i < 45; i++)
       put(
         foam,
@@ -338,9 +354,33 @@ export function boardwalk(root, index, gate) {
         ? 0xe05a2b
         : 0x15b4d6;
     for (const [px, pz, pr] of data.pits) {
-      put(land, "ring", rock, px, 0.05, pz, pr + 0.08, pr + 0.08, 0.28, 0, Math.PI / 2);
+      put(
+        land,
+        "ring",
+        rock,
+        px,
+        0.05,
+        pz,
+        pr + 0.08,
+        pr + 0.08,
+        0.28,
+        0,
+        Math.PI / 2,
+      );
       put(land, "pole", poolCol, px, 0.015, pz, pr - 0.04, 0.04, pr - 0.04);
-      put(foam, "ring", icy ? 0xe5fbff : 0xa5f3f7, px, 0.042, pz, pr * 0.68, pr * 0.68, 0.06, 0, Math.PI / 2);
+      put(
+        foam,
+        "ring",
+        warmWall ? 0xffc144 : icy ? 0xe5fbff : 0xa5f3f7,
+        px,
+        0.042,
+        pz,
+        pr * 0.68,
+        pr * 0.68,
+        0.06,
+        0,
+        Math.PI / 2,
+      );
     }
     bake(foam);
   }
@@ -392,26 +432,33 @@ export function boardwalk(root, index, gate) {
       }
     }
   }
-  if (data.theme === "wind" || data.theme === "garden") mill(group(land, -8, 0, -10), rotors);
+  if (data.theme === "wind" || data.theme === "garden")
+    mill(group(land, -8, 0, -10), rotors);
   if (data.theme === "port" || data.theme === "storm") {
     for (let j = -25; j <= 25; j++)
-      put(
-        land,
-        "box",
-        j % 3 ? 0xc18755 : 0xd49d6c,
-        0,
-        0.008,
-        j * 0.508,
-        25.9,
-        0.015,
-        0.485,
-      );
+      if (!data.water || Math.abs(j) >= 5)
+        put(
+          land,
+          "box",
+          j % 3 ? 0xc18755 : 0xd49d6c,
+          0,
+          0.008,
+          j * 0.508,
+          25.9,
+          0.015,
+          0.485,
+        );
     for (const x of [-10, 10]) {
       put(land, "pole", wood, x, 3, -12, 0.08, 6, 0.08);
       put(land, "box", cream, x + 1.22, 4.25, -12, 2.45, 2.7, 0.15);
     }
   }
-  if (data.theme === "tower" || data.theme === "sun" || data.theme === "summit" || data.theme === "observatory")
+  if (
+    data.theme === "tower" ||
+    data.theme === "sun" ||
+    data.theme === "summit" ||
+    data.theme === "observatory"
+  )
     for (const x of [-10, 10]) {
       put(land, "pole", 0x718295, x, 3, -12.6, 1.72, 6, 1.72);
       put(
@@ -485,7 +532,13 @@ export function boardwalk(root, index, gate) {
   for (let i = 0; i < 125; i++) {
     const x = Math.sin(i * 7.43) * 12,
       z = Math.cos(i * 5.813) * 12;
-    if ((data.water && Math.abs(z) < 2.4) || data.theme === "port" || data.theme === "storm") continue;
+    if (
+      data.pits?.some(([u, v, r]) => Math.hypot(x - u, z - v) < r + 0.3) ||
+      (data.water && Math.abs(z) < 2.4) ||
+      data.theme === "port" ||
+      data.theme === "storm"
+    )
+      continue;
     if (i % 3 === 0 && !castle && !icy)
       flower(land, x, z, 0.23, i % 2 ? cream : 0xff9764);
     else
@@ -511,9 +564,172 @@ export function boardwalk(root, index, gate) {
     for (const y of [0.12, 0.96]) put(p, "box", gold, 0, y, 0, 1.12, 0.1, 1.12);
     put(p, "box", wood, 0, 0.55, 0.52, 1.23, 0.12, 0.06, 0.72);
   }
-  const crates = [];
+  const doors = [],
+    beams = [],
+    panes = [],
+    sparks = [];
+  const glow = (parent, type, color, x, y, z, w, h, d) => {
+    const mesh = new T.Mesh(shape[type], new T.MeshBasicMaterial({ color }));
+    mesh.userData.private = true;
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    parent.add(mesh);
+    return mesh;
+  };
+  if (data.theme === "volcano") {
+    const basalt = group(root);
+    for (const [x, z, r] of data.pits) {
+      for (let i = 0; i < 23; i++) {
+        const a = (i * 2 * Math.PI) / 23;
+        put(
+          basalt,
+          "round",
+          i % 3 ? 0x542e32 : 0x73352b,
+          x + r * Math.cos(a),
+          0.025,
+          z + r * Math.sin(a),
+          0.18 + r * 0.065,
+          0.12 + 0.075 * (i % 3),
+          0.18 + r * 0.055,
+        );
+      }
+      for (let i = 0; i < 5; i++) {
+        const ember = glow(
+          root,
+          "gem",
+          i % 2 ? 0xffb235 : 0xffed73,
+          x + r * 0.6 * Math.cos(i * 2.4),
+          0,
+          z + r * 0.6 * Math.sin(i * 2.4),
+          0.05,
+          0.09,
+          0.05,
+        );
+        sparks.push(ember);
+      }
+    }
+    bake(basalt);
+  }
+  if (data.gates) {
+    const deck = group(root);
+    put(
+      deck,
+      "box",
+      cedar,
+      -10.55,
+      2.9,
+      7.5,
+      4.8,
+      0.23,
+      Math.sqrt(61),
+      0,
+      Math.atan2(6, 5),
+    );
+    put(deck, "box", wood, -10.55, 5.8, -4, 4.8, 0.4, 18);
+    for (let i = 0; i < 3; i++) {
+      for (const dir of [-1, 1])
+        put(
+          deck,
+          "box",
+          0xffd559,
+          -10.45 + dir * 0.34,
+          0.048,
+          10.25 + i,
+          0.82,
+          0.04,
+          0.16,
+        ).rotation.y = -dir * 0.58;
+    }
+    for (let z = 4; z >= -12; z -= 2) {
+      for (const x of [-12.8, -8.3])
+        put(deck, "pole", wood, x, 3.09, z, 0.11, 6.18, 0.11);
+      put(deck, "box", cedar, -10.55, 6, z, 4.8, 0.06, 1.87);
+    }
+    for (const x of [-12.8, -8.3])
+      put(deck, "box", gold, x, 6.18, -4, 0.1, 0.08, 18);
+    for (const [j, [x, z, w]] of data.gates.entries()) {
+      const gate = group(root, x, 0, z),
+        color = data.items[j * 2].color;
+      for (let k = -3; k <= 3; k++)
+        put(gate, "box", color, k * 0.46, 1.28, 0, 0.23, 2.56, 0.31);
+      for (const y of [0.25, 2.35])
+        put(gate, "box", wood, 0, y, 0, w, 0.21, 0.42);
+      put(deck, "gem", color, x, 3.15, z, 0.45, 0.55, 0.45);
+      put(
+        deck,
+        "ring",
+        color,
+        x,
+        0.04,
+        z + 1.5,
+        1.03,
+        1.03,
+        0.25,
+        0,
+        Math.PI / 2,
+      );
+      for (let b = 0; b <= j; b++) {
+        const off = (b - j / 2) * 0.36;
+        put(deck, "pole", cream, x + off, 0.04, z + 1.5, 0.12, 0.03, 0.12);
+        put(
+          deck,
+          "pole",
+          cream,
+          -10.4 + off,
+          6.08,
+          data.items[j * 2].z + 0.91,
+          0.12,
+          0.04,
+          0.12,
+        );
+      }
+      for (const dir of [-1, 1]) {
+        put(deck, "box", gold, x + dir * 1.77, 1.5, z, 0.25, 3, 0.94);
+        put(deck, "box", color, x + dir * 1.77, 3.04, z, 0.45, 0.24, 1.16);
+      }
+      bake(gate);
+      doors.push(gate);
+    }
+    bake(deck);
+  }
+  if (data.light) {
+    const fixtures = group(root);
+    for (const point of [data.light, data.goal]) {
+      const [x, z] = point;
+      put(fixtures, "pole", rock, x, 0.59, z, 0.32, 1.18, 0.32);
+      if (point === data.light) {
+        put(fixtures, "box", wood, x - 0.34, 1.52, z, 0.7, 0.85, 0.85);
+        glow(root, "pole", 0x87faff, x, 1.52, z, 0.32, 0.16, 0.32).rotation.z =
+          Math.PI / 2;
+      } else {
+        put(fixtures, "ring", gold, x, 1.52, z, 0.75, 0.75, 0.9).rotation.y =
+          Math.PI / 2;
+        glow(root, "gem", 0xffdd24, x, 1.52, z, 0.45, 0.7, 0.45);
+      }
+    }
+    bake(fixtures);
+    for (let i = 0; i < 12; i++)
+      beams.push(glow(root, "box", 0x86ffff, 0, 1.52, 0, 0.045, 0.045, 1));
+  }
+  const movingAir = [];
+  if (data.wind)
+    for (let j = 0; j < 22; j++)
+      movingAir.push(
+        glow(
+          root,
+          "box",
+          0xfff6cf,
+          0,
+          0.6 + (j % 4) * 0.42,
+          j * 1.08 - 11,
+          1.3,
+          0.022,
+          0.025,
+        ),
+      );
+
   for (const o of data.items) {
-    const g = group(root, o.x, 0, o.z),
+    const g = group(root, o.x, elevation(data, o.x, o.z), o.z),
       model = group(g),
       mobile = group(g);
     const marker = put(g, "gem", gold, 0, 2.4, 0, 0.15, 0.26, 0.15);
@@ -679,10 +895,7 @@ export function boardwalk(root, index, gate) {
       knob.scale.setScalar(0.26);
       knob.userData.private = true;
       mobile.add(knob);
-      ring = new T.Mesh(
-        shape.ring,
-        new T.MeshBasicMaterial({ color: gold }),
-      );
+      ring = new T.Mesh(shape.ring, new T.MeshBasicMaterial({ color: gold }));
       ring.position.set(0, 0.06, 0);
       ring.scale.set(1.26, 1.26, 0.25);
       ring.rotation.x = Math.PI / 2;
@@ -709,7 +922,9 @@ export function boardwalk(root, index, gate) {
     else if (o.kind === "pad") {
       put(model, "pole", cedar, 0, 0.053, 0, 1.05, 0.12, 1.05);
       put(model, "ring", gold, 0, 0.12, 0, 0.86, 0.86, 0.45, 0, Math.PI / 2);
-      chest(mobile);
+
+      glow(mobile, "ring", 0x58ff9a, 0, 0.16, 0, 1, 1, 0.35).rotation.x =
+        Math.PI / 2;
     } else if (o.kind === "key") {
       const kc = o.color || gold;
       put(mobile, "ring", kc, 0, 1.61, 0, 0.32, 0.32, 0.75);
@@ -718,20 +933,26 @@ export function boardwalk(root, index, gate) {
       put(mobile, "box", kc, 0.1, 0.9, 0, 0.29, 0.1, 0.14);
     } else if (o.kind === "mirror") {
       put(model, "pole", rock, 0, 0.52, 0, 0.44, 1.04, 0.44);
-      put(mobile, "box", 0x7dfaff, 0, 1.52, 0, 1.21, 1.01, 0.15);
-      put(mobile, "box", 0x39efff, 0, 1.56, 1.43, 0.067, 0.067, 2.8);
-      const a = (o.target * Math.PI) / 2;
-      put(
-        model,
-        "gem",
-        gold,
-        Math.sin(a) * 2.87,
-        1.56,
-        Math.cos(a) * 2.87,
-        0.33,
-        0.58,
-        0.33,
-      );
+      for (const k of [-1, 1]) {
+        put(mobile, "box", gold, k * 0.92, 1.52, 0, 0.13, 1.5, 0.16);
+        put(mobile, "box", cedar, 0, 1.52 + k * 0.7, 0, 1.8, 0.11, 0.16);
+      }
+      put(mobile, "box", 0x78b1bd, 0, 1.52, 0, 1.7, 1.3, 0.026);
+      const pane = new Reflector(new T.PlaneGeometry(1.7, 1.3), {
+        textureWidth: 384,
+        textureHeight: 384,
+        multisample: 0,
+        color: 0xc0efff,
+        clipBias: 0.003,
+      });
+      pane.position.y = 1.52;
+      mobile.add(pane);
+      panes.push(pane);
+    } else if (["switch", "seal", "relay", "node"].includes(o.kind)) {
+      put(model, "pole", wood, 0, 0.46, 0, 0.28, 0.92, 0.28);
+      put(model, "pole", gold, 0, 0.92, 0, 0.53, 0.14, 0.53);
+      put(model, "gem", o.color, 0, 1.35, 0, 0.42, 0.55, 0.42);
+      glow(mobile, "ring", 0xfff8a4, 0, 1.45, 0, 0.67, 0.67, 0.7);
     } else {
       put(model, "pole", wood, 0, 0.61, 0, 0.18, 1.22, 0.18);
       if (o.kind === "bell") {
@@ -760,31 +981,72 @@ export function boardwalk(root, index, gate) {
       lamp,
       pullCue,
       exitRing,
-      wasCarried: false,
-      dropAt: 0,
-      dropStartY: 1.0,
     });
   }
   function bakeMarker(g, m) {
     m.material = new T.MeshBasicMaterial({ color: m.userData.color });
     m.userData.private = true;
   }
-  const offset = new T.Vector3();
+
   const cRed = new T.Color(0xf24a32),
     cGold = new T.Color(0xffbb24),
     cGreen = new T.Color(0x34e87e),
     cCyan = new T.Color(0x63f5ff),
     cTmp = new T.Color();
-  const carryTarget = new T.Vector3(),
-    carryQuatTmp = new T.Quaternion();
+  const carryTarget = new T.Vector3();
+  let lastOptics, ray;
   function frame(s, t, poses, camera, fx = {}) {
-    foam.position.x = 0.48 * Math.sin(t * 1.35);
+    foam.position.x = (data.water ? 0.48 : 0) * Math.sin(t * 1.35);
     bridge.visible = s.game.bridge;
     for (const r of rotors) r.rotation.z = t * 0.6;
     const d = s.game;
     const now = Date.now();
+    sparks.forEach((m, i) => {
+      const age = (t * 0.72 + i * 0.374) % 1;
+      m.position.y = 0.08 + age * 1.5;
+      m.scale.setScalar((1 - age) * 0.093);
+    });
+    doors.forEach((gate, i) => {
+      gate.visible = d.gate !== i && !d.done.includes(2 * i + 1);
+    });
+    movingAir.forEach(
+      (m, j) => (m.position.x = 11 * Math.sin(t * 1.3) + ((j % 5) - 2) * 1.7),
+    );
+    if (data.light) {
+      if (lastOptics !== d.angles) {
+        ray = trace(data, d.angles);
+        lastOptics = d.angles;
+      }
+      beams.forEach((m, j) => {
+        m.visible = j + 1 < ray.path.length;
+        if (!m.visible) return;
+        const [x, z] = ray.path[j],
+          [u, v] = ray.path[j + 1];
+        m.position.set((x + u) / 2, 1.52, (z + v) / 2);
+        m.rotation.y = Math.atan2(u - x, v - z);
+        m.scale.z = Math.hypot(u - x, v - z);
+        m.material.color.set(ray.solved ? 0x65ff97 : 0x86ffff);
+      });
+      camera.getWorldPosition(carryTarget);
+      let nearest = Infinity,
+        chosen;
+      panes.forEach((pane, j) => {
+        const o = data.items[j],
+          dx = carryTarget.x - o.x,
+          dz = carryTarget.z - o.z;
+        const a = mirrorAngle(data, d.angles, j);
+        pane.rotation.y = dx * Math.sin(a) + dz * Math.cos(a) < 0 ? Math.PI : 0;
+        pane.position.z = pane.rotation.y ? -0.02 : 0.02;
+        pane.visible = false;
+        if (dx * dx + dz * dz < nearest) {
+          nearest = dx * dx + dz * dz;
+          chosen = pane;
+        }
+      });
+      chosen.visible = true;
+    }
     dynamic.forEach((entry, i) => {
-      const { model, mobile, marker, g, knob, ring, lamp, pullCue, exitRing } = entry;
+      const { mobile, marker, g, knob, ring, lamp, pullCue, exitRing } = entry;
       const o = data.items[i],
         done = d.done.includes(i);
       marker.visible = s.room.hints && !done && o.kind !== "exit";
@@ -796,14 +1058,20 @@ export function boardwalk(root, index, gate) {
         marker.position.y = 2;
         marker.material.color.set(0x4eff99);
         if (exitRing) {
-          exitRing.visible = d.open || (d.inv?.[s.me]?.length > 0);
+          exitRing.visible = d.open || d.inv?.[s.me]?.length > 0;
           const pulse = 2.15 + 0.1 * Math.sin(t * 4);
           exitRing.scale.set(pulse, pulse, 0.25);
           exitRing.material.color.set(d.open ? 0x34e87e : 0xffcf49);
         }
         if (data.song)
-          for (let j = 0; j < data.song.length; j++)
-            g.getObjectByName("note" + j).position.y = j < d.song ? 5.35 : 4.8;
+          for (let j = 0; j < data.song.length; j++) {
+            const note = g.getObjectByName("note" + j);
+            note.visible = !data.memory || !d.song || done;
+            note.position.y =
+              (data.reverse ? data.song.length - 1 - j : j) < d.song
+                ? 5.35
+                : 4.8;
+          }
         data.items.forEach((it, idx) => {
           if (it.kind !== "key") return;
           const lm = g.getObjectByName("keylock" + idx);
@@ -811,68 +1079,50 @@ export function boardwalk(root, index, gate) {
         });
       }
       if (o.kind === "crate") {
-        const carrierEntry = Object.entries(d.carried).find(([, ci]) => ci === i);
+        const carrierEntry = Object.entries(d.carried).find(
+          ([, ci]) => ci === i,
+        );
         const carrierId = carrierEntry ? Number(carrierEntry[0]) : -1;
         const isHeld = carrierId >= 0;
-        if (entry.wasCarried && !isHeld && !done) {
-          entry.dropAt = now;
-          entry.dropStartY = Math.max(0.25, g.position.y);
-        }
-        entry.wasCarried = isHeld;
-        if (isHeld && !done) {
-          // Move the ACTUAL 1:1 full-size crate with heavy inertial lag — no shrinking miniature!
-          if (carrierId === s.me) {
-            if (fx.carryPos) {
-              carryTarget.copy(fx.carryPos);
-              carryTarget.y = Math.max(0.05, carryTarget.y - 0.5);
-              g.position.lerp(carryTarget, 0.18);
-              if (fx.carryQuat) g.quaternion.slerp(fx.carryQuat, 0.16);
-            } else {
-              camera.getWorldQuaternion(carryQuatTmp);
-              camera.getWorldPosition(carryTarget);
-              carryTarget.add(offset.set(0, -0.78, -1.28).applyQuaternion(carryQuatTmp));
-              carryTarget.y = Math.max(0.12, carryTarget.y);
-              g.position.lerp(carryTarget, 0.22);
-              g.rotation.set(0, 0, 0);
-            }
-          } else {
-            const p = poses.get(carrierId);
-            if (p) {
-              carryTarget.set(
-                p[0] - 0.72 * Math.sin(p[3]),
-                Math.max(0.35, (p[1] || 1.58) - 1.05),
-                p[2] - 0.72 * Math.cos(p[3]),
-              );
-              g.position.lerp(carryTarget, 0.2);
-              g.rotation.set(0, p[3] + Math.PI, 0);
-            }
-          }
-          model.visible = true;
-          marker.visible = false;
+        if (isHeld) {
+          const target =
+            carrierId === s.me ? fx.carryPos : fx.loads?.get(carrierId);
+          if (target) g.position.lerp(target, carrierId === s.me ? 1 : 0.35);
         } else {
-          const cp = d.cratePos?.[i];
-          g.position.x = cp ? cp[0] : o.x;
-          g.position.z = cp ? cp[1] : o.z;
-          g.rotation.set(0, 0, 0);
-          // Weighty gravity drop from exact release height + bounce!
-          if (entry.dropAt && !done) {
-            const age = (now - entry.dropAt) / 1000;
-            const fallT = Math.sqrt((2 * entry.dropStartY) / 14);
-            if (age < fallT) {
-              g.position.y = Math.max(0, entry.dropStartY - 7 * age * age);
-            } else if (age < fallT + 0.22) {
-              const u = (age - fallT) / 0.22;
-              g.position.y = Math.sin(u * Math.PI) * 0.18;
-            } else {
-              g.position.y = 0;
-              entry.dropAt = 0;
-            }
-          } else {
-            g.position.y = 0;
-          }
-          model.visible = !done;
-          marker.visible = marker.visible && model.visible;
+          const cp = d.cratePos[i],
+            f = d.falls[i];
+          const age = f
+            ? Math.max(0, now + (s.clockOffset || 0) - f.at) / 1000
+            : 0;
+          const onPad =
+            done ||
+            data.items.some(
+              (it) =>
+                it.kind === "pad" &&
+                cp &&
+                Math.hypot(cp[0] - it.x, cp[1] - it.z) <= 1.05,
+            );
+          g.position.set(
+            cp?.[0] ?? o.x,
+            Math.max(onPad ? 0.115 : 0, f ? f.y - 4.905 * age * age : 0),
+            cp?.[1] ?? o.z,
+          );
         }
+        marker.visible = marker.visible && !isHeld && !d.falls[i];
+      }
+      if (["node", "relay", "switch", "seal"].includes(o.kind)) {
+        const lit =
+          o.kind === "node"
+            ? d.lit[i]
+            : o.kind === "relay"
+              ? d.song === i
+              : o.kind === "switch"
+                ? d.gate === -1 && d.done.length === i
+                : d.gate === (i - 1) / 2;
+        mobile.visible = done || !!lit;
+        mobile.rotation.y = t;
+        marker.visible = !done && (o.kind === "node" || !!lit);
+        marker.material.color.set(o.color);
       }
       if (o.kind === "key") {
         const gone = done || d.pickedKeys?.includes(i);
@@ -880,18 +1130,28 @@ export function boardwalk(root, index, gate) {
         marker.visible = marker.visible && !gone;
         mobile.rotation.y = t;
       }
-      if (o.kind === "pad") mobile.visible = done;
+      if (o.kind === "pad") {
+        marker.visible = !done;
+        const carried = d.carried[s.me];
+        const aimed =
+          carried != null &&
+          fx.carryPos &&
+          Math.hypot(fx.carryPos.x - o.x, fx.carryPos.z - o.z) <= 1.05;
+        marker.material.color.set(aimed ? 0x34ff8d : gold);
+        mobile.visible = !!aimed && !done;
+      }
       if (o.kind === "fire")
-        mobile.visible = done || d.fires[i]?.until > now;
+        mobile.visible = done || d.fires[i]?.until > now + (s.clockOffset || 0);
       if (o.kind === "mirror") {
-        const targetRot = ((d.angles[i] || 0) * Math.PI) / 2;
-        mobile.rotation.y += (targetRot - mobile.rotation.y) * 0.22;
+        mobile.rotation.y = mirrorAngle(data, d.angles, i);
       }
       if (o.kind === "bell") {
         const hitAt = fx.bells?.get(i) || 0;
         const age = (now - hitAt) / 1000;
         mobile.rotation.z =
-          age >= 0 && age < 1.2 ? Math.sin(age * 18) * 0.34 * Math.exp(-age * 3) : 0;
+          age >= 0 && age < 1.2
+            ? Math.sin(age * 18) * 0.34 * Math.exp(-age * 3)
+            : 0;
       }
       if (o.kind === "lever" || o.kind === "lock") {
         const engaged = done || (o.kind === "lever" && d.bridge);
@@ -901,18 +1161,27 @@ export function boardwalk(root, index, gate) {
         mobile.rotation.z += (targetZ - mobile.rotation.z) * 0.3;
         const hovered = fx.hover === i && !engaged;
         if (knob) {
-          cTmp.copy(p > 0.5 ? cGold : cRed).lerp(
-            p > 0.5 ? cGreen : cGold,
-            p > 0.5 ? (p - 0.5) * 2 : p * 2,
-          );
+          cTmp
+            .copy(p > 0.5 ? cGold : cRed)
+            .lerp(p > 0.5 ? cGreen : cGold, p > 0.5 ? (p - 0.5) * 2 : p * 2);
           knob.material.color.copy(cTmp);
           knob.material.emissive.copy(cTmp);
-          knob.material.emissiveIntensity = engaged ? 0.55 : hovered || livePull > 0 ? 0.72 : 0.25;
+          knob.material.emissiveIntensity = engaged
+            ? 0.55
+            : hovered || livePull > 0
+              ? 0.72
+              : 0.25;
           knob.scale.setScalar(hovered || livePull > 0 ? 0.31 : 0.26);
         }
         if (ring) {
           ring.material.color.copy(
-            engaged ? cGreen : livePull > 0.02 ? cCyan : hovered ? cCyan : cGold,
+            engaged
+              ? cGreen
+              : livePull > 0.02
+                ? cCyan
+                : hovered
+                  ? cCyan
+                  : cGold,
           );
           ring.scale.set(
             1.26 + (hovered ? 0.06 * Math.sin(t * 7) : 0),
@@ -924,11 +1193,14 @@ export function boardwalk(root, index, gate) {
         if (pullCue) {
           pullCue.visible = !engaged && (s.room.hints || hovered);
           pullCue.position.y = 2.15 + 0.14 * Math.sin(t * 4.5);
-          pullCue.material.color.copy(livePull > 0.02 ? cGreen : hovered ? cCyan : cGold);
+          pullCue.material.color.copy(
+            livePull > 0.02 ? cGreen : hovered ? cCyan : cGold,
+          );
         }
       }
     });
   }
+  frame.crate = (i) => dynamic[i]?.g.position;
   frame.handlePos = (i, out = new T.Vector3()) => {
     const entry = dynamic[i];
     const o = data.items[i];
@@ -937,7 +1209,9 @@ export function boardwalk(root, index, gate) {
       entry.knob.updateWorldMatrix(true, false);
       return entry.knob.getWorldPosition(out);
     }
-    return out.set(o.x, o.kind === "pad" ? 0.4 : 1.45, o.z);
+    return out
+      .copy(entry.g.position)
+      .add(new T.Vector3(0, o.kind === "crate" ? 0.55 : 1.45, 0));
   };
   // Exact 3D world-space pull direction along the lever's swing arc (from -0.58 rad to +0.62 rad around Z)
   frame.pullDir = (i, out = new T.Vector3()) => {

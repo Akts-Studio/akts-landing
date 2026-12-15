@@ -7,6 +7,8 @@ import {
   initial,
   interact,
   dropCrate,
+  settle,
+  canReach,
   returnPlayerItems,
   deliverKeys,
   walkable,
@@ -54,6 +56,7 @@ function broadcast(r, event = "", meta = null) {
       allLives: r.lives || {},
       ghosts: r.ghosts || [],
       game: r.game,
+      serverTime: Date.now(),
       players: r.players.map((q) => ({
         id: q.id,
         name: q.name,
@@ -89,6 +92,8 @@ function failStage(r, actorId, reason = "water") {
   if (r.game.lost) return;
   if (r.retryAt && Date.now() - r.retryAt < 1400) return;
   if (!r.lives || typeof r.lives !== "object") r.lives = {};
+  const victimPlayer = r.players.find((q) => q.id === actorId);
+  if (!victimPlayer) return;
   const curLives = (r.lives[actorId] ?? 3) - 1;
   r.lives[actorId] = Math.max(0, curLives);
   // Return ONLY this fallen player's carried keys & crate back to the map!
@@ -300,12 +305,22 @@ wss.on("connection", (s) => {
         const isGhost = r.ghosts?.includes(p.id);
         const dest = [m.pos[0], m.pos[2]];
         if (!isGhost && !walkable(r.level, r.game, ...dest)) {
-          if (inWater(r.level, r.game, ...dest)) {
+          if (inWater(r.level, r.game, ...dest) && !m.airborne) {
             failStage(r, p.id, "water");
           }
           return;
         }
         p.pos = dest;
+        const load =
+          r.game.carried[p.id] != null &&
+          Array.isArray(m.load) &&
+          m.load.length === 3 &&
+          m.load.every(Number.isFinite) &&
+          m.load[1] >= 0 &&
+          m.load[1] <= 3 &&
+          canReach(r.level, r.game, p.pos, { x: m.load[0], z: m.load[2] })
+            ? m.load
+            : null;
         if (!isGhost) {
           bridge(r);
           // Automatic Exit Zone: bringing colored keys unlocks padlocks on the gate; when open, stepping in marks ready!
@@ -325,7 +340,10 @@ wss.on("connection", (s) => {
               r.game.escaped.push(p.id);
               r.rev++;
               const alive = online(r).filter((q) => !r.ghosts?.includes(q.id));
-              if (alive.length && alive.every((q) => r.game.escaped.includes(q.id))) {
+              if (
+                alive.length &&
+                alive.every((q) => r.game.escaped.includes(q.id))
+              ) {
                 const reward = r.level === stages - 1 ? 250 : 100;
                 advance(r);
                 broadcast(r, "clear", { actor: p.id, item: exitIdx, reward });
@@ -336,7 +354,14 @@ wss.on("connection", (s) => {
           }
         }
         for (const q of online(r))
-          if (q !== p) send(q.s, { kind: "pose", id: p.id, pos: m.pos });
+          if (q !== p)
+            send(q.s, {
+              kind: "pose",
+              id: p.id,
+              pos: m.pos,
+              load,
+              both: m.both === true,
+            });
       }
       return;
     }
@@ -348,7 +373,7 @@ wss.on("connection", (s) => {
           m.pos.every((n) => Number.isFinite(n) && Math.abs(n) < 14)
             ? m.pos
             : p.pos;
-        const ev = dropCrate(r.level, r.game, p, dest);
+        const ev = dropCrate(r.level, r.game, p, dest, m.height);
         if (ev) {
           r.rev++;
           broadcast(r, ev, { actor: p.id });
@@ -420,6 +445,24 @@ wss.on("connection", (s) => {
       !Number.isInteger(m.index)
     )
       return;
+    const stage = maps[r.level];
+    if (stage.items[m.index]?.kind === "switch") {
+      const [x, z] = stage.gates[m.index / 2];
+      if (
+        !a.some(
+          (q) =>
+            q !== p &&
+            !r.ghosts?.includes(q.id) &&
+            Math.hypot(q.pos[0] - x, q.pos[1] - z - 1.5) <= 1.06,
+        )
+      ) {
+        send(s, {
+          kind: "warning",
+          error: "Arkadaşın kapının önündeki renkli halkada durmalı.",
+        });
+        return;
+      }
+    }
     const event = interact(r.level, r.game, p, m.index);
     if (!event) return;
     if (event === "alternate" || event === "prepare") {
@@ -427,7 +470,7 @@ wss.on("connection", (s) => {
         kind: "warning",
         error:
           event === "alternate"
-            ? "Başka biri çalmalı."
+            ? "Sıra arkadaşında."
             : "Önce anahtar ve sandık görevlerini bitirin.",
       });
       return;
@@ -481,3 +524,22 @@ setInterval(() => {
     }
   }
 }, 20000).unref();
+
+setInterval(() => {
+  for (const r of rooms.values()) {
+    const g = r.game;
+    if (!maps[r.level] || !g || g.lost || g.open) continue;
+    const event = settle(r.level, g);
+    if (event) {
+      r.rev++;
+      broadcast(r, event);
+    }
+    if (g.until && Date.now() > g.until) {
+      g.song = 0;
+      g.last = null;
+      g.until = 0;
+      r.rev++;
+      broadcast(r, "timeout");
+    }
+  }
+}, 32).unref();

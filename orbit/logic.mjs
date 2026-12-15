@@ -10,8 +10,7 @@ const exit = thing("exit", 0, -12, "Geçitten çık");
 const pillar = (x, z) => [x, z, 1.3, 1.3];
 const crate = (x, z) => thing("crate", x, z, "Sandığı taşı");
 const pad = (x, z) => thing("pad", x, z, "Sandığı bırak");
-const mirror = (x, z, target) =>
-  thing("mirror", x, z, "Aynayı çevir", { target });
+const mirror = (x, z) => thing("mirror", x, z, "Aynayı 45° çevir");
 const keyPalette = [
   { color: 0xffd038, name: "Altın" },
   { color: 0xff4d4d, name: "Yakut" },
@@ -39,6 +38,58 @@ const maze = [
   [6, -4, 1, 9],
   [-7, -6, 9, 1],
 ];
+const colors = [0xff5045, 0x429dff, 0xffcf30, 0x34e87e, 0xc472ff];
+const bells = (...coords) => coords.map(([x, z], i) => bell(x, z, colors[i]));
+const fire = (x, z) => thing("fire", x, z, "Meşaleyi yak");
+const circuit = (...coords) =>
+  coords.map(([x, z], i) =>
+    thing("node", x, z, "Devreyi değiştir", { color: colors[i] }),
+  );
+const relay = (...coords) =>
+  coords.map(([x, z], i) =>
+    thing("relay", x, z, "Bayrağı devral", { color: colors[i % 5] }),
+  );
+function lookout(name, theme, gaps, final = false) {
+  const walls = [[-8, -1.5, 0.65, 23]],
+    items = [],
+    gates = [];
+  gaps.forEach((x, i) => {
+    const z = 6 - i * 4;
+    walls.push(
+      [(-8 + x - 1.6) / 2, z, x + 6.4, 0.7],
+      [(13 + x + 1.6) / 2, z, 11.4 - x, 0.7],
+    );
+    // Fork between the current and next gates. The short return wall
+    // alternates sides, leaving a blind alley and one continuous lane.
+    if (i) {
+      const prev = gaps[i - 1],
+        mid = (prev + x) / 2,
+        span = Math.abs(prev - x) - 5;
+      const end = mid + ((i % 2 ? 1 : -1) * span) / 2;
+      walls.push([mid, z + 2, span, 0.45], [end, z + (i % 2 ? 1 : 3), 0.55, 2]);
+    }
+    gates.push([x, z, 3.2, 0.7]);
+    const color = colors[i];
+    items.push(
+      thing("switch", -10.4, [0, 4, -4, -9][i], "Kapıyı aç", { color }),
+      thing("seal", x, z - 1.65, "Mührü etkinleştir", { color }),
+    );
+  });
+  if (final) items.push(fire(-6, -9), fire(10, -9));
+  return {
+    name,
+    theme,
+    gates,
+    walls,
+    items: [...items, exit],
+    task:
+      "Biri kapı önündeki halkada dursun. Diğeri soldaki rampaya çıkıp aynı renkteki düğmeye bassın." +
+      (final ? " Sonra iki meşaleyi birlikte yakın." : ""),
+  };
+}
+export function elevation(map, x, z) {
+  return map?.gates && x < -8 ? Math.max(0, Math.min(6, (10 - z) * 1.2)) : 0;
+}
 export const maps = [
   {
     name: "Yel Değirmeni",
@@ -50,10 +101,13 @@ export const maps = [
   },
   {
     name: "Kayıp Koru",
-    task: "Koruda saklanan üç altın anahtarı bulun. Çitlerin arkasını arayın.",
+    task: "Çitlerin arkasında saklanan üç renkli anahtarı kapıya götürün.",
     theme: "woods",
     walls: maze,
-    pits: [[-6, 9, 1.5], [6, 1, 1.5]],
+    pits: [
+      [-6, 9, 1.5],
+      [6, 1, 1.5],
+    ],
     items: [key(-10, 2), key(10, 8), key(-10, -10), exit],
   },
   {
@@ -61,23 +115,31 @@ export const maps = [
     task: "İki sandığı bakır baskı plakalarına taşıyın.",
     theme: "port",
     walls: [...split, [-6, 7, 1, 5], [6, -6, 1, 5]],
-    pits: [[0, 6, 1.6], [0, -5, 1.6]],
+    pits: [
+      [0, 6, 1.6],
+      [0, -5, 1.6],
+    ],
     items: [crate(-10, 8), crate(9, 4), pad(-9, -7), pad(10, -9), exit],
   },
   {
     name: "Ay Tapınağı",
-    task: "Aynaları çevirin. Her ışın kendi altın kristaline değmeli.",
+    task: "Fenerden gelen ışığı iki aynadan sektirip sarı kristale ulaştırın.",
     theme: "moon",
-    walls: [pillar(-8, 0), pillar(8, 0), pillar(-4, -8), pillar(4, -8)],
-    pits: [[0, 4, 1.65], [-6, -2, 1.5], [6, -2, 1.5]],
-    items: [mirror(-6, 6, 1), mirror(6, 6, 3), mirror(0, -4, 2), exit],
+    walls: [pillar(-9, 0), pillar(9, 0)],
+    light: [-11, 5],
+    goal: [9, -6],
+    items: [mirror(-3, 5), mirror(-3, -6), exit],
   },
   {
     name: "Çan Kulesi",
     task: "Kapının üzerindeki renk dizisini soldan sağa çalın. Her vuruşta başka biri çanı çalsın.",
     theme: "tower",
     walls: [[-5, 0, 1, 6], [5, 0, 1, 6], pillar(-8, -8), pillar(8, -8)],
-    pits: [[0, 4, 1.6], [-8, -2, 1.5], [8, -2, 1.5]],
+    pits: [
+      [0, 4, 1.6],
+      [-8, -2, 1.5],
+      [8, -2, 1.5],
+    ],
     items: [
       bell(-9, 5, 0xff5858),
       bell(0, -5, 0xffce36),
@@ -89,270 +151,149 @@ export const maps = [
   {
     name: "Donmuş Boğaz",
     theme: "ice",
-    water: true,
-    task: "Vinci çalıştırın, karşı kolu indirin ve sandığı buzun ötesine taşıyın.",
+    slip: true,
+    task: "Buzda kayarken dönüşleri erken alın. Sandığı buz göllerinin arasından kıyıya taşıyın.",
     walls: [
-      [-9, 6, 5, 1],
-      [8, -6, 6, 1],
+      [-6, 3, 14, 1],
+      [6, -4, 14, 1],
     ],
-    items: [
-      lever(5, 6),
-      thing("lock", -7, -6, "Köprüyü sabitle"),
-      crate(-6, 9),
-      pad(9, -10),
-      exit,
+    pits: [
+      [6, 1, 2],
+      [-5, -6, 2],
     ],
+    items: [crate(-8, 8), pad(9, -9), exit],
   },
-  {
-    name: "Kızıl Labirent",
-    theme: "red",
-    task: "İki anahtarı toplayın ve iki aynayı altın kristallere doğrultun.",
-    walls: maze.map(([x, z, w, d]) => [-x, z, w, d]),
-    pits: [[6, 9, 1.5], [-6, 1, 1.5]],
-    items: [
-      key(10, -10),
-      key(-10, 2),
-      mirror(8, 8, 3),
-      mirror(-7, -6, 1),
-      exit,
-    ],
-  },
+  lookout("Kızıl Labirent", "red", [8, -4, 6]),
   {
     name: "Güneş Kalesi",
     theme: "sun",
-    task: "Son anahtarı bulun, sandığı plakaya koyun ve iki meşaleyi birlikte yakın.",
-    walls: [...split, [-5, 7, 1, 6], [5, 7, 1, 6]],
-    pits: [[0, 5, 1.6], [0, -1, 1.5]],
-    items: [
-      key(-10, 9),
-      crate(9, 7),
-      pad(0, -5),
-      thing("fire", -8, -8, "Meşaleyi yak"),
-      thing("fire", 8, -8, "Meşaleyi yak"),
-      exit,
+    task: "Avlunun iki ucuna dağılın. 10 saniye içinde iki farklı kişi ateşleri yaksın.",
+    walls: [
+      [0, 0, 1, 15],
+      [-7, 3, 7, 1],
+      [7, -3, 7, 1],
     ],
+    items: [fire(-10, -8), fire(10, 8), exit],
   },
   {
-    name: "Mercan Geçidi",
+    name: "Mercan Koşusu",
     theme: "coral",
-    water: true,
-    task: "Köprü kolunu çekip karşıyı sabitleyin ve iki mercan anahtarını toplayın.",
-    walls: [[-8, 6, 4, 1], [8, 6, 4, 1], pillar(-5, -6), pillar(5, -6)],
-    items: [
-      lever(-5, 5),
-      thing("lock", 5, -5, "Köprüyü sabitle"),
-      key(-10, -9),
-      key(10, -9),
-      exit,
+    task: "Parlayan mercanı sırayla devralın. Her devir için 12 saniyeniz var.",
+    walls: split,
+    pits: [
+      [0, 5, 1.5],
+      [0, -5, 1.5],
     ],
+    limit: 12000,
+    items: [...relay([-9, 7], [9, -7], [9, 7], [-9, -7]), exit],
   },
   {
     name: "Zümrüt Bahçe",
     theme: "garden",
-    task: "Çitlerin arasındaki dört anahtarı toplayın ve bahçe aynasını kristale çevirin.",
-    walls: [
-      [-6, 6, 1, 6],
-      [6, 6, 1, 6],
-      [-6, -5, 6, 1],
-      [6, -5, 6, 1],
-      pillar(0, 2),
-    ],
-    pits: [[-3, 6, 1.5], [3, 6, 1.5]],
-    items: [
-      key(-10, 8),
-      key(10, 8),
-      key(-10, -9),
-      key(10, -9),
-      mirror(0, -1, 2),
-      exit,
-    ],
+    task: "Bütün çiçekleri yakın. Her dokunuş iki komşunun ışığını da tersine çevirir.",
+    walls: [pillar(0, 0)],
+    items: [...circuit([-7, 5], [7, 5], [7, -5], [-7, -5]), exit],
   },
   {
     name: "Fırtına İskelesi",
     theme: "storm",
+    wind: 2.2,
+    task: "Rüzgâra karşı yürüyün. Biriniz vinci tutarken diğeri karşı kıyıdaki kilide ulaşsın.",
     water: true,
-    task: "Köprüyü açıp sabitleyin, ardından iki fırtına sandığını karşı plakalara taşıyın.",
-    walls: [[-8, -7, 1, 5], [8, -7, 1, 5], pillar(-7, 7), pillar(7, 7)],
-    items: [
-      lever(-4, 6),
-      thing("lock", 4, -5, "Köprüyü sabitle"),
-      crate(-10, 8),
-      crate(10, 8),
-      pad(-10, -9),
-      pad(10, -9),
-      exit,
+    walls: [
+      [-5, -6, 6, 1],
+      [5, 6, 6, 1],
     ],
+    items: [lever(-7, 6), thing("lock", 9, -7, "Köprüyü sabitle"), exit],
   },
   {
     name: "Kristal Gözlemevi",
     theme: "observatory",
-    task: "Dört gözlemevi aynasını hizalayarak altın kristalleri uyandırın.",
-    walls: [
-      [-5, 0, 1, 7],
-      [5, 0, 1, 7],
-      pillar(0, 5),
-      pillar(0, -5),
-    ],
-    pits: [[0, 0, 1.7], [-9, 0, 1.5], [9, 0, 1.5]],
-    items: [
-      mirror(-9, 6, 1),
-      mirror(9, 6, 3),
-      mirror(-9, -6, 2),
-      mirror(9, -6, 1),
-      exit,
-    ],
+    task: "Işığı sütunların çevresinden dolaştırıp dört aynayla sarı kristale geri yöneltin.",
+    walls: [[-1, 0, 5, 3]],
+    light: [-12, 7],
+    goal: [11, 3],
+    items: [mirror(-7, 7), mirror(-7, -7), mirror(6, -7), mirror(6, 3), exit],
   },
   {
     name: "Yankı Vadisi",
     theme: "echo",
-    task: "İki anahtarı bulun ve kapıdaki altı notalık çan dizisini sırayla çalın.",
-    walls: [[-7, 2, 6, 1], [7, 2, 6, 1], pillar(-6, -7), pillar(6, -7)],
-    pits: [[0, 5, 1.6], [-6, -2, 1.5], [6, -2, 1.5]],
-    items: [
-      bell(-9, 7, 0xff5858),
-      bell(0, -4, 0xffce36),
-      bell(9, 7, 0x429dff),
-      key(-10, -9),
-      key(10, -9),
-      exit,
+    reverse: true,
+    task: "Yankıyı tersten çalın. Kapıdaki renkleri sağdan sola, sırayla okuyun.",
+    walls: [
+      [-5, 0, 1, 9],
+      [5, 0, 1, 9],
     ],
-    song: [0, 1, 2, 0, 2, 1],
+    items: [...bells([-9, 1], [0, -6], [9, 1], [0, 6]), exit],
+    song: [0, 1, 3, 2, 0, 2],
   },
   {
-    name: "Volkan Köprüsü",
+    name: "Volkan Ağzı",
     theme: "volcano",
-    water: true,
-    task: "Köprüyü açıp sabitleyin ve karşıdaki iki volkan meşalesini aynı anda yakın.",
-    walls: [
-      [-7, 6, 1, 5],
-      [7, 6, 1, 5],
-      [-5, -6, 4, 1],
-      [5, -6, 4, 1],
+    task: "Lav adacıklarını dolaşıp iki ocağı 5 saniye içinde birlikte ateşleyin.",
+    walls: [pillar(0, -6)],
+    pits: [
+      [-6, 3, 3],
+      [6, 3, 3],
+      [0, -1, 2],
+      [-6, -6, 2],
+      [6, -6, 2],
     ],
-    items: [
-      lever(4, 5),
-      thing("lock", -4, -4, "Köprüyü sabitle"),
-      thing("fire", -9, -9, "Meşaleyi yak"),
-      thing("fire", 9, -9, "Meşaleyi yak"),
-      exit,
-    ],
+    window: 5000,
+    items: [fire(-10, -9), fire(10, -9), exit],
   },
   {
     name: "Buzul Kalesi",
     theme: "glacier",
-    task: "İki sandığı buz plakalara yerleştirin ve iki aynayı kristallere doğrultun.",
-    walls: [...split, [-6, -7, 1, 5], [6, -7, 1, 5]],
-    pits: [[0, 5, 1.6], [0, -5, 1.6]],
-    items: [
-      crate(-10, 8),
-      crate(10, 8),
-      pad(-9, -9),
-      pad(9, -9),
-      mirror(-4, 6, 1),
-      mirror(4, -5, 3),
-      exit,
+    slip: true,
+    limit: 9500,
+    task: "Buz pistinde karşılıklı kayın. Işığı başka birine 9,5 saniyede aktarın.",
+    walls: [[0, 0, 12, 2]],
+    pits: [
+      [-9, 0, 1.4],
+      [9, 0, 1.4],
     ],
+    items: [...relay([-8, 7], [8, -7], [-8, -7], [8, 7], [0, -4]), exit],
   },
   {
     name: "Gökyüzü Zirvesi",
     theme: "summit",
-    water: true,
-    task: "Köprüyü sabitleyin, anahtarı alın, aynayı hizalayın ve zirve meşalelerini birlikte yakın.",
-    walls: [
-      [-8, 6, 4, 1],
-      [8, 6, 4, 1],
-      pillar(-6, -6),
-      pillar(6, -6),
+    wind: 1.7,
+    task: "Rüzgârın yönünü izleyin. Sırtın iki ucundaki anahtarları kapıya götürün.",
+    walls: [[0, 0, 1, 14]],
+    pits: [
+      [-7, 3, 3],
+      [7, -3, 3],
     ],
-    items: [
-      lever(-5, 5),
-      thing("lock", 5, -4, "Köprüyü sabitle"),
-      key(-10, 9),
-      mirror(0, -6, 2),
-      thing("fire", -9, -9, "Meşaleyi yak"),
-      thing("fire", 9, -9, "Meşaleyi yak"),
-      exit,
-    ],
+    items: [key(-10, -9), key(10, 8), exit],
   },
   {
     name: "Sisli Liman",
     theme: "port",
-    water: true,
-    task: "Liman vincini çekip köprüyü sabitleyin, sandığı karşıya geçirin ve iki aynayı hizalayın.",
-    walls: [[-9, 6, 4, 1], [9, 6, 4, 1], [-7, -6, 1, 5], [7, -6, 1, 5]],
-    items: [
-      lever(-4, 5),
-      thing("lock", 4, -5, "Köprüyü sabitle"),
-      crate(9, 9),
-      pad(-10, -9),
-      mirror(10, -8, 2),
-      exit,
-    ],
+    task: "Feneri rıhtımdan geri döndürün. Sarı kristal son aynanın solunda.",
+    walls: [[0, 0, 3, 5]],
+    light: [-11, -8],
+    goal: [-9, 6],
+    items: [mirror(7, -8), mirror(7, 6), exit],
   },
   {
     name: "Kehribar Avlu",
     theme: "sun",
-    task: "Üç sandığı bakır plakalara yerleştirin ve iki altın anahtarı toplayın.",
-    walls: [
-      [-6, 0, 1, 8],
-      [6, 0, 1, 8],
-      pillar(0, 4.5),
-      pillar(0, -6),
-    ],
-    pits: [[-3, 1, 1.5], [3, 1, 1.5]],
-    items: [
-      crate(-10, 9),
-      crate(0, 7.5),
-      crate(10, 9),
-      pad(-10, -9),
-      pad(0, -9),
-      pad(10, -9),
-      key(-9, 0),
-      key(9, 0),
-      exit,
-    ],
+    line: true,
+    task: "Beş taşı da yakın. Taşlar yalnız yanındakileri ve kendilerini değiştirir. Uçlar bağlı değil.",
+    walls: [],
+    items: [...circuit([-10, 4], [-5, 1], [0, -2], [5, 1], [10, 4]), exit],
   },
   {
     name: "Yıldız Kulesi",
     theme: "moon",
-    task: "Üç aynayı hizalayın ve kapıdaki beş notalık çan melodisini sırayla çalın.",
-    walls: [[-5, 2, 1, 6], [5, 2, 1, 6], pillar(-8, -7), pillar(8, -7)],
-    pits: [[0, 1, 1.6], [-9, 2, 1.5], [9, 2, 1.5]],
-    items: [
-      bell(-9, 6, 0xff5858),
-      bell(0, -4, 0xffce36),
-      bell(9, 6, 0x429dff),
-      mirror(-9, -2, 1),
-      mirror(9, -2, 3),
-      mirror(0, 6, 2),
-      exit,
-    ],
-    song: [2, 1, 0, 1, 2],
+    memory: true,
+    task: "Kapıdaki melodiyi ezberleyin. İlk çanda ipuçları söner. Sırayla çalın.",
+    walls: [pillar(-5, 0), pillar(5, 0)],
+    items: [...bells([-9, 6], [-9, -6], [9, -6], [9, 6]), exit],
+    song: [0, 2, 1, 3, 1, 2, 0],
   },
-  {
-    name: "Bulut Hisarı",
-    theme: "summit",
-    water: true,
-    task: "Büyük final: köprüyü sabitleyin, iki sandığı yerleştirin, anahtarı alın ve iki meşaleyi birlikte yakın.",
-    walls: [
-      [-7, 6, 5, 1],
-      [7, 6, 5, 1],
-      [-6, -5, 1, 5],
-      [6, -5, 1, 5],
-    ],
-    items: [
-      lever(-4, 5),
-      thing("lock", 4, -4, "Köprüyü sabitle"),
-      crate(-10, 9),
-      crate(10, 9),
-      pad(-9, -8),
-      pad(9, -8),
-      key(0, 6),
-      thing("fire", -3, -9, "Meşaleyi yak"),
-      thing("fire", 3, -9, "Meşaleyi yak"),
-      exit,
-    ],
-  },
+  lookout("Bulut Hisarı", "summit", [-4, 9, -3, 7], true),
 ];
 export const stages = maps.length;
 export const spawn = (id) => [(id - 1.5) * 1.25, 11];
@@ -361,6 +302,9 @@ export const distance = (pos, obj) =>
 export function initial() {
   return {
     done: [],
+    falls: {},
+    lit: [],
+    gate: -1,
     pickedKeys: [],
     carried: {},
     cratePos: {},
@@ -384,18 +328,25 @@ export function inWater(level, state, x, z) {
   if (!map) return false;
   if (inVoid(x, z)) return true;
   // Exact match with walkable() edges so there is ZERO invisible barrier before water/pits!
-  if (map.water && Math.abs(z) < 2.28 && (!state.bridge || Math.abs(x) > 1.62))
+  if (map.water && Math.abs(z) < 2 && (!state.bridge || Math.abs(x) > 1.85))
     return true;
-  if (map.pits?.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 0.16))
+  if (map.pits?.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r - 0.04))
     return true;
   return false;
 }
 export function walkable(level, state, x, z) {
   if (Math.abs(x) > 12.6 || Math.abs(z) > 12.6) return false;
   const map = maps[level];
-  if (map.water && Math.abs(z) < 2.25 && (!state.bridge || Math.abs(x) > 1.63))
-    return false;
-  if (map.pits?.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 0.15))
+  if (inWater(level, state, x, z)) return false;
+  if (
+    map.gates?.some(
+      ([cx, cz, w, d], i) =>
+        state.gate !== i &&
+        !state.done.includes(i * 2 + 1) &&
+        Math.abs(x - cx) < w / 2 + 0.31 &&
+        Math.abs(z - cz) < d / 2 + 0.31,
+    )
+  )
     return false;
   return !map.walls.some(
     ([cx, cz, w, d]) =>
@@ -410,7 +361,14 @@ export function itemPos(s, o, i) {
 }
 export function canReach(level, state, pos, o, i = -1) {
   const target = i >= 0 ? itemPos(state, o, i) : o;
-  if (distance(pos, target) > 2.65) return false;
+  if (
+    Math.hypot(
+      distance(pos, target),
+      elevation(maps[level], ...pos) -
+        elevation(maps[level], target.x, target.z),
+    ) > 2.65
+  )
+    return false;
   for (let k = 1; k < 9; k++)
     if (
       !walkable(
@@ -431,8 +389,15 @@ export function usable(s, o, i, id) {
   if (s.done.includes(i)) return false;
   if (o.kind === "key" && s.pickedKeys?.includes(i)) return false;
   if (o.kind === "crate")
-    return s.carried[id] == null && !Object.values(s.carried).includes(i);
-  if (o.kind === "pad") return s.carried[id] != null;
+    return (
+      !s.falls[i] &&
+      s.carried[id] == null &&
+      !Object.values(s.carried).includes(i)
+    );
+  if (o.kind === "pad") return false;
+  if (o.kind === "switch") return s.gate === -1 && i === s.done.length;
+  if (o.kind === "seal") return s.gate === (i - 1) / 2 && id !== s.operator;
+  if (o.kind === "relay") return i === s.song;
   if (o.kind === "lever") return !s.locked;
   if (o.kind === "lock") return s.bridge;
   return true;
@@ -487,34 +452,99 @@ export function deliverKeys(level, s, playerId) {
   }
   return "unlock";
 }
-export function dropCrate(level, s, p, dest) {
-  const ci = s.carried[p.id];
-  if (ci == null) return null;
-  const map = maps[level];
-  const [dx, dz] = dest || p.pos;
-  // Check if dropped onto/near an open copper pad -> snap onto pad!
-  const padIdx = map.items.findIndex(
-    (o, idx) =>
-      o.kind === "pad" &&
-      !s.done.includes(idx) &&
-      Math.hypot(dx - o.x, dz - o.z) < 2.25,
+// All optics are horizontal at the lamp centre. Each mirror is a finite segment.
+export function mirrorAngle(map, angles, i) {
+  return (
+    ((angles[i] ?? (i === 0 ? (map.theme === "port" ? 1 : 3) : 0)) * Math.PI) /
+    4
   );
-  delete s.carried[p.id];
-  if (padIdx >= 0) {
-    if (!s.done.includes(ci)) s.done.push(ci);
-    if (!s.done.includes(padIdx)) s.done.push(padIdx);
-    delete s.cratePos[ci];
-    if (!s.open && s.done.length === map.items.length - 1) {
-      s.open = true;
-      return "open";
+}
+export function trace(map, angles) {
+  let [x, z] = map.light,
+    dx = 1,
+    dz = 0;
+  const path = [[x, z]],
+    hits = [];
+  for (let bounce = 0; bounce < 12; bounce++) {
+    let dist = 30,
+      hit = -1,
+      normal;
+    function plane(cx, cz, nx, nz, r, i) {
+      const dot = dx * nx + dz * nz;
+      if (Math.abs(dot) < 1e-6) return;
+      const t = ((cx - x) * nx + (cz - z) * nz) / dot;
+      if (
+        t <= 0.001 ||
+        t >= dist ||
+        Math.abs((x + dx * t - cx) * nz - (z + dz * t - cz) * nx) > r
+      )
+        return;
+      dist = t;
+      hit = i;
+      normal = [nx, nz];
     }
-    return "hit";
+    for (const [cx, cz, w, d] of [...map.walls, [0, 0, 26, 26]]) {
+      for (const sign of [-1, 1]) {
+        plane(cx + (w / 2) * sign, cz, 1, 0, d / 2, -1);
+        plane(cx, cz + (d / 2) * sign, 0, 1, w / 2, -1);
+      }
+    }
+    map.items.forEach((o, i) => {
+      if (o.kind !== "mirror") return;
+      const a = mirrorAngle(map, angles, i);
+      plane(o.x, o.z, Math.sin(a), Math.cos(a), 0.85, i);
+    });
+    const [gx, gz] = map.goal;
+    plane(gx, gz, dx, dz, 0.45, -2);
+    x += dx * dist;
+    z += dz * dist;
+    path.push([x, z]);
+    if (hit < 0)
+      return {
+        path,
+        hits,
+        solved: hit === -2 && hits.length === map.items.length - 1,
+      };
+    if (!hits.includes(hit)) hits.push(hit);
+    const [nx, nz] = normal,
+      k = 2 * (dx * nx + dz * nz);
+    dx -= k * nx;
+    dz -= k * nz;
   }
-  // Drop onto walkable ground (fallback to player pos if dest is blocked)
-  const fx = walkable(level, s, dx, dz) ? dx : p.pos[0];
-  const fz = walkable(level, s, dx, dz) ? dz : p.pos[1];
-  s.cratePos[ci] = [+fx.toFixed(2), +fz.toFixed(2)];
+  return { path, hits, solved: false };
+}
+export function dropCrate(level, s, p, dest, height = 0.8, now = Date.now()) {
+  const i = s.carried[p.id];
+  if (i == null) return null;
+  const [x, z] = dest || p.pos;
+  if (!canReach(level, s, p.pos, { x, z }) || !walkable(level, s, x, z))
+    return null;
+  const y = Number.isFinite(height) ? Math.max(0, Math.min(3, height)) : 0.8;
+  delete s.carried[p.id];
+  s.cratePos[i] = [x, z];
+  s.falls[i] = { y, at: now, end: now + 1000 * Math.sqrt((2 * y) / 9.81) };
   return "drop";
+}
+export function settle(level, s, now = Date.now()) {
+  const map = maps[level];
+  let changed = false;
+  for (const [idx, f] of Object.entries(s.falls)) {
+    if (now < f.end) continue;
+    changed = true;
+    delete s.falls[idx];
+    const [x, z] = s.cratePos[idx];
+    const j = map.items.findIndex(
+      (o, k) =>
+        o.kind === "pad" && !s.done.includes(k) && distance([x, z], o) <= 1.05,
+    );
+    if (j >= 0) s.done.push(Number(idx), j);
+  }
+  if (!changed) return null;
+  if (s.done.length === map.items.length - 1) {
+    s.open = true;
+    return "open";
+  }
+  return "land";
 }
 export function interact(level, s, p, i, now = Date.now()) {
   const map = maps[level],
@@ -543,21 +573,66 @@ export function interact(level, s, p, i, now = Date.now()) {
       break;
     case "crate":
       s.carried[p.id] = i;
-      delete s.cratePos[i];
       break;
     case "pad":
-      addDone(s.carried[p.id]);
-      addDone(i);
-      delete s.cratePos[s.carried[p.id]];
-      delete s.carried[p.id];
+      return null; // Only contact after a fall activates a pad.
+    case "switch":
+      if (s.gate !== -1 || i !== s.done.length) return null;
+      s.gate = i / 2;
+      s.operator = p.id;
       break;
+    case "seal":
+      if (
+        s.gate !== (i - 1) / 2 ||
+        p.id === s.operator ||
+        p.pos[1] >= map.gates[s.gate][1] - 0.65
+      )
+        return null;
+      addDone(i - 1);
+      addDone(i);
+      s.gate = -1;
+      break;
+    case "relay":
+      if (s.until && now > s.until) {
+        s.song = 0;
+        s.last = null;
+      }
+      if (s.song !== i) {
+        if (!s.song) {
+          s.until = 0;
+          return "wrong";
+        }
+        return null;
+      }
+      if (s.last === p.id) return "alternate";
+      s.last = p.id;
+      s.song++;
+      s.until = now + map.limit;
+      if (s.song === map.items.length - 1)
+        for (let k = 0; k < s.song; k++) addDone(k);
+      break;
+    case "node": {
+      const n = map.items.length - 1;
+      for (let k = i - 1; k <= i + 1; k++) {
+        if (map.line && (k < 0 || k >= n)) continue;
+        const j = (k + n) % n;
+        s.lit[j] = !s.lit[j];
+      }
+      if (s.lit.filter(Boolean).length === n)
+        for (let k = 0; k < n; k++) addDone(k);
+      break;
+    }
     case "mirror":
-      s.angles[i] = ((s.angles[i] || 0) + 1) % 4;
-      if (s.angles[i] === o.target) addDone(i);
+      s.angles[i] =
+        (Math.round((mirrorAngle(map, s.angles, i) * 4) / Math.PI) + 1) % 4;
+      if (trace(map, s.angles).solved)
+        map.items.forEach((m, j) => {
+          if (m.kind === "mirror") addDone(j);
+        });
       break;
     case "bell":
       if (s.last === p.id) return "alternate";
-      if (map.song[s.song] !== i) {
+      if (map.song[map.reverse ? map.song.length - 1 - s.song : s.song] !== i) {
         s.song = 0;
         s.last = null;
         event = "wrong";
@@ -583,7 +658,7 @@ export function interact(level, s, p, i, now = Date.now()) {
         .map((x, idx) => (x.kind === "fire" ? idx : -1))
         .filter((idx) => idx >= 0);
       const other = fires.find((idx) => idx !== i);
-      s.fires[i] = { id: p.id, until: now + 10000 };
+      s.fires[i] = { id: p.id, until: now + (map.window || 10000) };
       if (
         other != null &&
         s.fires[other]?.until > now &&

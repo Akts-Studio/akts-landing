@@ -44,6 +44,10 @@ import {
   distance,
   updateBridge,
   interact,
+  settle,
+  trace,
+  inWater,
+  dropCrate,
 } from "./logic.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -90,6 +94,22 @@ test("All targets reachable via collision-free paths, bridge needs second player
       assert.ok(updateBridge(level, game, [p]));
       game.bridge = true;
     }
+    if (map.gates) {
+      for (const [i, [x, z]] of map.gates.entries()) {
+        assert.ok(!reachable(level, game).some(([u, v]) => u > -8 && v < z));
+        const o = map.items[2 * i];
+        assert.ok(reachable(level, game).some((pos) => distance(pos, o) < 0.8));
+        assert.ok(interact(level, game, { id: 0, pos: [o.x, o.z] }, 2 * i));
+        const pos = [x, z - 1.65];
+        assert.ok(
+          reachable(level, game).some(
+            (p) => distance(p, { x, z: z - 1.65 }) < 0.8,
+          ),
+        );
+        assert.equal(interact(level, game, { id: 0, pos }, 2 * i + 1), null);
+        assert.ok(interact(level, game, { id: 1, pos }, 2 * i + 1));
+      }
+    }
     const ground = reachable(level, game);
     for (const o of map.items)
       assert.ok(
@@ -126,56 +146,37 @@ for (const size of [2, 3, 4])
       host.send({ act: "rtc", to: 1, ice: { candidate: "test" } });
       await until(() => team[1].rtc);
       assert.equal(team[1].rtc.from, 0);
-      const steps = [
-        // 0 Yel Değirmeni
-        [[0, 0], [1, 1]],
-        // 1 Kayıp Koru
-        [[0, 0], [1, 1], [0, 2]],
-        // 2 Korsan Rıhtımı
-        [[0, 0], [1, 1], [0, 2], [1, 3]],
-        // 3 Ay Tapınağı
-        [[0, 0], [1, 1], [1, 1], [1, 1], [0, 2], [0, 2]],
-        // 4 Çan Kulesi
-        [[0, 0], [1, 2], [0, 1], [1, 2], [0, 0]],
-        // 5 Donmuş Boğaz
-        [[0, 0], [1, 1], [0, 2], [0, 3]],
-        // 6 Kızıl Labirent
-        [[0, 0], [1, 1], [0, 2], [0, 2], [0, 2], [1, 3]],
-        // 7 Güneş Kalesi
-        [[0, 0], [1, 1], [1, 2], [0, 3], [1, 4]],
-        // 8 Mercan Geçidi
-        [[0, 0], [1, 1], [0, 2], [1, 3]],
-        // 9 Zümrüt Bahçe
-        [[0, 0], [1, 1], [0, 2], [1, 3], [0, 4], [0, 4]],
-        // 10 Fırtına İskelesi
-        [[0, 0], [1, 1], [0, 2], [0, 4], [1, 3], [1, 5]],
-        // 11 Kristal Gözlemevi
-        [[0, 0], [1, 1], [1, 1], [1, 1], [0, 2], [0, 2], [1, 3]],
-        // 12 Yankı Vadisi
-        [[0, 3], [1, 4], [0, 0], [1, 1], [0, 2], [1, 0], [0, 2], [1, 1]],
-        // 13 Volkan Köprüsü
-        [[0, 0], [1, 1], [0, 2], [1, 3]],
-        // 14 Buzul Kalesi
-        [[0, 0], [0, 2], [1, 1], [1, 3], [0, 4], [1, 5], [1, 5], [1, 5]],
-        // 15 Gökyüzü Zirvesi
-        [[0, 0], [1, 1], [0, 2], [1, 3], [1, 3], [0, 4], [1, 5]],
-        // 16 Sisli Liman
-        [[0, 0], [1, 1], [0, 2], [0, 3], [1, 4], [1, 4]],
-        // 17 Kehribar Avlu
-        [[0, 0], [0, 3], [1, 1], [1, 4], [0, 2], [0, 5], [0, 6], [1, 7]],
-        // 18 Yıldız Kulesi
-        [[0, 3], [1, 4], [1, 4], [1, 4], [0, 5], [0, 5], [0, 2], [1, 1], [0, 0], [1, 1], [0, 2]],
-        // 19 Bulut Hisarı
-        [[0, 0], [1, 1], [0, 2], [0, 4], [1, 3], [1, 5], [0, 6], [0, 7], [1, 8]],
-      ];
+      const steps = maps.map((m, l) => {
+        if (m.song)
+          return (m.reverse ? [...m.song].reverse() : m.song).map((i, j) => [
+            j % 2,
+            i,
+          ]);
+        if (m.light)
+          return (l === 3 ? [2, 1] : l === 11 ? [2, 1, 3, 3] : [2, 1]).flatMap(
+            (n, i) => Array.from({ length: n }, () => [i % 2, i]),
+          );
+        if (m.line)
+          return [
+            [0, 0],
+            [1, 3],
+          ];
+        return m.items.slice(0, -1).map((o, i) => [l === 5 ? 0 : i % 2, i]);
+      });
       // Verify live lever pull sync works before completing map 0
       host.send({ act: "pull", level: 0, index: 0, progress: 0.65 });
       await until(() => team[1].pull?.progress === 0.65);
       // Verify per-player 3 hearts: 1st & 2nd falls hurt only that player and return their items; 3rd fall resets team
       const revBeforeFall = host.state.rev;
-      host.send({ act: "pose", level: 0, pos: [maps[0].items[0].x, 1.6, maps[0].items[0].z, 0, 0] });
+      host.send({
+        act: "pose",
+        level: 0,
+        pos: [maps[0].items[0].x, 1.6, maps[0].items[0].z, 0, 0],
+      });
       host.send({ act: "use", level: 0, index: 0 });
-      await until(() => host.state.rev > revBeforeFall && host.state.game.bridge);
+      await until(
+        () => host.state.rev > revBeforeFall && host.state.game.bridge,
+      );
       for (const expectedLives of [2, 1]) {
         const rPrev = host.state.rev;
         team[1].send({ act: "fall", level: 0 });
@@ -215,8 +216,23 @@ for (const size of [2, 3, 4])
         async function use(id, index) {
           const obj = maps[level].items[index],
             prev = host.state.rev;
+          if (obj.kind === "switch") {
+            const [x, z] = maps[level].gates[index / 2];
+            team[1].send({ act: "pose", level, pos: [x, 1.6, z + 1.5, 0, 0] });
+            await until(
+              () => host.pose?.pos[0] === x && host.pose.pos[2] === z + 1.5,
+            );
+          }
           team[id].send({ act: "pose", level, pos: [obj.x, 1.6, obj.z, 0, 0] });
-          team[id].send({ act: "use", level, index });
+          if (obj.kind === "pad") {
+            team[id].send({
+              act: "drop",
+              level,
+              pos: [obj.x, obj.z],
+              height: 0.5,
+            });
+            await until(() => host.state.game.done.includes(index));
+          } else team[id].send({ act: "use", level, index });
           await until(() => host.state.rev > prev);
           await sleep(25);
         }
@@ -227,7 +243,11 @@ for (const size of [2, 3, 4])
           if (maps[level].items[index].kind === "key") {
             const exitObj = maps[level].items[exitIdx];
             const prev = host.state.rev;
-            team[id].send({ act: "pose", level, pos: [exitObj.x, 1.6, exitObj.z, 0, 0] });
+            team[id].send({
+              act: "pose",
+              level,
+              pos: [exitObj.x, 1.6, exitObj.z, 0, 0],
+            });
             await until(() => host.state.rev > prev);
             await sleep(20);
           }
@@ -238,7 +258,11 @@ for (const size of [2, 3, 4])
           if (host.state.game.escaped.includes(i)) continue;
           const exitObj = maps[level].items[exitIdx];
           const prev = host.state.rev;
-          team[i].send({ act: "pose", level, pos: [exitObj.x, 1.6, exitObj.z, 0, 0] });
+          team[i].send({
+            act: "pose",
+            level,
+            pos: [exitObj.x, 1.6, exitObj.z, 0, 0],
+          });
           await until(() => host.state.rev > prev || host.state.level > level);
           await sleep(25);
         }
@@ -286,16 +310,78 @@ test("Private single map, voice disabled, wrong bell and solo activation rules",
     interact(4, g, { id: 0, pos: [bell.x, bell.z] }, 2),
     "alternate",
   );
-  // Verify crate drop on ground and drop-snap onto copper pad (map 2: Korsan Rıhtımı)
+  // Verify crate drop on ground and delayed contact with copper pad (map 2: Korsan Rıhtımı)
   const g2 = initial();
   const c0 = maps[2].items[0],
     p0 = maps[2].items[2];
   assert.equal(interact(2, g2, { id: 0, pos: [c0.x, c0.z] }, 0), "hit");
   assert.equal(g2.carried[0], 0);
-  const { dropCrate } = await import("./logic.mjs");
+
   assert.equal(dropCrate(2, g2, { id: 0, pos: [-4, 4] }, [-4, 4]), "drop");
   assert.deepEqual(g2.cratePos[0], [-4, 4]);
+  settle(2, g2, Date.now() + 1000);
   assert.equal(interact(2, g2, { id: 0, pos: [-4, 4] }, 0), "hit");
-  assert.equal(dropCrate(2, g2, { id: 0, pos: [p0.x, p0.z] }, [p0.x, p0.z]), "hit");
+  assert.equal(
+    dropCrate(2, g2, { id: 0, pos: [p0.x, p0.z] }, [p0.x, p0.z], 1, 1000),
+    "drop",
+  );
+  assert.equal(settle(2, g2, 1200), null);
+  assert.equal(g2.done.length, 0);
+  settle(2, g2, 1500);
   assert.ok(g2.done.includes(0) && g2.done.includes(2));
+});
+
+test("Lamp paths stop at obstacles and never count bypassed mirrors", () => {
+  for (const map of maps.filter((m) => m.light)) {
+    assert.equal(trace(map, {}).solved, false);
+    const angles = map.theme === "port" ? [3, 1] : [1, 1, 3, 3];
+    const result = trace(map, angles);
+    assert.ok(result.solved);
+    assert.equal(result.hits.length, map.items.length - 1);
+    const [x, z] = map.light;
+    assert.equal(
+      trace({ ...map, walls: [[x + 0.6, z, 0.2, 3]] }, angles).solved,
+      false,
+    );
+  }
+});
+test("Sand, visible banks and stone rims are safe", () => {
+  for (const [i, m] of maps.entries()) {
+    if (m.water) assert.equal(inWater(i, initial(), 4, 2.01), false);
+    for (const [x, z, r] of m.pits || []) {
+      assert.equal(inWater(i, initial(), x, z), true);
+      assert.equal(inWater(i, initial(), x + r, z), false);
+    }
+  }
+});
+
+test("Tower switch requires a partner on its matching pressure ring", async (t) => {
+  const host = await join("", null, { start: 6, tour: false });
+  const runner = await join(host.state.code);
+  t.after(() => {
+    host.ws.close();
+    runner.ws.close();
+  });
+  host.send({ act: "start" });
+  await until(() => host.state.level === 6);
+  host.send({ act: "pose", level: 6, pos: [-10.4, 7.58, 0, 0, 0] });
+  host.send({ act: "use", level: 6, index: 0 });
+  await until(() => host.warning);
+  assert.match(host.warning.error, /halkada/);
+  assert.equal(host.state.game.gate, -1);
+});
+test("Timed relay and furnaces require distinct players within the time window", () => {
+  for (const level of [8, 13]) {
+    const g = initial(),
+      m = maps[level];
+    function use(id, i, t) {
+      const o = m.items[i];
+      return interact(level, g, { id, pos: [o.x, o.z] }, i, t);
+    }
+    use(0, 0, 1000);
+    use(0, 1, 1100);
+    assert.equal(g.done.length, 0);
+    use(1, 1, 20000);
+    assert.equal(g.done.length, 0);
+  }
 });

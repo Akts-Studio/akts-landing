@@ -7,6 +7,7 @@ import {
   stages,
   spawn,
   walkable,
+  elevation,
   inWater,
   inVoid,
   itemPos,
@@ -79,13 +80,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
     crouchAmt = 0,
     myStandingY = 1.62,
     activeSlot = 0,
-    vrCarryHand = -1,
+    brace = false,
     slotPrevHeld = false,
     slotNextHeld = false,
     jumpY = 0,
     jumpVy = 0,
     fallSeq = null,
-    pendingReset = false,
     loseUntil = 0,
     vrGrab = null,
     lastHudMsg = "",
@@ -201,7 +201,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
   const splashPool = Array.from({ length: 28 }, () => {
     const m = new T.Mesh(
       splashGeo,
-      new T.MeshBasicMaterial({ color: 0x7df3ff, transparent: true, opacity: 0.92 }),
+      new T.MeshBasicMaterial({
+        color: 0x7df3ff,
+        transparent: true,
+        opacity: 0.92,
+      }),
     );
     m.visible = false;
     scene.add(m);
@@ -285,7 +289,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
         if (mB) {
           const bB = new T.Box3().setFromObject(mB);
           const cB = bB.getCenter(new T.Vector3());
-          dist.position.set(cB.x - prox.position.x, cB.y - prox.position.y, bB.max.z - prox.position.z);
+          dist.position.set(
+            cB.x - prox.position.x,
+            cB.y - prox.position.y,
+            bB.max.z - prox.position.z,
+          );
           prox.add(dist);
           dist.updateWorldMatrix(true, false);
           dist.attach(mB);
@@ -328,14 +336,24 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const baseL1 = 0.29,
       baseL2 = 0.27,
       maxReach = baseL1 + baseL2;
-    const stretch = rawDist > maxReach * 0.96 ? Math.min(1.85, rawDist / (maxReach * 0.96)) : 1;
+    const stretch =
+      rawDist > maxReach * 0.96
+        ? Math.min(1.85, rawDist / (maxReach * 0.96))
+        : 1;
     const L1 = baseL1 * stretch,
       L2 = baseL2 * stretch;
     const d = Math.min(rawDist, L1 + L2 - 0.002);
-    const cosA = T.MathUtils.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+    const cosA = T.MathUtils.clamp(
+      (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d),
+      -1,
+      1,
+    );
     const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
     // Natural outward + downward + slightly backward elbow pole (clears torso cleanly)
-    ikPole.set(side * 0.94, -0.46, backZ).applyQuaternion(bodyQuat).normalize();
+    ikPole
+      .set(side * 0.94, -0.46, backZ)
+      .applyQuaternion(bodyQuat)
+      .normalize();
     ikPole.addScaledVector(ikDir, -ikPole.dot(ikDir));
     if (ikPole.lengthSq() < 1e-4) ikPole.copy(ikUp);
     ikPole.normalize();
@@ -477,7 +495,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
       eg.position.set(side * 0.115, 0.055, -0.035);
       const suf = side < 0 ? "L" : "R";
       for (const o of parts) {
-        if (o.name === "ear" + suf || o.name === "inner" + suf || o.name === "tuft" + suf) {
+        if (
+          o.name === "ear" + suf ||
+          o.name === "inner" + suf ||
+          o.name === "tuft" + suf
+        ) {
           parent(o, eg);
         }
       }
@@ -503,7 +525,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatCrown.position.set(0, 0.19, -0.018);
     hatCrown.rotation.x = -0.08;
     hatCrown.scale.setScalar(1.35);
-    const crownBand = new T.Mesh(new T.CylinderGeometry(0.095, 0.086, 0.062, 10), hatGoldMat);
+    const crownBand = new T.Mesh(
+      new T.CylinderGeometry(0.095, 0.086, 0.062, 10),
+      hatGoldMat,
+    );
     hatCrown.add(crownBand);
     for (let ci = 0; ci < 5; ci++) {
       const a = (ci / 5) * Math.PI * 2;
@@ -527,10 +552,16 @@ export async function world(canvas, send, voice, action, platform = {}) {
       roughness: 0.72,
       flatShading: true,
     });
-    const wizBrim = new T.Mesh(new T.CylinderGeometry(0.215, 0.228, 0.026, 16), wizMat);
+    const wizBrim = new T.Mesh(
+      new T.CylinderGeometry(0.215, 0.228, 0.026, 16),
+      wizMat,
+    );
     const wizCone = new T.Mesh(new T.ConeGeometry(0.138, 0.31, 12), wizMat);
     wizCone.position.y = 0.15;
-    const wizBand = new T.Mesh(new T.CylinderGeometry(0.138, 0.144, 0.04, 12), hatGoldMat);
+    const wizBand = new T.Mesh(
+      new T.CylinderGeometry(0.138, 0.144, 0.04, 12),
+      hatGoldMat,
+    );
     wizBand.position.y = 0.026;
     hatWizard.add(wizBrim, wizCone, wizBand);
 
@@ -550,9 +581,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
     });
     const pirBase = new T.Mesh(new T.BoxGeometry(0.31, 0.105, 0.145), pirMat);
     pirBase.position.y = 0.04;
-    const pirCrest = new T.Mesh(new T.CylinderGeometry(0.105, 0.145, 0.105, 10), pirMat);
+    const pirCrest = new T.Mesh(
+      new T.CylinderGeometry(0.105, 0.145, 0.105, 10),
+      pirMat,
+    );
     pirCrest.position.y = 0.085;
-    const pirStripe = new T.Mesh(new T.BoxGeometry(0.32, 0.026, 0.152), pirTrim);
+    const pirStripe = new T.Mesh(
+      new T.BoxGeometry(0.32, 0.026, 0.152),
+      pirTrim,
+    );
     pirStripe.position.y = 0.002;
     const pirEmblem = new T.Mesh(new T.OctahedronGeometry(0.03, 0), hatGoldMat);
     pirEmblem.position.set(0, 0.055, 0.082);
@@ -580,7 +617,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       metalness: 0.3,
       flatShading: true,
     });
-    const crysBand = new T.Mesh(new T.TorusGeometry(0.082, 0.011, 6, 14, Math.PI), hatGoldMat);
+    const crysBand = new T.Mesh(
+      new T.TorusGeometry(0.082, 0.011, 6, 14, Math.PI),
+      hatGoldMat,
+    );
     crysBand.rotation.x = Math.PI / 2;
     crysBand.rotation.z = Math.PI;
     crysBand.position.set(0, -0.01, -0.02);
@@ -604,11 +644,24 @@ export async function world(canvas, send, voice, action, platform = {}) {
       roughness: 0.78,
       flatShading: true,
     });
-    const expDome = new T.Mesh(new T.SphereGeometry(0.162, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), expMat);
-    const expVisor = new T.Mesh(new T.BoxGeometry(0.2, 0.022, 0.12), new T.MeshStandardMaterial({ color: 0x7c4824, roughness: 0.8, flatShading: true }));
+    const expDome = new T.Mesh(
+      new T.SphereGeometry(0.162, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      expMat,
+    );
+    const expVisor = new T.Mesh(
+      new T.BoxGeometry(0.2, 0.022, 0.12),
+      new T.MeshStandardMaterial({
+        color: 0x7c4824,
+        roughness: 0.8,
+        flatShading: true,
+      }),
+    );
     expVisor.position.set(0, 0.055, 0.16);
     expVisor.rotation.x = 0.08;
-    const expBadge = new T.Mesh(new T.CylinderGeometry(0.028, 0.028, 0.014, 8), hatGoldMat);
+    const expBadge = new T.Mesh(
+      new T.CylinderGeometry(0.028, 0.028, 0.014, 8),
+      hatGoldMat,
+    );
     expBadge.rotation.x = Math.PI / 2;
     expBadge.position.set(0, 0.095, 0.145);
     hatExplorer.add(expDome, expVisor, expBadge);
@@ -617,16 +670,26 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatFlower.position.set(0, 0.18, -0.018);
     hatFlower.rotation.x = -0.1;
     hatFlower.scale.setScalar(1.35);
-    const vineMat = new T.MeshStandardMaterial({ color: 0x4bbf6b, roughness: 0.75, flatShading: true });
+    const vineMat = new T.MeshStandardMaterial({
+      color: 0x4bbf6b,
+      roughness: 0.75,
+      flatShading: true,
+    });
     const vine = new T.Mesh(new T.TorusGeometry(0.088, 0.014, 6, 16), vineMat);
     vine.rotation.x = Math.PI / 2;
     hatFlower.add(vine);
-    const flowerColors = [0xff7eb6, 0xffe066, 0xff9f68, 0xc5a0ff, 0x7ef2ff, 0xff7eb6];
+    const flowerColors = [
+      0xff7eb6, 0xffe066, 0xff9f68, 0xc5a0ff, 0x7ef2ff, 0xff7eb6,
+    ];
     for (let fi = 0; fi < 6; fi++) {
       const a = (fi / 6) * Math.PI * 2;
       const fl = new T.Mesh(
         new T.DodecahedronGeometry(0.028, 0),
-        new T.MeshStandardMaterial({ color: flowerColors[fi], roughness: 0.6, flatShading: true }),
+        new T.MeshStandardMaterial({
+          color: flowerColors[fi],
+          roughness: 0.6,
+          flatShading: true,
+        }),
       );
       fl.position.set(Math.sin(a) * 0.092, 0.016, Math.cos(a) * 0.092);
       hatFlower.add(fl);
@@ -636,10 +699,25 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatViking.position.set(0, 0.085, -0.015);
     hatViking.rotation.x = -0.05;
     hatViking.scale.setScalar(1.26);
-    const ironMat = new T.MeshStandardMaterial({ color: 0x78889a, metalness: 0.5, roughness: 0.42, flatShading: true });
-    const hornMat = new T.MeshStandardMaterial({ color: 0xfff0d4, roughness: 0.6, flatShading: true });
-    const vikDome = new T.Mesh(new T.SphereGeometry(0.164, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), ironMat);
-    const vikBand = new T.Mesh(new T.CylinderGeometry(0.168, 0.168, 0.032, 12), hatGoldMat);
+    const ironMat = new T.MeshStandardMaterial({
+      color: 0x78889a,
+      metalness: 0.5,
+      roughness: 0.42,
+      flatShading: true,
+    });
+    const hornMat = new T.MeshStandardMaterial({
+      color: 0xfff0d4,
+      roughness: 0.6,
+      flatShading: true,
+    });
+    const vikDome = new T.Mesh(
+      new T.SphereGeometry(0.164, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      ironMat,
+    );
+    const vikBand = new T.Mesh(
+      new T.CylinderGeometry(0.168, 0.168, 0.032, 12),
+      hatGoldMat,
+    );
     vikBand.position.y = 0.018;
     hatViking.add(vikDome, vikBand);
     for (const hs of [-1, 1]) {
@@ -664,7 +742,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
         depthWrite: false,
       }),
     );
-    const astroCollar = new T.Mesh(new T.TorusGeometry(0.185, 0.024, 8, 16), hatGoldMat);
+    const astroCollar = new T.Mesh(
+      new T.TorusGeometry(0.185, 0.024, 8, 16),
+      hatGoldMat,
+    );
     astroCollar.rotation.x = Math.PI / 2;
     astroCollar.position.y = -0.18;
     hatAstro.add(astroBubble, astroCollar);
@@ -688,20 +769,44 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const backPack = group(body);
     backPack.position.set(0, 1.05, -0.37);
     backPack.rotation.x = 0.25;
-    const packMat = new T.MeshStandardMaterial({ color: 0x8f5633, roughness: 0.82, flatShading: true });
+    const packMat = new T.MeshStandardMaterial({
+      color: 0x8f5633,
+      roughness: 0.82,
+      flatShading: true,
+    });
     const packMain = new T.Mesh(new T.BoxGeometry(0.28, 0.34, 0.15), packMat);
-    const packFlap = new T.Mesh(new T.BoxGeometry(0.3, 0.11, 0.165), new T.MeshStandardMaterial({ color: 0xb87544, roughness: 0.78, flatShading: true }));
+    const packFlap = new T.Mesh(
+      new T.BoxGeometry(0.3, 0.11, 0.165),
+      new T.MeshStandardMaterial({
+        color: 0xb87544,
+        roughness: 0.78,
+        flatShading: true,
+      }),
+    );
     packFlap.position.set(0, 0.13, -0.005);
-    const packBuckle = new T.Mesh(new T.BoxGeometry(0.06, 0.055, 0.03), hatGoldMat);
+    const packBuckle = new T.Mesh(
+      new T.BoxGeometry(0.06, 0.055, 0.03),
+      hatGoldMat,
+    );
     packBuckle.position.set(0, 0.075, -0.088);
-    const packRoll = new T.Mesh(new T.CylinderGeometry(0.055, 0.055, 0.32, 8), new T.MeshStandardMaterial({ color: 0x4ca87b, roughness: 0.8, flatShading: true }));
+    const packRoll = new T.Mesh(
+      new T.CylinderGeometry(0.055, 0.055, 0.32, 8),
+      new T.MeshStandardMaterial({
+        color: 0x4ca87b,
+        roughness: 0.8,
+        flatShading: true,
+      }),
+    );
     packRoll.rotation.z = Math.PI / 2;
     packRoll.position.set(0, 0.21, 0);
     backPack.add(packMain, packFlap, packBuckle, packRoll);
 
     const backLantern = group(body);
     backLantern.position.set(0.22, 1.16, -0.32);
-    const lanRod = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.36, 6), hatGoldMat);
+    const lanRod = new T.Mesh(
+      new T.CylinderGeometry(0.015, 0.015, 0.36, 6),
+      hatGoldMat,
+    );
     lanRod.position.set(-0.04, 0.1, 0);
     lanRod.rotation.z = -0.25;
     const lanGlow = new T.Mesh(
@@ -718,7 +823,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     backStar.rotation.x = 0.24;
     const starCore = new T.Mesh(new T.OctahedronGeometry(0.14, 0), hatGoldMat);
     starCore.scale.set(1.15, 1.15, 0.45);
-    const starRing = new T.Mesh(new T.TorusGeometry(0.19, 0.022, 6, 16), crysMat);
+    const starRing = new T.Mesh(
+      new T.TorusGeometry(0.19, 0.022, 6, 16),
+      crysMat,
+    );
     backStar.add(starCore, starRing);
 
     const backWings = group(body);
@@ -749,10 +857,18 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const backJetpack = group(body);
     backJetpack.position.set(0, 1.07, -0.37);
     backJetpack.rotation.x = 0.24;
-    const jetMat = new T.MeshStandardMaterial({ color: 0xe35449, roughness: 0.45, metalness: 0.35, flatShading: true });
+    const jetMat = new T.MeshStandardMaterial({
+      color: 0xe35449,
+      roughness: 0.45,
+      metalness: 0.35,
+      flatShading: true,
+    });
     const jetFlameMat = new T.MeshBasicMaterial({ color: 0x56f0ff });
     for (const js of [-1, 1]) {
-      const tank = new T.Mesh(new T.CylinderGeometry(0.068, 0.072, 0.34, 9), jetMat);
+      const tank = new T.Mesh(
+        new T.CylinderGeometry(0.068, 0.072, 0.34, 9),
+        jetMat,
+      );
       tank.position.set(js * 0.095, 0, 0);
       const cap = new T.Mesh(new T.ConeGeometry(0.068, 0.09, 9), hatGoldMat);
       cap.position.set(js * 0.095, 0.21, 0);
@@ -787,8 +903,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
         mesh.visible = k === hatId;
       }
       // Keep fox ears ALWAYS visible — fold them cutely outward under full-sized hats so zero baldness & zero clipping!
-      const foldEars = hatId === "explorer" || hatId === "wizard" || hatId === "pirate" || hatId === "viking";
-      const tiltEars = hatId === "crown" || hatId === "flower" || hatId === "crystal";
+      const foldEars =
+        hatId === "explorer" ||
+        hatId === "wizard" ||
+        hatId === "pirate" ||
+        hatId === "viking";
+      const tiltEars =
+        hatId === "crown" || hatId === "flower" || hatId === "crystal";
       const shrinkEars = hatId === "astro";
       for (const { eg, side } of earPivots) {
         eg.rotation.z = foldEars
@@ -814,23 +935,49 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const amp = voice.volume(id);
       const blinkCycle = (t + id * 1.7) % 4.6;
       const blinkScale =
-        blinkCycle > 4.44 ? Math.max(0.08, Math.abs(blinkCycle - 4.52) / 0.08) : 1;
+        blinkCycle > 4.44
+          ? Math.max(0.08, Math.abs(blinkCycle - 4.52) / 0.08)
+          : 1;
       for (const e of eyes) e.scale.y = blinkScale;
       // Centered, hinged cartoon jaw with sculpted left/right mouth corners
-      jaw.position.y = T.MathUtils.damp(jaw.position.y, jawRestY - amp * 0.01, 22, dt);
+      jaw.position.y = T.MathUtils.damp(
+        jaw.position.y,
+        jawRestY - amp * 0.01,
+        22,
+        dt,
+      );
       jaw.rotation.x = T.MathUtils.damp(jaw.rotation.x, amp * 0.28, 22, dt);
       mouth.scale.y = T.MathUtils.damp(mouth.scale.y, 1 + amp * 0.42, 22, dt);
       mouth.scale.x = T.MathUtils.damp(mouth.scale.x, 1 - amp * 0.06, 22, dt);
       mouth.position.y = mouthRestY - amp * 0.009;
       for (const { corner, side, baseX, baseY } of lipSides) {
-        corner.position.x = T.MathUtils.damp(corner.position.x, baseX + side * amp * 0.008, 22, dt);
-        corner.position.y = T.MathUtils.damp(corner.position.y, baseY - amp * 0.006, 22, dt);
-        corner.rotation.z = T.MathUtils.damp(corner.rotation.z, -side * amp * 0.22, 22, dt);
+        corner.position.x = T.MathUtils.damp(
+          corner.position.x,
+          baseX + side * amp * 0.008,
+          22,
+          dt,
+        );
+        corner.position.y = T.MathUtils.damp(
+          corner.position.y,
+          baseY - amp * 0.006,
+          22,
+          dt,
+        );
+        corner.rotation.z = T.MathUtils.damp(
+          corner.rotation.z,
+          -side * amp * 0.22,
+          22,
+          dt,
+        );
       }
       if (!active) {
         const targetHeadY =
           wardrobeMix > 0.05
-            ? T.MathUtils.lerp(0.15 * Math.sin(t * 1.4 + id), 0.14 * Math.sin(t * 0.9), wardrobeMix)
+            ? T.MathUtils.lerp(
+                0.15 * Math.sin(t * 1.4 + id),
+                0.14 * Math.sin(t * 0.9),
+                wardrobeMix,
+              )
             : 0.15 * Math.sin(t * 1.4 + id);
         head.rotation.y = T.MathUtils.damp(head.rotation.y, targetHeadY, 8, dt);
         head.position.y = 1.61 + 0.009 * Math.sin(t * 2 + id);
@@ -858,11 +1005,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const stride = pos?.length === 25 ? 10 : 8;
       const hasHands = pos?.length === 21 || pos?.length === 25;
       const crouch = extra?.crouch || 0;
-      body.rotation.x = T.MathUtils.damp(body.rotation.x, crouch * 0.16, 16, dt);
+      body.rotation.x = T.MathUtils.damp(
+        body.rotation.x,
+        crouch * 0.16,
+        16,
+        dt,
+      );
       limbs.forEach(({ leg, arm, glove, digits, side, ik, vrHand }, j) => {
         const swing = Math.sin(t * 9) * side * speed;
         // Real kneeling / crouching leg pose (left leg tucked forward, right knee bent back) instead of squashing!
-        const kneelLeg = crouch > 0.05 ? (j === 0 ? -crouch * 0.88 : crouch * 0.72) : 0;
+        const kneelLeg =
+          crouch > 0.05 ? (j === 0 ? -crouch * 0.88 : crouch * 0.72) : 0;
         leg.rotation.x = T.MathUtils.damp(
           leg.rotation.x,
           kneelLeg + swing * (0.59 - crouch * 0.25),
@@ -876,7 +1029,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           armX = -2.4 + 0.35 * Math.sin(t * 16 + j * 2);
           armZ = side * 0.42;
           leg.rotation.x = 0.55 * Math.sin(t * 15 + j * 2);
-        } else if (extra?.carrying) {
+        } else if (extra?.carrying && (j === 1 || extra.both)) {
           armX = -1.12;
           armZ = -side * 0.14;
           pcGrip = 0.72;
@@ -923,7 +1076,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
           vrHand.root.visible = showHand;
           vrHand.posTmp.fromArray(pos, off);
           vrHand.qTmp.fromArray(pos, off + 3).normalize();
-          if (extra?.localVr && extra.snapHand && extra.snapHand.handIndex === j) {
+          if (
+            extra?.localVr &&
+            extra.snapHand &&
+            extra.snapHand.handIndex === j
+          ) {
             // Magnetically lock the grabbing VR hand directly onto the moving lever knob!
             vrHand.root.position.copy(extra.snapHand.target);
             vrHand.root.quaternion.copy(vrHand.qTmp);
@@ -936,9 +1093,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
             // Anchor remote VR hands directly to synced headPos (no double-lerp drift!) + match crouched/standing eye height
             if (extra?.vrScale) {
               const { headPos, armScale, eyeY } = extra.vrScale;
-              vrHand.posTmp.x = headPos[0] + (vrHand.posTmp.x - headPos[0]) * armScale;
-              vrHand.posTmp.y = eyeY + (vrHand.posTmp.y - headPos[1]) * armScale;
-              vrHand.posTmp.z = headPos[2] + (vrHand.posTmp.z - headPos[2]) * armScale;
+              vrHand.posTmp.x =
+                headPos[0] + (vrHand.posTmp.x - headPos[0]) * armScale;
+              vrHand.posTmp.y =
+                eyeY + (vrHand.posTmp.y - headPos[1]) * armScale;
+              vrHand.posTmp.z =
+                headPos[2] + (vrHand.posTmp.z - headPos[2]) * armScale;
             }
             // Keep remote VR hands cleanly outside the fox's plump torso when held near the waist
             const dx = vrHand.posTmp.x - g.position.x;
@@ -947,7 +1107,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const rad = Math.hypot(dx, dz);
             if (dy > 0.45 && dy < 1.38 && rad < 0.28) {
               const push = rad > 0.01 ? 0.28 / rad : 1;
-              vrHand.posTmp.x = g.position.x + (rad > 0.01 ? dx * push : -side * 0.28);
+              vrHand.posTmp.x =
+                g.position.x + (rad > 0.01 ? dx * push : -side * 0.28);
               vrHand.posTmp.z = g.position.z + (rad > 0.01 ? dz * push : 0.14);
             }
             const k = 1 - Math.exp(-dt * 28);
@@ -957,13 +1118,38 @@ export async function world(canvas, send, voice, action, platform = {}) {
           vrHand.fingers.forEach(({ prox, dist }, fi) => {
             // Note: holder mirrors left hand (scale.x = -1), so positive local rotation.y curls INWARD on both hands!
             if (fi === 3) {
-              prox.rotation.x = T.MathUtils.damp(prox.rotation.x, -thumbCurl * 0.52, 22, dt);
-              prox.rotation.y = T.MathUtils.damp(prox.rotation.y, thumbCurl * 0.62, 22, dt);
-              dist.rotation.y = T.MathUtils.damp(dist.rotation.y, thumbCurl * 0.52, 22, dt);
+              prox.rotation.x = T.MathUtils.damp(
+                prox.rotation.x,
+                -thumbCurl * 0.52,
+                22,
+                dt,
+              );
+              prox.rotation.y = T.MathUtils.damp(
+                prox.rotation.y,
+                thumbCurl * 0.62,
+                22,
+                dt,
+              );
+              dist.rotation.y = T.MathUtils.damp(
+                dist.rotation.y,
+                thumbCurl * 0.52,
+                22,
+                dt,
+              );
             } else {
               const c = fi === 0 ? indexCurl : gripCurl;
-              prox.rotation.y = T.MathUtils.damp(prox.rotation.y, c * 1.12, 22, dt);
-              dist.rotation.y = T.MathUtils.damp(dist.rotation.y, c * 1.02, 22, dt);
+              prox.rotation.y = T.MathUtils.damp(
+                prox.rotation.y,
+                c * 1.12,
+                22,
+                dt,
+              );
+              dist.rotation.y = T.MathUtils.damp(
+                dist.rotation.y,
+                c * 1.02,
+                22,
+                dt,
+              );
             }
           });
           // Keep glove hidden in VR so only the sleek vrHand + IK arm renders (digits stay synced for tests)
@@ -973,7 +1159,14 @@ export async function world(canvas, send, voice, action, platform = {}) {
             vrHand.root.updateWorldMatrix(true, false);
             vrHand.wristAnchor.getWorldPosition(ikV2);
             if (extra?.localVr && extra.shoulders) {
-              solveIkArm(ik, extra.shoulders[j], ikV2, side, extra.bodyQuat, 0.45);
+              solveIkArm(
+                ik,
+                extra.shoulders[j],
+                ikV2,
+                side,
+                extra.bodyQuat,
+                0.45,
+              );
             } else {
               // pilot.glb faces +Z, so character's LEFT shoulder is +X (-side) and RIGHT shoulder is -X (-side)
               g.updateWorldMatrix(true, false);
@@ -1013,7 +1206,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
         });
       });
     }
-    return { g, head, badge, animate, limbs, setGhostLook, setStyle, hats, backs };
+    return {
+      g,
+      head,
+      badge,
+      animate,
+      limbs,
+      setGhostLook,
+      setStyle,
+      hats,
+      backs,
+    };
   }
 
   // Gleaming 3D colored key prop for inventory holding (ring lies flat in the same plane as shaft & teeth!)
@@ -1047,8 +1250,80 @@ export async function world(canvas, send, voice, action, platform = {}) {
   const heldKeyPc = makeHeldKey();
   const heldKeyVr = makeHeldKey();
   const snapTmp = vec(),
-    carryMid = vec(),
-    carryQ = new T.Quaternion();
+    loads = new Map(),
+    anchors = new Map(),
+    iceVelocity = vec(),
+    loadTarget = vec();
+  const buttons = [new Set(), new Set()];
+  const screenGrip = vec(),
+    gripBounds = new T.Box3(
+      new T.Vector3(-0.55, 0, -0.55),
+      new T.Vector3(0.55, 1.09, 0.55),
+    );
+  function aimGrip(index) {
+    const ray = new T.Ray(
+      camera.getWorldPosition(vec()).sub(frame.crate(index)),
+      camera.getWorldDirection(vec()),
+    );
+    if (!ray.intersectBox(gripBounds, screenGrip)) {
+      ray.direction.set(0, 0.78, 0).sub(ray.origin).normalize();
+      if (!ray.intersectBox(gripBounds, screenGrip))
+        screenGrip.set(0.2, 0.78, 0.55);
+    }
+  }
+  function resetLoad() {
+    anchors.clear();
+    brace = false;
+    platform.brace?.(false);
+  }
+  function toggleBrace() {
+    if (state?.game?.carried?.[state.me] == null || r.xr.isPresenting) return;
+    brace = !brace;
+    platform.brace?.(brace);
+  }
+  function attach(hand, index) {
+    if (!grips[hand]?.visible) return false;
+    const offset = grips[hand].getWorldPosition(vec()).sub(frame.crate(index));
+    const point = gripBounds.clampPoint(offset, vec());
+    if (offset.distanceTo(point) > 0.28) return false;
+    anchors.set(hand, point);
+    return true;
+  }
+  function moveLoad(index, xr, dt) {
+    const at = frame.crate(index);
+    if (xr) {
+      loadTarget.set(0, 0, 0);
+      if (!anchors.size) return at;
+      for (const [hand, anchor] of anchors) {
+        if (!grips[hand].visible) return at;
+        loadTarget.add(grips[hand].getWorldPosition(snapTmp).sub(anchor));
+      }
+      loadTarget.multiplyScalar(1 / anchors.size);
+    } else {
+      camera.getWorldPosition(loadTarget);
+      loadTarget.x -= 0.89 * Math.sin(yaw);
+      loadTarget.z -= 0.89 * Math.cos(yaw);
+      loadTarget.y += -0.54 + Math.sin(pitch) * 0.74;
+      loadTarget.sub(screenGrip);
+      const delta = vec().subVectors(loadTarget, rig.position);
+      delta.y = 0;
+      if (delta.length() < 1.17) {
+        loadTarget.x = rig.position.x - 1.17 * Math.sin(yaw);
+        loadTarget.z = rig.position.z - 1.17 * Math.cos(yaw);
+      }
+    }
+    loadTarget.y = T.MathUtils.clamp(loadTarget.y, 0, 3);
+    const next = at
+      .clone()
+      .lerp(loadTarget, 1 - Math.exp(-dt * (xr ? 42 : 13)));
+    const pos = [rig.position.x, rig.position.z];
+    if (
+      !walkable(island, state.game, next.x, next.z) ||
+      !canReach(island, state.game, pos, next)
+    )
+      return at;
+    return next;
+  }
   // PEAK-style 2 first-person sculpted fox-explorer hands (paw.glb) for PC & mobile
   const fpHands = [-1, 1].map((side) => {
     const paw = buildSculptedPaw(side, "#6ef5ed");
@@ -1142,7 +1417,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
   vrRayGeo.rotateX(-Math.PI / 2);
   const vrRay = new T.Mesh(
     vrRayGeo,
-    new T.MeshBasicMaterial({ color: 0xffd65d, transparent: true, opacity: 0.92 }),
+    new T.MeshBasicMaterial({
+      color: 0xffd65d,
+      transparent: true,
+      opacity: 0.92,
+    }),
   );
   vrRay.visible = false;
   vrRay.renderOrder = 11;
@@ -1215,11 +1494,18 @@ export async function world(canvas, send, voice, action, platform = {}) {
           : `${who?.name || "Bir oyuncu"} ${cause}`;
       vrModal.text("KAYBETTİNİZ!", 110, 64, "#c92d20");
       vrModal.text(line, 210, 40, "#19354b");
-      const hearts = "♥".repeat(Math.max(0, state.lives ?? 3)) + "♡".repeat(Math.max(0, 3 - (state.lives ?? 3)));
+      const hearts =
+        "♥".repeat(Math.max(0, state.lives ?? 3)) +
+        "♡".repeat(Math.max(0, 3 - (state.lives ?? 3)));
       vrModal.text(hearts, 325, 68, "#ff4c4c");
       vrModal.text("Nişan alıp tetiğe bas", 435, 30, "#3e5566");
     } else {
-      vrModal.text(`AYARLAR & MENÜ · ${island + 1}/${stages} ${maps[island].name}`, 68, 40, "#19354b");
+      vrModal.text(
+        `AYARLAR & MENÜ · ${island + 1}/${stages} ${maps[island].name}`,
+        68,
+        40,
+        "#19354b",
+      );
       vrModal.text(
         "Sol X: Menü · A: Zıpla · Tetik: Tut & Çek · Tuşlar: Başparmak",
         130,
@@ -1275,7 +1561,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       vrMenuOpen = false;
     } else if (b.id === "exitVr") {
       vrMenuOpen = false;
-      r.xr.getSession()?.end().catch(() => {});
+      r.xr
+        .getSession()
+        ?.end()
+        .catch(() => {});
     }
   }
 
@@ -1283,10 +1572,20 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (!state || island < 0) return;
     // Top-left cartoon HUD (matches PC)
     vrHudL.bg("#fff4daef", "#19354b");
-    vrHudL.text(`${island + 1}/${stages} · ${maps[island].name}`, 44, 34, "#19354b");
+    vrHudL.text(
+      `${island + 1}/${stages} · ${maps[island].name}`,
+      44,
+      34,
+      "#19354b",
+    );
     const loot = platform.lootSummary?.(state) || "";
     vrHudL.text(loot || "Hazır", 112, 32, "#c76818");
-    vrHudL.text(platform.objective?.(state) || maps[island].task, 182, 26, "#1f3e52");
+    vrHudL.text(
+      platform.objective?.(state) || maps[island].task,
+      182,
+      26,
+      "#1f3e52",
+    );
 
     // Top-right cartoon hearts
     vrHudR.bg("#fff4daef", "#19354b");
@@ -1352,7 +1651,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     jumpY = 0;
     jumpVy = 0;
     fallSeq = null;
-    pendingReset = false;
+    iceVelocity.set(0, 0, 0);
     vrGrab = null;
     vrMenuOpen = false;
     respawnSafeUntil = Date.now() + 1600;
@@ -1371,6 +1670,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
       lever && camera.aspect < 0.92 && !r.xr.isPresenting
         ? Math.atan2(x - lever.x, z - lever.z)
         : 0;
+    if (active && !r.xr.isPresenting) {
+      const map = maps[state.level];
+      if (map.gates) yaw = state.me % 2 === 0 ? 0.98 : -0.92;
+      if (map.light) yaw = 0.39;
+      if (map.items[0].kind === "crate")
+        yaw = state.me % 2 && map.items[1].kind === "crate" ? -0.92 : 1.06;
+    }
     pitch = active ? -0.1 : 0;
     rig.rotation.set(0, yaw, 0);
     camera.rotation.order = "YXZ";
@@ -1386,6 +1692,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
   const vrBaseY = new Map();
   function update(s) {
     const prevLost = state?.game?.lost;
+    if (
+      state?.game?.carried?.[state.me] != null &&
+      s?.game?.carried?.[s.me] == null
+    )
+      resetLoad();
     state = s;
     const was = active;
     active = !!s && s.level >= 0 && s.level < stages;
@@ -1398,7 +1709,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (s && s.event === "hurt" && active) {
       const actor = s.actor;
       const isVoid = s.item === -1;
-      const pPos = actor === s.me ? [rig.position.x, jumpY, rig.position.z] : poses.get(actor);
+      const pPos =
+        actor === s.me
+          ? [rig.position.x, jumpY, rig.position.z]
+          : poses.get(actor);
       const fx = pPos ? pPos[0] : spawn(actor)[0];
       const fz = pPos ? pPos[2] : spawn(actor)[1];
       spawnSplash(fx, 0.15, fz, maps[s.level].theme, isVoid);
@@ -1423,7 +1737,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       loseUntil = Date.now() + 2800;
       const actor = s.game.lost.actor;
       const isVoid = s.game.lost.reason === "void";
-      const pPos = actor === s.me ? [rig.position.x, jumpY, rig.position.z] : poses.get(actor);
+      const pPos =
+        actor === s.me
+          ? [rig.position.x, jumpY, rig.position.z]
+          : poses.get(actor);
       const fx = pPos ? pPos[0] : spawn(actor)[0];
       const fz = pPos ? pPos[2] : spawn(actor)[1];
       const fy = pPos && actor === s.me ? jumpY : 0.2;
@@ -1434,7 +1751,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           x: fx,
           z: fz,
           y: fy,
-          yaw: actor === s.me ? yaw : (pPos?.[3] || 0),
+          yaw: actor === s.me ? yaw : pPos?.[3] || 0,
           isVoid,
         };
       }
@@ -1450,6 +1767,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (active && island !== s.level) {
       island = s.level;
       poses.clear();
+      loads.clear();
+      resetLoad();
+      iceVelocity.set(0, 0, 0);
       livePulls.clear();
       remotePulls.clear();
       actorAnims.clear();
@@ -1457,6 +1777,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       vrGrab = null;
       if (terrain) {
         terrain.traverse((m) => {
+          if (m.isReflector) {
+            m.dispose();
+            m.geometry.dispose();
+          }
           if (m.isInstancedMesh) m.dispose();
           if (m.userData.private) m.material.dispose();
         });
@@ -1466,7 +1790,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
       frame = boardwalk(terrain, island, gate);
       center();
       resize();
-      const [hueHex, horHex] = themeSky[maps[island].theme] || [0x32afe8, 0xfff4da];
+      const [hueHex, horHex] = themeSky[maps[island].theme] || [
+        0x32afe8, 0xfff4da,
+      ];
       dome.material.uniforms.hue.value.set(hueHex);
       dome.material.uniforms.horizon.value.set(horHex);
     } else if (!active && was) {
@@ -1495,89 +1821,101 @@ export async function world(canvas, send, voice, action, platform = {}) {
       jumpY = rig.position.y;
       jumpVy = 0;
     }
-    avatars.forEach(({ g, head, badge, animate, setGhostLook, setStyle }, i) => {
-      const p = s?.players.find((x) => x.id === i && x.on);
-      const focusIdx = s ? s.me : 0;
-      setStyle(
-        wardrobeOpen && i === focusIdx
-          ? localPreviewStyle
-          : s
-            ? p?.style
-            : i === 0
-              ? localPreviewStyle
-              : null,
-      );
-      const targetGhost = !!s?.ghosts?.includes(i);
-      // Living players CANNOT see ghosts; ghosts see other ghosts as translucent hollow spirits!
-      const canSee = active
-        ? !!p && i !== s.me && (!targetGhost || amGhost)
-        : wardrobeOpen
-          ? i === focusIdx
-          : s
-            ? !!p
-            : i === 0;
-      g.visible = canSee;
-      setGhostLook(active && targetGhost);
-      if (!g.visible) {
-        animate(0, 0, 0.1, null);
-        poses.delete(i);
-        return;
-      }
-      if (!active) {
-        head.rotation.set(0, 0, 0);
-        lobby.add(g);
-        g.getObjectByName("contact").rotation.x =
-          -Math.PI / 2 + (camera.aspect <= 1 ? 0.43 : 0);
-        const slots = s?.players.filter((q) => q.on) || [];
-        const at =
-          slots.findIndex((q) => q.id === i) - (slots.length - 1) * 0.5;
-        g.scale.setScalar(wardrobeOpen ? 1.04 : s ? (slots.length > 3 ? 0.57 : 0.73) : 1);
-        g.position.set(wardrobeOpen ? 0 : s ? at * (slots.length > 3 ? 0.69 : 0.87) : 0, 0, 0);
-        g.rotation.y = wardrobeOpen ? -0.34 + wardrobeSpin : s ? 0 : -0.23;
-      } else {
-        scene.add(g);
-        g.getObjectByName("contact").rotation.x = -Math.PI / 2;
-        g.scale.setScalar(0.98);
-        if (!poses.has(i)) {
-          const [x, z] = spawn(i);
-          g.position.set(x, 0, z);
+    avatars.forEach(
+      ({ g, head, badge, animate, setGhostLook, setStyle }, i) => {
+        const p = s?.players.find((x) => x.id === i && x.on);
+        const focusIdx = s ? s.me : 0;
+        setStyle(
+          wardrobeOpen && i === focusIdx
+            ? localPreviewStyle
+            : s
+              ? p?.style
+              : i === 0
+                ? localPreviewStyle
+                : null,
+        );
+        const targetGhost = !!s?.ghosts?.includes(i);
+        // Living players CANNOT see ghosts; ghosts see other ghosts as translucent hollow spirits!
+        const canSee = active
+          ? !!p && i !== s.me && (!targetGhost || amGhost)
+          : wardrobeOpen
+            ? i === focusIdx
+            : s
+              ? !!p
+              : i === 0;
+        g.visible = canSee;
+        setGhostLook(active && targetGhost);
+        if (!g.visible) {
+          animate(0, 0, 0.1, null);
+          poses.delete(i);
+          return;
         }
-      }
-      badge.m.visible = !!p && !wardrobeOpen;
-      if (p) {
-        // Cartoon cream explorer nametag with dark ink border & colored team dot
-        const bCtx = badge.m.material.map.image.getContext("2d");
-        const bW = 384,
-          bH = 88;
-        bCtx.clearRect(0, 0, bW, bH);
-        bCtx.fillStyle = "#19354b";
-        bCtx.beginPath();
-        bCtx.roundRect(6, 10, bW - 12, bH - 12, 26);
-        bCtx.fill();
-        bCtx.fillStyle = "#fff4da";
-        bCtx.strokeStyle = "#19354b";
-        bCtx.lineWidth = 7;
-        bCtx.beginPath();
-        bCtx.roundRect(6, 4, bW - 12, bH - 16, 24);
-        bCtx.fill();
-        bCtx.stroke();
-        bCtx.fillStyle = colorHex(p.style?.color, i);
-        bCtx.beginPath();
-        bCtx.arc(42, bH / 2 - 4, 15, 0, Math.PI * 2);
-        bCtx.fill();
-        bCtx.lineWidth = 4;
-        bCtx.stroke();
-        bCtx.fillStyle = "#19354b";
-        bCtx.textAlign = "left";
-        bCtx.textBaseline = "middle";
-        bCtx.font = "800 34px system-ui";
-        bCtx.fillText(p.name, 70, bH / 2 - 3, bW - 92);
-        badge.m.material.map.needsUpdate = true;
-      }
-    });
+        if (!active) {
+          head.rotation.set(0, 0, 0);
+          lobby.add(g);
+          g.getObjectByName("contact").rotation.x =
+            -Math.PI / 2 + (camera.aspect <= 1 ? 0.43 : 0);
+          const slots = s?.players.filter((q) => q.on) || [];
+          const at =
+            slots.findIndex((q) => q.id === i) - (slots.length - 1) * 0.5;
+          g.scale.setScalar(
+            wardrobeOpen ? 1.04 : s ? (slots.length > 3 ? 0.57 : 0.73) : 1,
+          );
+          g.position.set(
+            wardrobeOpen ? 0 : s ? at * (slots.length > 3 ? 0.69 : 0.87) : 0,
+            0,
+            0,
+          );
+          g.rotation.y = wardrobeOpen ? -0.34 + wardrobeSpin : s ? 0 : -0.23;
+        } else {
+          scene.add(g);
+          g.getObjectByName("contact").rotation.x = -Math.PI / 2;
+          g.scale.setScalar(0.98);
+          if (!poses.has(i)) {
+            const [x, z] = spawn(i);
+            g.position.set(x, 0, z);
+          }
+        }
+        badge.m.visible = !!p && !wardrobeOpen;
+        if (p) {
+          // Cartoon cream explorer nametag with dark ink border & colored team dot
+          const bCtx = badge.m.material.map.image.getContext("2d");
+          const bW = 384,
+            bH = 88;
+          bCtx.clearRect(0, 0, bW, bH);
+          bCtx.fillStyle = "#19354b";
+          bCtx.beginPath();
+          bCtx.roundRect(6, 10, bW - 12, bH - 12, 26);
+          bCtx.fill();
+          bCtx.fillStyle = "#fff4da";
+          bCtx.strokeStyle = "#19354b";
+          bCtx.lineWidth = 7;
+          bCtx.beginPath();
+          bCtx.roundRect(6, 4, bW - 12, bH - 16, 24);
+          bCtx.fill();
+          bCtx.stroke();
+          bCtx.fillStyle = colorHex(p.style?.color, i);
+          bCtx.beginPath();
+          bCtx.arc(42, bH / 2 - 4, 15, 0, Math.PI * 2);
+          bCtx.fill();
+          bCtx.lineWidth = 4;
+          bCtx.stroke();
+          bCtx.fillStyle = "#19354b";
+          bCtx.textAlign = "left";
+          bCtx.textBaseline = "middle";
+          bCtx.font = "800 34px system-ui";
+          bCtx.fillText(p.name, 70, bH / 2 - 3, bW - 92);
+          badge.m.material.map.needsUpdate = true;
+        }
+      },
+    );
     if (active) {
       nearest(true);
-      frame(state, 0, poses, camera, { pulls: livePulls, hover: near, bells: bellHits });
+      frame(state, 0, poses, camera, {
+        pulls: livePulls,
+        hover: near,
+        bells: bellHits,
+      });
     }
   }
 
@@ -1600,7 +1938,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
       });
     const obj = maps[island].items[near];
     let text = obj?.label || "";
-    if (obj?.kind === "lever" && s.game.keeper === s.me && s.game.bridge) text = "";
+    if (obj?.kind === "lever" && s.game.keeper === s.me && s.game.bridge)
+      text = "";
     const carrying = s.game.carried[s.me] != null;
     const hudLine =
       Date.now() < loseUntil
@@ -1608,7 +1947,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         : vrGrab
           ? `Kolu aşağı çek · %${Math.round(vrGrab.progress * 100)}`
           : carrying
-            ? "Bırakmak için tetiği bırak (veya plakaya koy)"
+            ? "İkinci elle kavra · Plaka üzerinde bırak"
             : text
               ? obj?.kind === "lever" || obj?.kind === "lock"
                 ? "Tetikle tut ve aşağı çek · " + text
@@ -1626,22 +1965,21 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (!active || platform.paused?.() || index < 0) return;
     const o = maps[island]?.items[index];
     if (!o) return;
+    if (o.kind === "crate" && !r.xr.isPresenting) aimGrip(index);
     fpAnim = { kind: o.kind, at: Date.now(), index };
     if (o.kind === "bell") bellHits.set(index, Date.now());
     send({
       act: "pose",
       level: island,
-      pos: [rig.position.x, 1.58 + jumpY, rig.position.z, yaw, pitch],
+      pos: [rig.position.x, 1.58 + rig.position.y, rig.position.z, yaw, pitch],
     });
     send({ act: "use", level: island, index });
   }
 
   function drop() {
-    if (!active || platform.paused?.() || state?.game?.carried?.[state?.me] == null)
-      return;
-    const dx = rig.position.x - Math.sin(yaw) * 0.85;
-    const dz = rig.position.z - Math.cos(yaw) * 0.85;
-    send({ act: "drop", level: island, pos: [+dx.toFixed(2), +dz.toFixed(2)] });
+    if (!active || state?.game?.carried?.[state?.me] == null) return;
+    const box = frame.crate(state.game.carried[state.me]);
+    send({ act: "drop", level: island, pos: [box.x, box.z], height: box.y });
   }
   function setSlot(idx) {
     activeSlot = ((idx % 4) + 4) % 4;
@@ -1666,7 +2004,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
       return;
     }
     if (!active || platform.paused?.()) return;
-    if (!isTouch() && !r.xr.isPresenting && document.pointerLockElement !== canvas) {
+    if (
+      !isTouch() &&
+      !r.xr.isPresenting &&
+      document.pointerLockElement !== canvas
+    ) {
       try {
         canvas.requestPointerLock?.();
       } catch {
@@ -1682,7 +2024,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
   };
   canvas.onpointermove = (e) => {
-    if (!active && wardrobeOpen && wardrobeDrag && e.pointerId === wardrobeDrag.id) {
+    if (
+      !active &&
+      wardrobeOpen &&
+      wardrobeDrag &&
+      e.pointerId === wardrobeDrag.id
+    ) {
       wardrobeSpin += (e.clientX - wardrobeDrag.x) * 0.011;
       wardrobeDrag.x = e.clientX;
       return;
@@ -1725,7 +2072,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
       stickX = dx / k;
       stickY = dy / k;
       stick.firstElementChild.style.transform =
-        "translate(" + stickX * rad * 0.61 + "px," + stickY * rad * 0.61 + "px)";
+        "translate(" +
+        stickX * rad * 0.61 +
+        "px," +
+        stickY * rad * 0.61 +
+        "px)";
     }
     stick.onpointerdown = (e) => {
       stick.setPointerCapture(e.pointerId);
@@ -1745,8 +2096,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
       if (platform.onInteractKey) platform.onInteractKey();
       else use();
     }
+    if (e.code === "KeyF") toggleBrace();
     if (e.code === "KeyG" || e.code === "KeyQ") drop();
-    if (e.code === "KeyR") center();
+    if (e.code === "KeyR") {
+      drop();
+      center();
+    }
     if (e.code === "Digit1") setSlot(0);
     if (e.code === "Digit2") setSlot(1);
     if (e.code === "Digit3") setSlot(2);
@@ -1789,10 +2144,20 @@ export async function world(canvas, send, voice, action, platform = {}) {
     rig.add(h);
     h.addEventListener("connected", (e) => (h.userData.src = e.data));
     h.addEventListener("disconnected", () => (h.userData.src = null));
-    h.addEventListener("selectstart", () => onVrGrabStart(i));
-    h.addEventListener("squeezestart", () => onVrGrabStart(i));
-    h.addEventListener("selectend", () => onVrGrabEnd(i));
-    h.addEventListener("squeezeend", () => onVrGrabEnd(i));
+    for (const key of ["select", "squeeze"]) {
+      h.addEventListener(key + "start", () => {
+        buttons[i].add(key);
+        if (buttons[i].size === 1) onVrGrabStart(i);
+      });
+      h.addEventListener(key + "end", () => {
+        buttons[i].delete(key);
+        if (!buttons[i].size) onVrGrabEnd(i);
+      });
+    }
+    h.addEventListener("disconnected", () => {
+      buttons[i].clear();
+      onVrGrabEnd(i);
+    });
     return h;
   });
 
@@ -1809,12 +2174,22 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (state.players.filter((p) => p.on).length >= 2) {
       maps[island].items.forEach((o, i) => {
         if (o.kind === "exit") return;
-        if (!usable(state.game, o, i, state.me) || !canReach(island, state.game, pos, o, i))
+        if (
+          !usable(state.game, o, i, state.me) ||
+          !canReach(island, state.game, pos, o, i)
+        )
           return;
-        if (o.kind === "lever" && state.game.keeper === state.me && state.game.bridge)
+        if (
+          o.kind === "lever" &&
+          state.game.keeper === state.me &&
+          state.game.bridge
+        )
           return;
         const hp = frame.handlePos(i, handleTmp);
-        const d = hasPos && hp ? handPosTmp.distanceTo(hp) : distance(pos, itemPos(state.game, o, i));
+        const d =
+          hasPos && hp
+            ? handPosTmp.distanceTo(hp)
+            : distance(pos, itemPos(state.game, o, i));
         if (d < bestDist) {
           bestDist = d;
           best = i;
@@ -1831,10 +2206,16 @@ export async function world(canvas, send, voice, action, platform = {}) {
       clickVrModal();
       return;
     }
+    const ci = state.game.carried[state.me];
+    if (ci != null) {
+      if (attach(handIndex, ci)) haptic(grips[handIndex].userData.src, 0.5, 40);
+      return;
+    }
     const idx = findVrTarget(handIndex);
     if (idx < 0) return;
     const o = maps[island].items[idx];
-    const src = grips[handIndex]?.userData?.src || ctrls[handIndex]?.userData?.src;
+    const src =
+      grips[handIndex]?.userData?.src || ctrls[handIndex]?.userData?.src;
     if (o.kind === "lever" || o.kind === "lock") {
       const startPos = grips[handIndex]?.visible
         ? grips[handIndex].getWorldPosition(handPosTmp).clone()
@@ -1850,7 +2231,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       haptic(src, 0.45, 40);
       nearest(true);
     } else if (o.kind === "crate") {
-      vrCarryHand = handIndex;
+      if (!attach(handIndex, idx)) return;
       haptic(src, 0.55, 50);
       commitUse(idx);
     } else {
@@ -1860,12 +2241,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
   }
 
   function onVrGrabEnd(handIndex) {
-    if (vrCarryHand === handIndex) {
-      vrCarryHand = -1;
-      if (state?.game?.carried?.[state?.me] != null) {
-        haptic(grips[handIndex]?.userData?.src, 0.35, 35);
-        drop();
-      }
+    if (anchors.delete(handIndex)) {
+      if (!anchors.size) drop();
       return;
     }
     if (!vrGrab || vrGrab.handIndex !== handIndex) return;
@@ -1889,15 +2266,18 @@ export async function world(canvas, send, voice, action, platform = {}) {
     return T.MathUtils.clamp((0.175 - d) / 0.085, 0, 1);
   }
 
-  r.xr.addEventListener("sessionstart", center);
+  r.xr.addEventListener("sessionstart", () => {
+    drop();
+    center();
+  });
   r.xr.addEventListener("sessionend", () => {
+    drop();
     vrGrab = null;
     center();
     resize();
   });
 
   let nextSnapAt = 0,
-    resetHeld = false,
     jumpHeld = false;
   const v = vec(),
     q = new T.Quaternion(),
@@ -1916,7 +2296,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     vrHudL.m.visible = xr && active && !modalActive;
     vrHudR.m.visible = xr && active && !modalActive;
     vrHotbar.m.visible = xr && active && !modalActive;
-    vrAction.m.visible = xr && active && !modalActive && !!vrAction.m.userData.hasText;
+    vrAction.m.visible =
+      xr && active && !modalActive && !!vrAction.m.userData.hasText;
     vrModal.m.visible = modalActive;
     // Update 3D splash / lava / cloud-void particles
     for (const p of splashPool) {
@@ -1937,8 +2318,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     // VR laser pointer when menu or Kaybettiniz modal is open
     if (modalActive) {
       const aimCtrl =
-        ctrls.find((c) => c.userData.src?.handedness === "right" && c.visible) ||
-        ctrls.find((c) => c.visible);
+        ctrls.find(
+          (c) => c.userData.src?.handedness === "right" && c.visible,
+        ) || ctrls.find((c) => c.visible);
       if (aimCtrl) {
         aimCtrl.updateWorldMatrix(true, false);
         vrRayMat.identity().extractRotation(aimCtrl.matrixWorld);
@@ -1985,34 +2367,20 @@ export async function world(canvas, send, voice, action, platform = {}) {
       // Merge remote pull progress into livePulls
       for (const [idx, info] of remotePulls) {
         if (Date.now() - info.at > 1500) remotePulls.delete(idx);
-        else if (!vrGrab || vrGrab.itemIndex !== idx) livePulls.set(idx, info.progress);
+        else if (!vrGrab || vrGrab.itemIndex !== idx)
+          livePulls.set(idx, info.progress);
       }
-      let carryPos = null,
-        carryQuat = null;
-      if (xr && state.game.carried[state.me] != null) {
-        const gL = grips.find((h) => h.userData.src?.handedness === "left" && h.visible);
-        const gR = grips.find((h) => h.userData.src?.handedness === "right" && h.visible);
-        if (gL && gR) {
-          gL.getWorldPosition(ikV1);
-          gR.getWorldPosition(ikV2);
-          carryPos = carryMid.addVectors(ikV1, ikV2).multiplyScalar(0.5);
-          carryPos.y -= 0.06;
-          camera.getWorldQuaternion(carryQ);
-          carryQuat = carryQ;
-        } else if (gR || gL) {
-          (gR || gL).getWorldPosition(carryMid);
-          carryMid.y -= 0.08;
-          carryPos = carryMid;
-          (gR || gL).getWorldQuaternion(carryQ);
-          carryQuat = carryQ;
-        }
-      }
+      const ci = state.game.carried[state.me];
+      if (ci == null && anchors.size && Date.now() - fpAnim?.at > 1500)
+        anchors.clear();
+      const carryPos = ci == null ? null : moveLoad(ci, xr, dt);
+      if (xr && ci != null && !anchors.size && ms - last > 80) drop();
       frame(state, t, poses, camera, {
         pulls: livePulls,
         hover: vrGrab ? vrGrab.itemIndex : near,
         bells: bellHits,
         carryPos,
-        carryQuat,
+        loads,
       });
     }
 
@@ -2022,7 +2390,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
 
     // Smooth camera pan to left & fox turn-to-camera when Wardrobe showcase is active
     if (!active && !xr) {
-      wardrobeMix = T.MathUtils.damp(wardrobeMix, wardrobeOpen ? 1 : 0, 7.5, dt);
+      wardrobeMix = T.MathUtils.damp(
+        wardrobeMix,
+        wardrobeOpen ? 1 : 0,
+        7.5,
+        dt,
+      );
       const tall = camera.aspect <= 1;
       rig.position.set(
         tall ? 0 : -1.45 * wardrobeMix,
@@ -2039,7 +2412,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
           : state
             ? 0
             : -0.23;
-        focusAv.g.rotation.y = T.MathUtils.damp(focusAv.g.rotation.y, targetRot, 8.5, dt);
+        focusAv.g.rotation.y = T.MathUtils.damp(
+          focusAv.g.rotation.y,
+          targetRot,
+          8.5,
+          dt,
+        );
       }
     }
 
@@ -2166,7 +2544,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
           camera.lookAt(fallSeq.x, Math.max(-5.5, dropY + 0.6), fallSeq.z);
         }
         // If only 1 personal heart was lost (not full team game over), respawn at start after 1.35s (with 2.1s safety fallback)!
-        if (!state?.game?.lost && ((fallSeq.personal && elapsed >= 1.35) || elapsed >= 2.1)) {
+        if (
+          !state?.game?.lost &&
+          ((fallSeq.personal && elapsed >= 1.35) || elapsed >= 2.1)
+        ) {
           center();
         }
       } else if (amGhost && !state?.game?.lost) {
@@ -2175,11 +2556,24 @@ export async function world(canvas, send, voice, action, platform = {}) {
         const flySpeed = (xr ? 4.4 : 6.4) * (sprinting && !xr ? 1.4 : 1);
         if (xr) {
           camera.getWorldQuaternion(q);
-          v.set(x, 0, z).clampLength(0, 1).applyQuaternion(q).multiplyScalar(dt * flySpeed);
+          v.set(x, 0, z)
+            .clampLength(0, 1)
+            .applyQuaternion(q)
+            .multiplyScalar(dt * flySpeed);
           pos.add(v);
         } else {
-          const flyUp = +keys.has("Space") + +mobileFlyUp - +(keys.has("ShiftLeft") || keys.has("ShiftRight") || keys.has("KeyC"));
-          v.set(x, 0, z).clampLength(0, 1).applyQuaternion(rig.quaternion).multiplyScalar(dt * flySpeed);
+          const flyUp =
+            +keys.has("Space") +
+            +mobileFlyUp -
+            +(
+              keys.has("ShiftLeft") ||
+              keys.has("ShiftRight") ||
+              keys.has("KeyC")
+            );
+          v.set(x, 0, z)
+            .clampLength(0, 1)
+            .applyQuaternion(rig.quaternion)
+            .multiplyScalar(dt * flySpeed);
           pos.x += v.x;
           pos.z += v.z;
           pos.y += flyUp * dt * 4.8;
@@ -2197,7 +2591,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
             jumpVy = 0;
           }
         }
-        rig.position.y = jumpY;
+        rig.position.y =
+          jumpY + elevation(maps[island], rig.position.x, rig.position.z);
 
         const pos = rig.position;
         const carryingHeavy = state?.game?.carried?.[state?.me] != null;
@@ -2206,7 +2601,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
           baseSpeed *
           (sprinting && crouchAmt < 0.3 && !carryingHeavy ? 1.55 : 1) *
           (1 - crouchAmt * 0.38) *
-          (carryingHeavy ? 0.66 : 1);
+          (carryingHeavy
+            ? (xr ? anchors.size === 2 : brace)
+              ? 0.78
+              : 0.115
+            : 1);
         // In VR, move along the HEAD's horizontal facing direction so turning your head steers movement!
         if (xr) {
           camera.getWorldQuaternion(q);
@@ -2219,21 +2618,42 @@ export async function world(canvas, send, voice, action, platform = {}) {
           .clampLength(0, 1)
           .applyQuaternion(moveQ)
           .multiplyScalar(dt * moveSpeed);
+        if (maps[island].slip && dt > 0) {
+          iceVelocity.lerp(v.multiplyScalar(1 / dt), 1 - Math.exp(-dt * 2.4));
+          v.copy(iceVelocity).multiplyScalar(dt);
+        }
+        if (maps[island].wind && Math.abs(pos.z) < 8)
+          v.x += Math.cos(t * 1.3) * maps[island].wind * dt;
         const canStep = (nx, nz) => {
           const outOfIsland = Math.abs(nx) > 12.6 || Math.abs(nz) > 12.6;
+          if (outOfIsland && maps[island].gates) return false;
           if (outOfIsland) {
             // Allow jumping or stepping over the perimeter edge into the sky/ocean void!
-            return jumpY > 0.04 || Math.abs(pos.x) > 12.38 || Math.abs(pos.z) > 12.38;
+            return (
+              jumpY > 0.04 || Math.abs(pos.x) > 12.38 || Math.abs(pos.z) > 12.38
+            );
           }
           return (
             walkable(island, state.game, nx, nz) ||
             inWater(island, state.game, nx, nz)
           );
         };
+        const box = carryingHeavy
+          ? frame.crate(state.game.carried[state.me])
+          : null;
+        if (
+          box &&
+          !canReach(island, state.game, [pos.x + v.x, pos.z + v.z], box)
+        )
+          v.set(0, 0, 0);
         if (canStep(pos.x + v.x, pos.z)) pos.x += v.x;
         if (canStep(pos.x, pos.z + v.z)) pos.z += v.z;
+
         const fellVoid = inVoid(pos.x, pos.z);
-        const fellWater = !fellVoid && inWater(island, state.game, pos.x, pos.z) && jumpY < 0.22;
+        const fellWater =
+          !fellVoid &&
+          inWater(island, state.game, pos.x, pos.z) &&
+          jumpY < 0.22;
         if ((fellVoid || fellWater) && Date.now() > respawnSafeUntil) {
           fallSeq = {
             at: Date.now(),
@@ -2245,8 +2665,18 @@ export async function world(canvas, send, voice, action, platform = {}) {
             isVoid: fellVoid,
           };
           loseUntil = fallSeq.at + 2800;
-          spawnSplash(pos.x, Math.max(0.08, jumpY), pos.z, maps[island].theme, fellVoid);
-          send({ act: "fall", level: island, reason: fellVoid ? "void" : "water" });
+          spawnSplash(
+            pos.x,
+            Math.max(0.08, jumpY),
+            pos.z,
+            maps[island].theme,
+            fellVoid,
+          );
+          send({
+            act: "fall",
+            level: island,
+            reason: fellVoid ? "void" : "water",
+          });
         } else if (!canStep(pos.x, pos.z)) {
           center();
         }
@@ -2255,7 +2685,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
       // Update active VR physical lever pull along the lever's actual 3D swing direction!
       if (xr && vrGrab) {
         const grip = grips[vrGrab.handIndex];
-        const src = grip?.userData?.src || ctrls[vrGrab.handIndex]?.userData?.src;
+        const src =
+          grip?.userData?.src || ctrls[vrGrab.handIndex]?.userData?.src;
         if (grip?.visible) {
           grip.getWorldPosition(handPosTmp);
           const pullDir = frame.pullDir(vrGrab.itemIndex, ikDir);
@@ -2309,17 +2740,21 @@ export async function world(canvas, send, voice, action, platform = {}) {
       // Animate PEAK-style 2 first-person fox hands: barely peeking when looking ahead, fully visible when looking down!
       if (showFp) {
         const moving = Math.hypot(x, z) > 0.1;
-        const carrying = state?.game?.carried?.[state?.me] != null;
         const lookDown = T.MathUtils.clamp(-pitch / 0.85, 0, 1);
         const freq = sprinting ? 14 : 9;
         fpHands.forEach(({ h, fingers, side }) => {
+          const carrying =
+            state.game.carried[state.me] != null && (side > 0 || brace);
           const phase = side < 0 ? 0 : Math.PI;
-          const bobY = moving ? Math.sin(t * freq + phase) * 0.02 : Math.sin(t * 2.2 + phase) * 0.004;
+          const bobY = moving
+            ? Math.sin(t * freq + phase) * 0.02
+            : Math.sin(t * 2.2 + phase) * 0.004;
           const bobZ = moving ? Math.cos(t * freq + phase) * 0.016 : 0;
           const restY = T.MathUtils.lerp(-0.45, -0.26, lookDown);
           const restZ = T.MathUtils.lerp(-0.35, -0.49, lookDown);
           let px = side * (carrying ? 0.21 : 0.28),
-            py = (carrying ? -0.28 : restY) + bobY + Math.min(0.08, jumpY * 0.045),
+            py =
+              (carrying ? -0.28 : restY) + bobY + Math.min(0.08, jumpY * 0.045),
             pz = (carrying ? -0.56 : restZ) + bobZ,
             rx = carrying ? 0.18 : T.MathUtils.lerp(-0.18, 0.16, lookDown),
             rz = -side * (carrying ? 0.24 : 0.14),
@@ -2346,12 +2781,32 @@ export async function world(canvas, send, voice, action, platform = {}) {
               }
             }
           }
-          h.position.set(px, py, pz);
+          if (carrying) {
+            const box = frame.crate(state.game.carried[state.me]);
+            const point = snapTmp.copy(screenGrip);
+            if (side < 0) {
+              point.x -= 0.48 * Math.cos(yaw);
+              point.z += 0.48 * Math.sin(yaw);
+              gripBounds.clampPoint(point, point);
+            }
+            h.position.copy(camera.worldToLocal(point.add(box)));
+            h.position.z += 0.07;
+          } else h.position.set(px, py, pz);
           h.rotation.set(rx, side * 0.12, rz + side * 0.42);
           fingers.forEach(({ prox, dist }, i) => {
             const c = i === 3 ? gripAmt * 0.55 : gripAmt;
-            prox.rotation.y = T.MathUtils.damp(prox.rotation.y, c * 1.05, 20, dt);
-            dist.rotation.y = T.MathUtils.damp(dist.rotation.y, c * 0.95, 20, dt);
+            prox.rotation.y = T.MathUtils.damp(
+              prox.rotation.y,
+              c * 1.05,
+              20,
+              dt,
+            );
+            dist.rotation.y = T.MathUtils.damp(
+              dist.rotation.y,
+              c * 0.95,
+              20,
+              dt,
+            );
           });
         });
       }
@@ -2389,7 +2844,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const vrCuff = avatars[state.me]?.limbs[si]?.vrHand;
             if (vrCuff) {
               const gIdx = grips.indexOf(grip);
-              const isGrabbing = vrGrab && vrGrab.handIndex === gIdx;
+              const isGrabbing =
+                anchors.has(gIdx) || (vrGrab && vrGrab.handIndex === gIdx);
               const hasTarget = findVrTarget(gIdx) >= 0;
               vrCuff.cuffMat.color.copy(
                 isGrabbing
@@ -2401,7 +2857,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
               vrCuff.cuffMat.emissive.copy(
                 isGrabbing ? cCuffGreen : hasTarget ? cCuffGold : cCuffOff,
               );
-              vrCuff.cuffMat.emissiveIntensity = isGrabbing ? 0.7 : hasTarget ? 0.4 : 0;
+              vrCuff.cuffMat.emissiveIntensity = isGrabbing
+                ? 0.7
+                : hasTarget
+                  ? 0.4
+                  : 0;
             }
           } else if (wrist && wrist.visible) {
             wrist.getWorldPosition(v);
@@ -2409,7 +2869,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const indexCurl = handCurlFromJoints(xrHand, "index-finger-tip", v);
             const gripCurl = handCurlFromJoints(xrHand, "middle-finger-tip", v);
             const thumbCurl = handCurlFromJoints(xrHand, "thumb-tip", v);
-            data.push(...v.toArray(), ...q.toArray(), indexCurl, gripCurl, thumbCurl);
+            data.push(
+              ...v.toArray(),
+              ...q.toArray(),
+              indexCurl,
+              gripCurl,
+              thumbCurl,
+            );
           } else {
             data.push(0, 0, 0, 0, 0, 0, 1, -1, 0, 0);
           }
@@ -2423,8 +2889,14 @@ export async function world(canvas, send, voice, action, platform = {}) {
         camera.getWorldQuaternion(bodyQTmp);
         euler.setFromQuaternion(bodyQTmp, "YXZ");
         bodyQTmp.setFromAxisAngle(ikUp, euler.y);
-        const shL = shTmp.set(-0.21, -0.27, 0.1).applyQuaternion(bodyQTmp).add(ikV1);
-        const shR = wrTmp.set(0.21, -0.27, 0.1).applyQuaternion(bodyQTmp).add(ikV1);
+        const shL = shTmp
+          .set(-0.21, -0.27, 0.1)
+          .applyQuaternion(bodyQTmp)
+          .add(ikV1);
+        const shR = wrTmp
+          .set(0.21, -0.27, 0.1)
+          .applyQuaternion(bodyQTmp)
+          .add(ikV1);
         const a = avatars[state.me];
         const vrLeftPaw = a?.limbs?.[0]?.vrHand?.root;
         if (vrHotbar.m.visible) {
@@ -2435,7 +2907,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
           } else {
             camera.getWorldPosition(vrHotbar.m.position);
             camera.getWorldQuaternion(vrHotbar.m.quaternion);
-            vrHotbar.m.position.add(v.set(0, -0.52, -1.35).applyQuaternion(vrHotbar.m.quaternion));
+            vrHotbar.m.position.add(
+              v.set(0, -0.52, -1.35).applyQuaternion(vrHotbar.m.quaternion),
+            );
           }
         }
         const vrRightPaw = a?.limbs?.[1]?.vrHand?.root;
@@ -2466,13 +2940,19 @@ export async function world(canvas, send, voice, action, platform = {}) {
         });
       }
 
-      if (ms - last > 80) {
+      if (!fallSeq && !state.game.lost && ms - last > 80) {
         camera.getWorldPosition(v);
         camera.getWorldQuaternion(q);
         euler.setFromQuaternion(q);
         send({
           act: "pose",
           level: island,
+          airborne: jumpY > 0.22,
+          load:
+            state.game.carried[state.me] != null
+              ? frame.crate(state.game.carried[state.me]).toArray()
+              : null,
+          both: xr ? anchors.size === 2 : brace,
           pos: [v.x, v.y, v.z, euler.y, euler.x, ...data].map(
             (n) => +n.toFixed(3),
           ),
@@ -2491,14 +2971,24 @@ export async function world(canvas, send, voice, action, platform = {}) {
           let remoteCrouch = 0;
           let vrScale = null;
           if (isVrRemote) {
-            const prevBase = vrBaseY.get(i) ?? T.MathUtils.clamp(py, 1.15, 1.75);
+            const prevBase =
+              vrBaseY.get(i) ??
+              T.MathUtils.clamp(
+                py - elevation(maps[island], px, pz),
+                1.15,
+                1.75,
+              );
             const nextBase =
               py > prevBase && py < 2.0
                 ? T.MathUtils.lerp(prevBase, py, 0.05)
                 : prevBase;
             vrBaseY.set(i, nextBase);
             jumpOff = Math.max(0, py - nextBase - 0.06);
-            remoteCrouch = T.MathUtils.clamp((nextBase - py - 0.18) / 0.45, 0, 1);
+            remoteCrouch = T.MathUtils.clamp(
+              (nextBase - py - 0.18) / 0.45,
+              0,
+              1,
+            );
             vrScale = {
               headPos: [px, py, pz],
               armScale: T.MathUtils.clamp(1.58 / nextBase, 0.85, 1.15),
@@ -2510,10 +3000,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
           const backX = isVrRemote ? Math.sin(ry) * 0.08 : 0;
           const backZ = isVrRemote ? Math.cos(ry) * 0.08 : 0;
           const crouchDrop = remoteCrouch * 0.34;
-          const ghostBob = state?.ghosts?.includes(i) ? 0.12 * Math.sin(t * 2.5 + i) : 0;
+          const ghostBob = state?.ghosts?.includes(i)
+            ? 0.12 * Math.sin(t * 2.5 + i)
+            : 0;
           if (vrScale) vrScale.eyeY = 1.58 + jumpOff - crouchDrop;
           v.set(px + backX, jumpOff - crouchDrop + ghostBob, pz + backZ);
-          const speed = Math.min(1, Math.hypot(g.position.x - v.x, g.position.z - v.z) * 4);
+          const speed = Math.min(
+            1,
+            Math.hypot(g.position.x - v.x, g.position.z - v.z) * 4,
+          );
           g.position.lerp(v, 1 - Math.exp(-dt * 22));
           g.rotation.set(0, ry + Math.PI, 0);
           head.rotation.y = 0;
@@ -2529,6 +3024,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           }
           animate(ms * 0.001, speed, dt, pos, {
             carrying: state.game.carried[i] != null,
+            both: loads.get(i)?.both,
             pull: pullProg,
             crouch: remoteCrouch,
             vrScale,
@@ -2555,7 +3051,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
     setFlyUp: (on) => (mobileFlyUp = !!on),
     setPtt: (on) => (mobilePtt = !!on),
     setPreviewStyle: (style) => {
-      localPreviewStyle = style || { color: "aqua", hat: "goggles", back: "none" };
+      localPreviewStyle = style || {
+        color: "aqua",
+        hat: "goggles",
+        back: "none",
+      };
       const focusIdx = state ? state.me : 0;
       if (!active) avatars[focusIdx]?.setStyle(localPreviewStyle);
     },
@@ -2572,7 +3072,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
       return () => {
         if (cache) return cache;
         cache = {};
-        if (typeof document === "undefined" || !r.readRenderTargetPixels) return cache;
+        if (typeof document === "undefined" || !r.readRenderTargetPixels)
+          return cache;
         const size = 128;
         const rt = new T.WebGLRenderTarget(size, size);
         const tScene = new T.Scene();
@@ -2655,14 +3156,29 @@ export async function world(canvas, send, voice, action, platform = {}) {
       send({ act: "pull", level: island, index, progress });
     },
     commit: (index) => commitUse(index),
-    pose: (m) => poses.set(m.id, m.pos),
+    refreshHud: () => {
+      if (active) drawHud(lastHudMsg);
+    },
+    toggleBrace,
+    pose: (m) => {
+      poses.set(m.id, m.pos);
+      if (m.load) {
+        const v = vec().fromArray(m.load);
+        v.both = m.both;
+        loads.set(m.id, v);
+      } else loads.delete(m.id);
+    },
     pull: (m) => {
       if (m.level !== island) return;
       if (m.progress <= 0) {
         remotePulls.delete(m.index);
         livePulls.delete(m.index);
       } else {
-        remotePulls.set(m.index, { id: m.id, progress: m.progress, at: Date.now() });
+        remotePulls.set(m.index, {
+          id: m.id,
+          progress: m.progress,
+          at: Date.now(),
+        });
       }
     },
     resize,
