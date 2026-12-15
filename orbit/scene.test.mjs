@@ -69,7 +69,8 @@ test("GLB animation, controller poses and object interaction across all stages",
   const y = jaw.position.y;
   level = 1;
   loop(100);
-  assert.ok(jaw.position.y < y - 0.02);
+  assert.ok(jaw.position.y < y - 0.005);
+  assert.ok(jaw.rotation.x > 0.1);
   const players = Array.from({ length: 4 }, (_, id) => ({
     id,
     on: true,
@@ -113,7 +114,7 @@ test("GLB animation, controller poses and object interaction across all stages",
   loop(4600);
   const fingers = [];
   scene.traverseVisible((o) => {
-    if (o.name === "finger0L" && o.parent.rotation.x > 0.5) fingers.push(o);
+    if (o.name === "finger0L" && o.parent.rotation.x < -0.5) fingers.push(o);
   });
   assert.equal(fingers.length, 2);
   view.jump();

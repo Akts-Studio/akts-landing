@@ -153,8 +153,80 @@ export async function world(canvas, send, voice, action, platform = {}) {
     part.geometry.boundingBox.getCenter(part.position);
     part.geometry.center();
   }
+  const ikUpperGeo = new T.CylinderGeometry(0.052, 0.046, 1, 10);
+  ikUpperGeo.translate(0, 0.5, 0);
+  ikUpperGeo.rotateX(Math.PI / 2);
+  const ikForeGeo = new T.CylinderGeometry(0.045, 0.039, 1, 10);
+  ikForeGeo.translate(0, 0.5, 0);
+  ikForeGeo.rotateX(Math.PI / 2);
+  const ikElbowGeo = new T.SphereGeometry(0.049, 10, 8);
+  const ikCuffGeo = new T.CylinderGeometry(0.047, 0.047, 0.065, 10);
+  ikCuffGeo.rotateX(Math.PI / 2);
+  const ikV1 = vec(),
+    ikV2 = vec(),
+    ikDir = vec(),
+    ikPole = vec(),
+    ikElbow = vec(),
+    ikUp = new T.Vector3(0, 1, 0);
+  function makeIkArm(colorHex) {
+    const sleeveMat = new T.MeshStandardMaterial({
+      color: new T.Color(colorHex).multiplyScalar(0.56),
+      flatShading: true,
+      roughness: 0.78,
+    });
+    const cuffMat = new T.MeshStandardMaterial({
+      color: 0xffc65c,
+      flatShading: true,
+      roughness: 0.55,
+    });
+    const root = group(scene);
+    root.visible = false;
+    const upper = new T.Mesh(ikUpperGeo, sleeveMat);
+    const elbow = new T.Mesh(ikElbowGeo, sleeveMat);
+    const fore = new T.Mesh(ikForeGeo, sleeveMat);
+    const cuff = new T.Mesh(ikCuffGeo, cuffMat);
+    cuff.position.set(0, 0, 0.84);
+    fore.add(cuff);
+    root.add(upper, elbow, fore);
+    return { root, upper, elbow, fore };
+  }
+  function solveIkArm(ik, shoulderW, wristW, side, bodyQuat, backZ = -0.45) {
+    ik.root.visible = true;
+    ikDir.subVectors(wristW, shoulderW);
+    const rawDist = ikDir.length();
+    if (rawDist < 0.01) return;
+    ikDir.divideScalar(rawDist);
+    const baseL1 = 0.29,
+      baseL2 = 0.27,
+      maxReach = baseL1 + baseL2;
+    const stretch = rawDist > maxReach * 0.96 ? Math.min(1.85, rawDist / (maxReach * 0.96)) : 1;
+    const L1 = baseL1 * stretch,
+      L2 = baseL2 * stretch;
+    const d = Math.min(rawDist, L1 + L2 - 0.002);
+    const cosA = T.MathUtils.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+    const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+    // Natural outward + downward + slightly backward elbow pole
+    ikPole.set(side * 0.78, -0.58, backZ).applyQuaternion(bodyQuat).normalize();
+    ikPole.addScaledVector(ikDir, -ikPole.dot(ikDir));
+    if (ikPole.lengthSq() < 1e-4) ikPole.copy(ikUp);
+    ikPole.normalize();
+    ikElbow
+      .copy(shoulderW)
+      .addScaledVector(ikDir, L1 * cosA)
+      .addScaledVector(ikPole, L1 * sinA);
+    ik.upper.position.copy(shoulderW);
+    ik.upper.lookAt(ikElbow);
+    ik.upper.scale.set(1, 1, Math.max(0.05, shoulderW.distanceTo(ikElbow)));
+    ik.elbow.position.copy(ikElbow);
+    ik.fore.position.copy(ikElbow);
+    ik.fore.lookAt(wristW);
+    ik.fore.scale.set(1, 1, Math.max(0.05, ikElbow.distanceTo(wristW)));
+  }
   const avatars = [],
     poses = new Map();
+  const shTmp = vec(),
+    wrTmp = vec(),
+    bodyQTmp = new T.Quaternion();
   function explorer(id) {
     const g = group(scene),
       body = pilot.clone(),
@@ -182,16 +254,19 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const side = j ? 1 : -1,
         arm = group(g),
         leg = group(g),
-        glove = group(arm);
+        glove = group(arm),
+        ik = makeIkArm(colors[id]);
       arm.position.set(side * 0.255, 1.22, 0);
       leg.position.set(side * 0.115, 0.707, 0);
       glove.position.set(0.027 * side, -0.445, 0.055);
-      const digits = Array.from({ length: 5 }, () => {
+      // Place each finger pivot at its actual knuckle (y ≈ -0.055 in glove space)
+      const digits = Array.from({ length: 5 }, (_, di) => {
         const d = group(glove);
-        d.position.set(0, -0.074, 0.02);
+        if (di === 4) d.position.set(-side * 0.052, -0.022, 0.042);
+        else d.position.set(side * (-0.042 + di * 0.028), -0.058, 0.022);
         return d;
       });
-      return { arm, leg, glove, digits, side };
+      return { arm, leg, glove, digits, side, ik };
     });
     function parent(o, pGroup) {
       pGroup.updateWorldMatrix(true, false);
@@ -232,14 +307,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const blinkScale =
         blinkCycle > 4.44 ? Math.max(0.08, Math.abs(blinkCycle - 4.52) / 0.08) : 1;
       for (const e of eyes) e.scale.y = blinkScale;
+      // Subtle, natural hinged cartoon jaw (no detached sliding)
       jaw.position.y = T.MathUtils.damp(
         jaw.position.y,
-        -0.163 - amp * 0.059,
-        21,
+        -0.163 - amp * 0.014,
+        22,
         dt,
       );
-      mouth.scale.y = 1 + amp * 0.96;
-      mouth.position.y = -0.149 - amp * 0.022;
+      jaw.rotation.x = T.MathUtils.damp(jaw.rotation.x, amp * 0.26, 22, dt);
+      mouth.scale.y = T.MathUtils.damp(mouth.scale.y, 1 + amp * 0.38, 22, dt);
+      mouth.scale.x = T.MathUtils.damp(mouth.scale.x, 1 - amp * 0.08, 22, dt);
+      mouth.position.y = -0.149 - amp * 0.008;
       if (!active) {
         head.rotation.y = 0.15 * Math.sin(t * 1.4 + id);
         head.position.y = 1.61 + 0.009 * Math.sin(t * 2 + id);
@@ -248,7 +326,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         c.rotation.x = 0.023 * Math.sin(t * 2.5 + id) + 0.07 * speed;
       const stride = pos?.length === 25 ? 10 : 8;
       const hasHands = pos?.length === 21 || pos?.length === 25;
-      limbs.forEach(({ leg, arm, glove, digits, side }, j) => {
+      limbs.forEach(({ leg, arm, glove, digits, side, ik }, j) => {
         const swing = Math.sin(t * 9) * side * speed;
         leg.rotation.x = swing * 0.59;
         let armX = -swing * 0.52 + 0.04 * Math.sin(t * 1.8 + id);
@@ -290,11 +368,28 @@ export async function world(canvas, send, voice, action, platform = {}) {
           glove.position.fromArray(pos, off);
           glove.quaternion.fromArray(pos, off + 3).normalize();
           glove.rotateX(Math.PI / 2);
-          glove.visible = g.visible;
-        } else if (glove.parent !== arm) {
-          arm.add(glove);
-          glove.position.set(0.027 * side, -0.445, 0.055);
-          glove.quaternion.identity();
+          glove.scale.set(0.76, 0.84, 0.72);
+          glove.visible = g.visible || !!extra?.localVr;
+          if (glove.visible) {
+            if (extra?.localVr && extra.shoulders) {
+              solveIkArm(ik, extra.shoulders[j], glove.position, side, extra.bodyQuat, 0.45);
+            } else {
+              g.updateWorldMatrix(true, false);
+              shTmp.set(side * 0.255, 1.22, 0).applyMatrix4(g.matrixWorld);
+              g.getWorldQuaternion(bodyQTmp);
+              solveIkArm(ik, shTmp, glove.position, side, bodyQTmp, -0.45);
+            }
+          } else {
+            ik.root.visible = false;
+          }
+        } else {
+          ik.root.visible = false;
+          if (glove.parent !== arm) {
+            arm.add(glove);
+            glove.position.set(0.027 * side, -0.445, 0.055);
+            glove.quaternion.identity();
+            glove.scale.set(1, 1, 1);
+          }
         }
         const indexCurl = tracked ? pos[off + 7] : 0;
         const gripCurl = tracked
@@ -307,26 +402,29 @@ export async function world(canvas, send, voice, action, platform = {}) {
             ? pos[off + 9]
             : pos[off + 7]
           : 0;
+        // Negative X rotation curls fingers INWARD into the palm (toward +Z)
         digits.forEach((d, i) => {
-          const target = tracked
+          const targetX = tracked
             ? i === 4
-              ? thumbCurl * 0.62
+              ? -thumbCurl * 0.55
               : i === 0
-                ? indexCurl * 1.24
-                : gripCurl * 1.28
+                ? -indexCurl * 1.18
+                : -gripCurl * 1.24
             : pcGrip > 0
-              ? pcGrip * (i === 4 ? 0.55 : 1.15)
-              : 0.19 + 0.09 * Math.sin(t + i);
-          d.rotation.x = T.MathUtils.damp(d.rotation.x, target, 20, dt);
+              ? -pcGrip * (i === 4 ? 0.45 : 1.1)
+              : -0.14 - 0.05 * Math.sin(t + i);
+          const targetZ = tracked && i === 4 ? side * thumbCurl * 0.62 : 0;
+          d.rotation.x = T.MathUtils.damp(d.rotation.x, targetX, 22, dt);
+          d.rotation.z = T.MathUtils.damp(d.rotation.z, targetZ, 22, dt);
         });
       });
     }
     return { g, head, badge, animate, limbs };
   }
 
-  // First-person animated right hand for PC & mobile so lever pulls and actions are visible.
+  // Sleek first-person animated right hand + forearm for PC & mobile
   const fpHand = group(camera);
-  fpHand.position.set(0.32, -0.34, -0.52);
+  fpHand.position.set(0.3, -0.32, -0.5);
   fpHand.visible = false;
   const fpMat = new T.MeshStandardMaterial({
     color: 0x264459,
@@ -336,23 +434,36 @@ export async function world(canvas, send, voice, action, platform = {}) {
   const fpCuffMat = new T.MeshStandardMaterial({
     color: 0xffc65c,
     flatShading: true,
-    roughness: 0.6,
+    roughness: 0.58,
   });
-  const fpPalm = new T.Mesh(new T.BoxGeometry(0.11, 0.08, 0.14), fpMat);
+  const fpSleeveMat = new T.MeshStandardMaterial({
+    color: 0x3b7a8c,
+    flatShading: true,
+    roughness: 0.78,
+  });
+  const fpPalm = new T.Mesh(new T.SphereGeometry(0.052, 10, 8), fpMat);
+  fpPalm.scale.set(0.86, 0.52, 1.12);
   fpHand.add(fpPalm);
-  const fpSleeve = new T.Mesh(new T.CylinderGeometry(0.055, 0.068, 0.24, 8), fpCuffMat);
+  const fpCuff = new T.Mesh(new T.CylinderGeometry(0.036, 0.04, 0.05, 10), fpCuffMat);
+  fpCuff.rotation.x = Math.PI / 2;
+  fpCuff.position.set(0, -0.006, 0.078);
+  fpHand.add(fpCuff);
+  const fpSleeve = new T.Mesh(new T.CylinderGeometry(0.038, 0.048, 0.34, 10), fpSleeveMat);
   fpSleeve.rotation.x = Math.PI / 2;
-  fpSleeve.position.set(0, -0.02, 0.17);
+  fpSleeve.position.set(0.01, -0.018, 0.27);
   fpHand.add(fpSleeve);
   const fpFingers = Array.from({ length: 5 }, (_, i) => {
     const f = group(fpHand);
-    if (i === 4) f.position.set(-0.062, -0.01, -0.02);
-    else f.position.set(-0.036 + i * 0.024, 0.01, -0.072);
-    const seg = new T.Mesh(
-      new T.BoxGeometry(0.02, 0.022, i === 4 ? 0.055 : 0.07),
-      fpMat,
-    );
-    seg.position.set(0, 0, -0.032);
+    if (i === 4) {
+      f.position.set(-0.042, -0.008, -0.015);
+      f.rotation.y = 0.42;
+    } else {
+      f.position.set(-0.027 + i * 0.018, 0.002, -0.052);
+    }
+    const len = i === 4 ? 0.046 : i === 1 || i === 2 ? 0.062 : 0.054;
+    const seg = new T.Mesh(new T.CylinderGeometry(0.0075, 0.009, len, 7), fpMat);
+    seg.rotation.x = Math.PI / 2;
+    seg.position.set(0, 0, -len * 0.5);
     f.add(seg);
     return f;
   });
@@ -502,7 +613,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       action("");
     }
     if (active && s.me != null) {
-      fpCuffMat.color.set(colors[s.me] || "#6ef5ed");
+      fpSleeveMat.color.set(colors[s.me] || "#6ef5ed").multiplyScalar(0.56);
     }
     avatars.forEach(({ g, head, badge, animate }, i) => {
       const p = s?.players.find((x) => x.id === i && x.on);
@@ -1001,7 +1112,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         });
       }
 
-      // VR hand pose + 3-channel finger curl (index, grip, thumb) + bare hand tracking support
+      // VR hand pose + 3-channel finger curl (trigger=grab, grip=extra, buttons=thumb) + 2-bone IK arms
       const data = [];
       if (xr) {
         for (const [si, side] of ["left", "right"].entries()) {
@@ -1012,14 +1123,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
           const wrist = xrHand?.joints?.["wrist"];
           if (grip) {
             const btns = grip.userData.src.gamepad?.buttons || [];
-            const indexCurl = btns[0]?.value ?? 0;
-            const gripCurl = btns[1]?.value ?? indexCurl;
-            const thumbCurl =
-              btns[3]?.touched || btns[4]?.touched || btns[5]?.touched
-                ? 0.85
-                : btns[3]?.pressed || btns[4]?.pressed || btns[5]?.pressed
-                  ? 1
-                  : indexCurl * 0.4;
+            const trig = btns[0]?.value ?? 0;
+            const squeeze = btns[1]?.value ?? 0;
+            const indexCurl = trig;
+            // Trigger alone is enough to grab cleanly; grip also curls remaining fingers
+            const gripCurl = Math.max(squeeze, trig * 0.92);
+            // Face buttons (A/B/X/Y) & thumbstick touch/press control the thumb
+            const thumbPressed =
+              btns[3]?.pressed || btns[4]?.pressed || btns[5]?.pressed;
+            const thumbTouched =
+              btns[3]?.touched || btns[4]?.touched || btns[5]?.touched;
+            const thumbCurl = thumbPressed ? 1 : thumbTouched ? 0.72 : 0;
             data.push(
               ...grip.getWorldPosition(v).toArray(),
               ...grip.getWorldQuaternion(q).toArray(),
@@ -1051,13 +1165,22 @@ export async function world(canvas, send, voice, action, platform = {}) {
             handHalos[si].visible = false;
           }
         }
+        // Compute local VR shoulder anchors in camera horizontal frame (left=-X, right=+X, back=+Z)
+        camera.getWorldPosition(ikV1);
+        camera.getWorldQuaternion(bodyQTmp);
+        euler.setFromQuaternion(bodyQTmp, "YXZ");
+        bodyQTmp.setFromAxisAngle(ikUp, euler.y);
+        const shL = shTmp.set(-0.21, -0.27, 0.1).applyQuaternion(bodyQTmp).add(ikV1);
+        const shR = wrTmp.set(0.21, -0.27, 0.1).applyQuaternion(bodyQTmp).add(ikV1);
         const a = avatars[state.me];
-        a.animate(ms * 0.001, 0, dt, [0, 0, 0, 0, 0, ...data]);
-        a.limbs.forEach((l) => {
-          if (l.glove.parent === scene) l.glove.visible = true;
+        a.animate(ms * 0.001, 0, dt, [0, 0, 0, 0, 0, ...data], {
+          localVr: true,
+          shoulders: [shL, shR],
+          bodyQuat: bodyQTmp,
         });
       } else {
         handHalos.forEach((h) => (h.visible = false));
+        avatars[state.me]?.limbs.forEach((l) => (l.ik.root.visible = false));
       }
 
       if (ms - last > 80) {
