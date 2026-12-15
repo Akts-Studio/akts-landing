@@ -342,14 +342,70 @@ input[type="checkbox"] {
   justify-content: space-between;
   overflow-wrap: anywhere;
 }
-#goal,
-#mission,
+#hudLeft,
+#livesHud,
 #center,
 #stick,
 #touchPads,
 #use,
 #msg {
   position: fixed;
+}
+#hudLeft {
+  top: max(18px, env(safe-area-inset-top));
+  left: 3vw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  z-index: 4;
+  max-width: min(62vw, 370px);
+}
+#lootBar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffcf49;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 5px 13px;
+  font: 800 0.95rem/1.1 baloo-2;
+  box-shadow:
+    inset 0 -4px #e58e26,
+    0 3px var(--ink);
+  pointer-events: none;
+}
+#livesHud {
+  top: calc(max(18px, env(safe-area-inset-top)) + 64px);
+  right: 3vw;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff4da;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  padding: 6px 12px;
+  box-shadow:
+    inset 0 -4px #e8bd84,
+    0 4px var(--ink),
+    0 8px 16px #16314836;
+  z-index: 4;
+  pointer-events: none;
+}
+.heart {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+}
+.heart svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+.heart.lost {
+  opacity: 0.28;
+  transform: scale(0.86);
 }
 #crosshair {
   display: none;
@@ -406,25 +462,25 @@ body.play.blinking #blinkBot {
 body.splash #splash {
   opacity: 1;
 }
-#loseBanner {
-  position: fixed;
-  top: 26%;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #d93829;
-  color: #fff6e0;
-  border: 4px solid var(--ink);
-  border-radius: 22px;
-  padding: 14px 24px;
-  font: 800 1.25rem/1.25 baloo-2;
+#loseScreen {
+  z-index: 10;
   text-align: center;
-  max-width: min(88vw, 420px);
-  box-shadow:
-    inset 0 -5px #9e2017,
-    0 6px var(--ink),
-    0 14px 28px #10202b66;
-  pointer-events: none;
-  z-index: 9;
+  background: #fff4da;
+}
+#loseScreen h2 {
+  color: #c92d20;
+  margin: 0 0 10px;
+  font-size: 2.3rem;
+}
+#loseHearts {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0 18px;
+}
+#loseHearts .heart {
+  width: 34px;
+  height: 34px;
 }
 @media (pointer: coarse), (max-width: 820px) {
   body.play:not(.still) #blinkTop,

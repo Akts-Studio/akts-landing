@@ -77,10 +77,15 @@ function advance(r) {
   }
   if (r.level === stages) r.end = Date.now();
 }
-function resetStage(r, actorId, reason = "water") {
-  r.lives = (r.lives ?? 3) - 1;
-  const outOfLives = r.lives <= 0;
-  if (outOfLives) r.lives = 3;
+function failStage(r, actorId, reason = "water") {
+  if (r.game.lost) return;
+  r.lives = Math.max(0, (r.lives ?? 3) - 1);
+  r.game.lost = { actor: actorId, reason, outOfLives: r.lives <= 0 };
+  r.rev++;
+  broadcast(r, "fell", { actor: actorId });
+}
+function retryStage(r) {
+  if ((r.lives ?? 3) <= 0) r.lives = 3;
   r.game = initial();
   r.rev++;
   for (const q of r.players) {
@@ -88,16 +93,13 @@ function resetStage(r, actorId, reason = "water") {
     q.last = Date.now();
   }
   for (const q of online(r)) send(q.s, { kind: "reset" });
-  broadcast(r, "fell", {
-    actor: actorId,
-    item: outOfLives ? -2 : reason === "void" ? -1 : 0,
-  });
+  broadcast(r, "start");
 }
 function bridge(r) {
   if (!updateBridge(r.level, r.game, online(r))) return;
   const victim = online(r).find((q) => !walkable(r.level, r.game, ...q.pos));
   if (victim) {
-    resetStage(r, victim.id);
+    failStage(r, victim.id, "water");
     return;
   }
   broadcast(r, "bridge");
@@ -268,7 +270,7 @@ wss.on("connection", (s) => {
         const dest = [m.pos[0], m.pos[2]];
         if (!walkable(r.level, r.game, ...dest)) {
           if (inWater(r.level, r.game, ...dest)) {
-            resetStage(r, p.id);
+            failStage(r, p.id, "water");
           }
           return;
         }
@@ -281,7 +283,13 @@ wss.on("connection", (s) => {
     }
     if (m.act === "fall") {
       if (m.level === r.level && maps[r.level]) {
-        resetStage(r, p.id, m.reason === "void" ? "void" : "water");
+        failStage(r, p.id, m.reason === "void" ? "void" : "water");
+      }
+      return;
+    }
+    if (m.act === "retry") {
+      if (maps[r.level] && r.game.lost) {
+        retryStage(r);
       }
       return;
     }

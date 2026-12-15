@@ -357,6 +357,7 @@ export function initial() {
     fires: {},
     escaped: [],
     open: false,
+    lost: null,
   };
 }
 export function inVoid(x, z) {
@@ -366,9 +367,10 @@ export function inWater(level, state, x, z) {
   const map = maps[level];
   if (!map) return false;
   if (inVoid(x, z)) return true;
-  if (map.water && Math.abs(z) < 2.05 && (!state.bridge || Math.abs(x) > 1.72))
+  // Exact match with walkable() edges so there is ZERO invisible barrier before water/pits!
+  if (map.water && Math.abs(z) < 2.28 && (!state.bridge || Math.abs(x) > 1.62))
     return true;
-  if (map.pits?.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r - 0.15))
+  if (map.pits?.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 0.16))
     return true;
   return false;
 }

@@ -106,12 +106,21 @@
       <div id="blinkTop" aria-hidden="true"></div>
       <div id="blinkBot" aria-hidden="true"></div>
       <div id="splash" aria-hidden="true"></div>
-      <div id="loseBanner" hidden></div>
+      <div id="loseScreen" class="paper window" hidden>
+        <h2>Kaybettiniz!</h2>
+        <p id="loseText"></p>
+        <div id="loseHearts" aria-label="Kalan can"></div>
+        <button id="retry" class="primary">Tekrar başla</button>
+      </div>
       <div id="crosshair" aria-hidden="true"></div>
-      <button id="goal">
-        <i data-lucide="map"></i><span id="chapter"></span>
-      </button>
-      <div id="mission" hidden></div>
+      <div id="hudLeft">
+        <button id="goal">
+          <i data-lucide="map"></i><span id="chapter"></span>
+        </button>
+        <div id="lootBar" hidden></div>
+        <div id="mission" hidden></div>
+      </div>
+      <div id="livesHud" aria-label="Can"></div>
       <div id="stick"><div></div></div>
       <div id="touchPads">
         <button id="sprint" type="button" aria-label="Koş" title="Koş">

@@ -420,35 +420,42 @@ function render(m) {
       (m.elapsed % 60) +
       " sn";
   } else {
-    const hearts = "♥".repeat(Math.max(0, m.lives ?? 3));
-    $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name} · ${hearts}`;
+    $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name}`;
+    renderHearts($("livesHud"), m.lives);
+    const loot = lootSummary(m);
+    $("lootBar").textContent = loot;
+    $("lootBar").hidden = !loot;
     if (previous?.level !== s.level) $("mission").hidden = !prefs.tips;
     if ((previous?.level == null || previous.level < 0) && prefs.vrMode && canVR)
       autoVR();
     $("mission").textContent = objective(s);
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
     if (m.event === "open") notice("Geçit açıldı!");
-    if (m.event === "fell") {
-      const who = m.players.find((p) => p.id === m.actor);
-      const cause = m.item === -1 ? "boşluğa düştü" : "suya düştü";
-      const selfCause = m.item === -1 ? "Boşluğa düştün" : "Suya düştün";
-      const livesNote =
-        m.item === -2
-          ? "3 hakkın bitti! Bölüm sıfırlandı…"
-          : `Kalan hak: ${m.lives ?? 3}/3 — bölüm yeniden başlıyor…`;
-      const msg =
-        m.actor === m.me
-          ? `${selfCause}! Kaybettin · ${livesNote}`
-          : `${who?.name || "Bir oyuncu"} ${cause}! Kaybettin · ${livesNote}`;
-      const banner = $("loseBanner");
-      banner.textContent = msg;
-      banner.hidden = false;
-      document.body.classList.add("splash");
-      clearTimeout(loseTimer);
-      loseTimer = setTimeout(() => {
-        banner.hidden = true;
-        document.body.classList.remove("splash");
-      }, 2800);
+    const lost = m.game.lost;
+    $("loseScreen").hidden = !lost;
+    document.body.classList.toggle("splash", !!lost);
+    if (lost) {
+      if (document.pointerLockElement === $("world")) document.exitPointerLock?.();
+      const who = m.players.find((p) => p.id === lost.actor);
+      const isLava = maps[m.level].theme === "volcano" && lost.reason !== "void";
+      const selfCause =
+        lost.reason === "void"
+          ? "Boşluğa düştün!"
+          : isLava
+            ? "Lava düştün!"
+            : "Suya düştün!";
+      const otherCause =
+        lost.reason === "void"
+          ? "boşluğa düştü!"
+          : isLava
+            ? "lava düştü!"
+            : "suya düştü!";
+      $("loseText").textContent =
+        (lost.actor === m.me
+          ? selfCause
+          : `${who?.name || "Bir oyuncu"} ${otherCause}`) +
+        (lost.outOfLives ? " Tüm hakların bitti, yeniden dene." : "");
+      renderHearts($("loseHearts"), m.lives);
     }
   }
   if (m.event)
@@ -457,6 +464,45 @@ function render(m) {
     );
   view.update(m);
   if (m.room.voice && window.RTCPeerConnection) audio.sync(m);
+}
+function renderHearts(container, lives) {
+  container.replaceChildren();
+  const count = Math.max(0, Math.min(3, lives ?? 3));
+  for (let i = 0; i < 3; i++) {
+    const span = document.createElement("span");
+    span.className = "heart" + (i >= count ? " lost" : "");
+    span.innerHTML =
+      '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 24.4S3.4 17.6 3.4 10.2C3.4 6.6 6.2 4 9.5 4c2 0 3.7 1 4.5 2.5C14.8 5 16.5 4 18.5 4c3.3 0 6.1 2.6 6.1 6.2 0 7.4-10.6 14.2-10.6 14.2Z" fill="' +
+      (i < count ? "#ff4c4c" : "#c7b6a1") +
+      '" stroke="#19354b" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="9.6" cy="8.8" rx="2.1" ry="1.3" transform="rotate(-28 9.6 8.8)" fill="#fff3d6" opacity="' +
+      (i < count ? "0.85" : "0.25") +
+      '"/></svg>';
+    container.append(span);
+  }
+}
+function lootSummary(m) {
+  const map = maps[m.level],
+    g = m.game;
+  const parts = [];
+  const countKind = (kind) => {
+    const total = map.items.filter((x) => x.kind === kind).length;
+    if (!total) return null;
+    const done = map.items.filter(
+      (x, idx) => x.kind === kind && g.done.includes(idx),
+    ).length;
+    return [done, total];
+  };
+  const keys = countKind("key");
+  if (keys) parts.push(`🔑 ${keys[0]}/${keys[1]}`);
+  const pads = countKind("pad");
+  if (pads) parts.push(`📦 ${pads[0]}/${pads[1]}`);
+  const mirrors = countKind("mirror");
+  if (mirrors) parts.push(`🪞 ${mirrors[0]}/${mirrors[1]}`);
+  if (map.song) parts.push(`🔔 ${g.song}/${map.song.length}`);
+  const fires = countKind("fire");
+  if (fires) parts.push(`🔥 ${fires[0]}/${fires[1]}`);
+  if (map.water) parts.push(g.locked ? "🌉 Sabit" : g.bridge ? "🌉 Açık" : "🌉 Kapalı");
+  return parts.join("  ·  ");
 }
 function objective(m) {
   const g = m.game,
@@ -521,6 +567,7 @@ addEventListener("popstate", () => {
   }
 });
 $("center").onclick = () => view.center();
+$("retry").onclick = () => send({ act: "retry" });
 $("jump").onpointerdown = (e) => {
   e.preventDefault();
   view?.jump();

@@ -187,12 +187,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
     root.add(upper, elbow, fore);
     return { root, upper, elbow, fore };
   }
-  // Sleek, anatomically oriented VR hand: fingers forward (-Z), palm inward (-side X), thumb up (+Y)
+  // Cute fox-themed anatomically oriented VR paw-hand: fingers forward (-Z), cream palm inward (-side X), thumb up (+Y)
   function makeVrHand(side, colorHex) {
     const root = group(scene);
     root.visible = false;
-    const gloveMat = new T.MeshStandardMaterial({
-      color: 0x264459,
+    const furMat = new T.MeshStandardMaterial({
+      color: 0xe07b39,
+      flatShading: true,
+      roughness: 0.72,
+    });
+    const creamMat = new T.MeshStandardMaterial({
+      color: 0xfff0d4,
       flatShading: true,
       roughness: 0.68,
     });
@@ -203,50 +208,63 @@ export async function world(canvas, send, voice, action, platform = {}) {
       flatShading: true,
       roughness: 0.52,
     });
-    const palm = new T.Mesh(new T.BoxGeometry(0.026, 0.072, 0.084), gloveMat);
+    // Rounded fox back-of-hand + soft cream inner palm pad
+    const palm = new T.Mesh(new T.SphereGeometry(0.044, 10, 8), furMat);
+    palm.scale.set(0.36, 0.88, 1.05);
     palm.position.set(0, 0, -0.008);
     root.add(palm);
-    const cuff = new T.Mesh(new T.CylinderGeometry(0.032, 0.035, 0.042, 10), cuffMat);
+    const pad = new T.Mesh(new T.SphereGeometry(0.032, 8, 8), creamMat);
+    pad.scale.set(0.28, 0.76, 0.86);
+    pad.position.set(-side * 0.011, -0.002, -0.01);
+    root.add(pad);
+    const cuff = new T.Mesh(new T.CylinderGeometry(0.031, 0.035, 0.042, 10), cuffMat);
     cuff.rotation.x = Math.PI / 2;
-    cuff.position.set(0, 0, 0.052);
+    cuff.position.set(0, 0, 0.05);
     root.add(cuff);
     const wristAnchor = group(root);
-    wristAnchor.position.set(0, 0, 0.068);
+    wristAnchor.position.set(0, 0, 0.066);
     const fingers = Array.from({ length: 5 }, (_, i) => {
       const prox = group(root);
       const dist = group(prox);
       if (i === 4) {
-        // Thumb on top (+Y), angled slightly forward & inward
-        prox.position.set(-side * 0.012, 0.038, -0.012);
-        const s1 = new T.Mesh(new T.CylinderGeometry(0.0085, 0.0095, 0.032, 7), gloveMat);
+        prox.position.set(-side * 0.01, 0.036, -0.012);
+        const s1 = new T.Mesh(new T.CylinderGeometry(0.0082, 0.0094, 0.03, 7), furMat);
         s1.rotation.x = Math.PI / 2;
-        s1.position.set(0, 0, -0.016);
+        s1.position.set(0, 0, -0.015);
         prox.add(s1);
-        dist.position.set(0, 0, -0.03);
-        const s2 = new T.Mesh(new T.CylinderGeometry(0.007, 0.0085, 0.026, 7), gloveMat);
+        dist.position.set(0, 0, -0.028);
+        const s2 = new T.Mesh(new T.CylinderGeometry(0.0068, 0.0082, 0.024, 7), creamMat);
         s2.rotation.x = Math.PI / 2;
-        s2.position.set(0, 0, -0.013);
+        s2.position.set(0, 0, -0.012);
         dist.add(s2);
       } else {
-        // Index (0) at top (+Y) down to pinky (3) at bottom (-Y)
-        const yOff = 0.027 - i * 0.018;
-        const l1 = i === 1 || i === 2 ? 0.038 : 0.033;
-        const l2 = i === 1 || i === 2 ? 0.032 : 0.027;
-        prox.position.set(0, yOff, -0.048);
-        const s1 = new T.Mesh(new T.CylinderGeometry(0.0072, 0.0082, l1, 7), gloveMat);
+        const yOff = 0.026 - i * 0.0175;
+        const l1 = i === 1 || i === 2 ? 0.036 : 0.031;
+        const l2 = i === 1 || i === 2 ? 0.03 : 0.025;
+        prox.position.set(0, yOff, -0.045);
+        const s1 = new T.Mesh(new T.CylinderGeometry(0.0072, 0.0084, l1, 7), furMat);
         s1.name = "vrFinger" + i + (side < 0 ? "L" : "R");
         s1.rotation.x = Math.PI / 2;
         s1.position.set(0, 0, -l1 * 0.5);
         prox.add(s1);
         dist.position.set(0, 0, -l1);
-        const s2 = new T.Mesh(new T.CylinderGeometry(0.0058, 0.007, l2, 7), gloveMat);
+        const s2 = new T.Mesh(new T.CylinderGeometry(0.0058, 0.0072, l2, 7), creamMat);
         s2.rotation.x = Math.PI / 2;
         s2.position.set(0, 0, -l2 * 0.5);
         dist.add(s2);
       }
       return { prox, dist };
     });
-    return { root, fingers, cuffMat, wristAnchor, baseColor: new T.Color(colorHex) };
+    return {
+      root,
+      fingers,
+      cuffMat,
+      wristAnchor,
+      baseColor: new T.Color(colorHex),
+      posTmp: vec(),
+      qTmp: new T.Quaternion(),
+      hasInit: false,
+    };
   }
   function solveIkArm(ik, shoulderW, wristW, side, bodyQuat, backZ = -0.45) {
     ik.root.visible = true;
@@ -440,8 +458,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
         if (tracked) {
           const showHand = g.visible || !!extra?.localVr;
           vrHand.root.visible = showHand;
-          vrHand.root.position.fromArray(pos, off);
-          vrHand.root.quaternion.fromArray(pos, off + 3).normalize();
+          vrHand.posTmp.fromArray(pos, off);
+          vrHand.qTmp.fromArray(pos, off + 3).normalize();
+          if (extra?.localVr || !vrHand.hasInit) {
+            vrHand.root.position.copy(vrHand.posTmp);
+            vrHand.root.quaternion.copy(vrHand.qTmp);
+            vrHand.hasInit = true;
+          } else {
+            const k = 1 - Math.exp(-dt * 16);
+            vrHand.root.position.lerp(vrHand.posTmp, k);
+            vrHand.root.quaternion.slerp(vrHand.qTmp, k);
+          }
           vrHand.fingers.forEach(({ prox, dist }, fi) => {
             if (fi === 4) {
               prox.rotation.x = T.MathUtils.damp(prox.rotation.x, -thumbCurl * 0.55, 22, dt);
@@ -472,6 +499,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           }
         } else {
           vrHand.root.visible = false;
+          vrHand.hasInit = false;
           ik.root.visible = false;
           glove.visible = true;
           if (glove.parent !== arm) {
@@ -501,50 +529,62 @@ export async function world(canvas, send, voice, action, platform = {}) {
     return { g, head, badge, animate, limbs };
   }
 
-  // Sleek first-person animated right hand + forearm for PC & mobile
-  const fpHand = group(camera);
-  fpHand.position.set(0.3, -0.32, -0.5);
-  fpHand.visible = false;
-  const fpMat = new T.MeshStandardMaterial({
-    color: 0x264459,
+  // PEAK-style 2 first-person fox hands + sleeves for PC & mobile
+  const fpFurMat = new T.MeshStandardMaterial({
+    color: 0xe07b39,
     flatShading: true,
     roughness: 0.72,
+  });
+  const fpCreamMat = new T.MeshStandardMaterial({
+    color: 0xfff0d4,
+    flatShading: true,
+    roughness: 0.68,
   });
   const fpCuffMat = new T.MeshStandardMaterial({
     color: 0xffc65c,
     flatShading: true,
-    roughness: 0.58,
+    roughness: 0.55,
   });
   const fpSleeveMat = new T.MeshStandardMaterial({
     color: 0x3b7a8c,
     flatShading: true,
     roughness: 0.78,
   });
-  const fpPalm = new T.Mesh(new T.SphereGeometry(0.052, 10, 8), fpMat);
-  fpPalm.scale.set(0.86, 0.52, 1.12);
-  fpHand.add(fpPalm);
-  const fpCuff = new T.Mesh(new T.CylinderGeometry(0.036, 0.04, 0.05, 10), fpCuffMat);
-  fpCuff.rotation.x = Math.PI / 2;
-  fpCuff.position.set(0, -0.006, 0.078);
-  fpHand.add(fpCuff);
-  const fpSleeve = new T.Mesh(new T.CylinderGeometry(0.038, 0.048, 0.34, 10), fpSleeveMat);
-  fpSleeve.rotation.x = Math.PI / 2;
-  fpSleeve.position.set(0.01, -0.018, 0.27);
-  fpHand.add(fpSleeve);
-  const fpFingers = Array.from({ length: 5 }, (_, i) => {
-    const f = group(fpHand);
-    if (i === 4) {
-      f.position.set(-0.042, -0.008, -0.015);
-      f.rotation.y = 0.42;
-    } else {
-      f.position.set(-0.027 + i * 0.018, 0.002, -0.052);
-    }
-    const len = i === 4 ? 0.046 : i === 1 || i === 2 ? 0.062 : 0.054;
-    const seg = new T.Mesh(new T.CylinderGeometry(0.0075, 0.009, len, 7), fpMat);
-    seg.rotation.x = Math.PI / 2;
-    seg.position.set(0, 0, -len * 0.5);
-    f.add(seg);
-    return f;
+  const fpHands = [-1, 1].map((side) => {
+    const h = group(camera);
+    h.position.set(side * 0.28, -0.34, -0.47);
+    h.visible = false;
+    const palm = new T.Mesh(new T.SphereGeometry(0.048, 10, 8), fpFurMat);
+    palm.scale.set(0.84, 0.48, 1.08);
+    h.add(palm);
+    const pad = new T.Mesh(new T.SphereGeometry(0.034, 8, 8), fpCreamMat);
+    pad.scale.set(0.74, 0.3, 0.85);
+    pad.position.set(0, -0.014, -0.005);
+    h.add(pad);
+    const cuff = new T.Mesh(new T.CylinderGeometry(0.034, 0.038, 0.046, 10), fpCuffMat);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.set(0, -0.005, 0.072);
+    h.add(cuff);
+    const sleeve = new T.Mesh(new T.CylinderGeometry(0.036, 0.046, 0.34, 10), fpSleeveMat);
+    sleeve.rotation.x = Math.PI / 2;
+    sleeve.position.set(side * 0.018, -0.02, 0.26);
+    h.add(sleeve);
+    const fingers = Array.from({ length: 5 }, (_, i) => {
+      const f = group(h);
+      if (i === 4) {
+        f.position.set(-side * 0.038, -0.006, -0.012);
+        f.rotation.y = side * 0.42;
+      } else {
+        f.position.set(side * (-0.024 + i * 0.016), 0.002, -0.048);
+      }
+      const len = i === 4 ? 0.042 : i === 1 || i === 2 ? 0.056 : 0.048;
+      const seg = new T.Mesh(new T.CylinderGeometry(0.007, 0.0085, len, 7), fpCreamMat);
+      seg.rotation.x = Math.PI / 2;
+      seg.position.set(0, 0, -len * 0.5);
+      f.add(seg);
+      return f;
+    });
+    return { h, fingers, side };
   });
 
   function panel(parent, w, h, W, H) {
@@ -582,46 +622,66 @@ export async function world(canvas, send, voice, action, platform = {}) {
   }
   for (let i = 0; i < 4; i++) avatars.push(explorer(i));
   const keys = new Set();
-  const hud = panel(camera, 1.38, 0.34, 1220, 300);
-  hud.m.position.set(0, -0.44, -1.52);
+  const hud = panel(camera, 1.32, 0.26, 1180, 232);
+  hud.m.position.set(0, -0.45, -1.52);
   hud.m.visible = false;
   hud.m.renderOrder = 9;
   hud.m.material.depthTest = false;
+  let vrMenuOpen = false,
+    leftMenuHeld = false;
+  const vrMenu = panel(camera, 1.24, 0.54, 1080, 470);
+  vrMenu.m.position.set(0, 0.02, -1.45);
+  vrMenu.m.visible = false;
+  vrMenu.m.renderOrder = 10;
+  vrMenu.m.material.depthTest = false;
 
   const cCuffGreen = new T.Color(0x34e87e),
     cCuffGold = new T.Color(0xffd65d),
     cCuffOff = new T.Color(0x000000);
+  function drawVrMenu() {
+    if (!state || island < 0) return;
+    const hearts = "♥".repeat(Math.max(0, state.lives ?? 3));
+    vrMenu.bg("#122a3af6", "#ffcf49");
+    vrMenu.text(`MENÜ · ${island + 1}/${stages} ${maps[island].name}`, 56, 44, "#ffd65d");
+    vrMenu.text(`Can: ${hearts || "0"}`, 124, 38, "#ff7b7b");
+    vrMenu.text("Sol Çubuk: Yürü / Bas-Koş · Sağ Çubuk: Dön", 206, 30, "#fff4da");
+    vrMenu.text("A: Zıpla · Tetik: Tut ve Çek · Tuşlar: Başparmak", 262, 30, "#fff4da");
+    vrMenu.text("Kapatmak için sol X / Menü tuşuna tekrar bas", 356, 30, "#99f4bc");
+    vrMenu.text("VR’dan çıkmak için Quest menü tuşunu kullan", 412, 26, "#bde3f2");
+  }
   function drawHud(actionLine) {
     if (!state || island < 0) return;
     const hearts = "♥".repeat(Math.max(0, state.lives ?? 3));
-    hud.bg(Date.now() < loseUntil ? "#5a1414ef" : "#142f40ef", "#ffe3a9");
+    const isLost = !!state.game?.lost;
+    hud.bg(isLost ? "#6b1818f5" : "#142f40eb", isLost ? "#ff9e9e" : "#ffe3a9");
     hud.text(
       `${island + 1}/${stages} · ${maps[island].name}   ${hearts}`,
-      42,
-      40,
+      44,
+      38,
       "#ffd65d",
     );
-    hud.text(platform.objective?.(state) || maps[island].task, 114, 34);
-    hud.text(actionLine, 192, 42, Date.now() < loseUntil ? "#ff9e9e" : "#99f4bc");
     hud.text(
-      "Sol: Yürü/Koş · Sağ: Dön/A:Zıpla · Tetik: Tut & Çek · Tuşlar: Başparmak · B: Sıfırla",
-      260,
-      24,
-      "#bde3f2",
+      isLost ? "KAYBETTİNİZ!" : platform.objective?.(state) || maps[island].task,
+      116,
+      isLost ? 44 : 33,
+      isLost ? "#fff4da" : "#fff1d7",
+    );
+    hud.text(
+      isLost ? "Tekrar başlamak için Tetiğe bas" : actionLine,
+      188,
+      38,
+      isLost ? "#ffd65d" : "#99f4bc",
     );
   }
 
-  function center(force = false) {
-    if (fallSeq && !force) {
-      pendingReset = true;
-      return;
-    }
+  function center() {
     const [x, z] = active ? spawn(state.me) : [0, 0];
     jumpY = 0;
     jumpVy = 0;
     fallSeq = null;
     pendingReset = false;
     vrGrab = null;
+    vrMenuOpen = false;
     if (state?.me != null && avatars[state.me]) {
       avatars[state.me].g.visible = false;
       avatars[state.me].g.rotation.set(0, 0, 0);
@@ -940,6 +1000,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
 
   function onVrGrabStart(handIndex) {
     if (!active || platform.paused?.()) return;
+    if (state?.game?.lost) {
+      send({ act: "retry" });
+      return;
+    }
+    if (vrMenuOpen) return;
     const idx = findVrTarget(handIndex);
     if (idx < 0) return;
     const o = maps[island].items[idx];
@@ -1009,8 +1074,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const reduced = prefs.reduced,
       t = reduced ? 0 : ms * 0.001;
     spin(t);
-    hud.m.visible = xr && active;
-    fpHand.visible = active && !xr && !fallSeq && !state?.game?.carried?.[state?.me];
+    hud.m.visible = xr && active && !vrMenuOpen;
+    vrMenu.m.visible = xr && active && vrMenuOpen;
+    const showFp = active && !xr && !fallSeq && !state?.game?.lost;
+    fpHands.forEach((fp) => (fp.h.visible = showFp));
 
     if (active) {
       // Merge remote pull progress into livePulls
@@ -1044,6 +1111,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
             x = Math.abs(a[2]) > 0.18 ? a[2] : 0;
             z = Math.abs(a[3]) > 0.18 ? a[3] : 0;
             if (b?.[3]?.pressed) sprinting = true;
+            // Left controller X / Y (menu) toggles the VR menu panel
+            const mHeld = !!(b?.[4]?.pressed || b?.[5]?.pressed);
+            if (mHeld && !leftMenuHeld) {
+              vrMenuOpen = !vrMenuOpen;
+              if (vrMenuOpen) drawVrMenu();
+            }
+            leftMenuHeld = mHeld;
           } else {
             const turnAxis = Math.abs(a[2]) > 0.18 ? a[2] : 0;
             if (prefs.turnMode === "snap") {
@@ -1062,16 +1136,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const jHeld = !!b?.[4]?.pressed;
             if (jHeld && !jumpHeld) jump();
             jumpHeld = jHeld;
-            const held = !!b?.[5]?.pressed;
-            if (held && !resetHeld) center(true);
-            resetHeld = held;
           }
         }
       }
-      if (platform.paused?.()) {
+      if (platform.paused?.() || vrMenuOpen || state?.game?.lost) {
         x = z = 0;
         sprinting = false;
-        keys.clear();
+        if (platform.paused?.()) keys.clear();
       }
       if (keys.has("ArrowLeft")) yaw += dt * 2.2;
       if (keys.has("ArrowRight")) yaw -= dt * 2.2;
@@ -1087,41 +1158,36 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
       }
 
-      // Dramatic external-camera fall sequence (water pool or sky void)
+      // Dramatic external-camera fall sequence (water/lava pool or sky void)
       if (fallSeq) {
-        const elapsed = (Date.now() - fallSeq.at) / 1000;
+        const elapsed = Math.min(2.2, (Date.now() - fallSeq.at) / 1000);
         const meAv = avatars[state.me];
-        const dropY = fallSeq.y - 5.2 * elapsed * elapsed;
+        const dropY = fallSeq.isVoid
+          ? fallSeq.y - 5.6 * elapsed * elapsed
+          : Math.max(-1.4, fallSeq.y - 3.2 * elapsed * elapsed);
         if (meAv) {
           meAv.g.visible = true;
           meAv.g.position.set(fallSeq.x, dropY, fallSeq.z);
           meAv.g.rotation.set(
-            elapsed * 1.4,
-            fallSeq.yaw + Math.PI + elapsed * 2.1,
-            elapsed * 0.9,
+            elapsed * (fallSeq.isVoid ? 1.8 : 0.7),
+            fallSeq.yaw + Math.PI + elapsed * (fallSeq.isVoid ? 2.4 : 1.1),
+            elapsed * (fallSeq.isVoid ? 1.1 : 0.4),
           );
           meAv.animate(ms * 0.001, 0, dt, null, { falling: true });
         }
         if (!xr) {
-          // Pull camera outside & above looking down at your falling explorer
+          // Pull camera outside & above looking down at your falling fox
           rig.rotation.y = 0;
           rig.position.set(fallSeq.x, 0, fallSeq.z);
+          const orbit = fallSeq.yaw + elapsed * 0.45;
           camera.position.set(
-            Math.sin(fallSeq.yaw) * 2.7,
-            2.45,
-            Math.cos(fallSeq.yaw) * 2.7,
+            Math.sin(orbit) * 3.1,
+            2.65,
+            Math.cos(orbit) * 3.1,
           );
-          camera.lookAt(fallSeq.x, Math.max(-4.5, dropY + 0.7), fallSeq.z);
+          camera.lookAt(fallSeq.x, Math.max(-5.5, dropY + 0.6), fallSeq.z);
         }
-        if (elapsed >= 1.35) {
-          fallSeq = null;
-          if (meAv) {
-            meAv.g.visible = false;
-            meAv.g.rotation.set(0, 0, 0);
-          }
-          if (pendingReset || true) center(true);
-        }
-      } else {
+      } else if (!state?.game?.lost) {
         if (jumpY > 0 || jumpVy !== 0) {
           jumpY += jumpVy * dt;
           jumpVy -= 15.5 * dt;
@@ -1215,46 +1281,53 @@ export async function world(canvas, send, voice, action, platform = {}) {
       camera.updateWorldMatrix(true, false);
       inv.copy(camera.matrixWorld).invert();
 
-      // Animate first-person PC/mobile right hand
-      if (fpHand.visible) {
+      // Animate PEAK-style 2 first-person fox hands on PC & mobile
+      if (showFp) {
         const moving = Math.hypot(x, z) > 0.1;
-        const bob = moving ? Math.sin(t * (sprinting ? 14 : 9)) * 0.022 : 0;
-        let rx = 0,
-          rz = 0,
-          py = -0.34 + bob - jumpY * 0.04,
-          pz = -0.52,
-          gripAmt = 0.2;
-        if (fpAnim) {
-          const age = (Date.now() - fpAnim.at) / 1000;
-          if (age > 0.52) fpAnim = null;
-          else {
-            const u = age / 0.52;
-            const wave = Math.sin(u * Math.PI);
-            if (fpAnim.kind === "lever" || fpAnim.kind === "lock") {
-              pz = -0.52 - 0.26 * wave;
-              py = T.MathUtils.lerp(-0.18, -0.46, u);
-              rx = T.MathUtils.lerp(0.32, -0.52, u);
-              gripAmt = 1;
-            } else if (fpAnim.kind === "mirror") {
-              pz = -0.52 - 0.22 * wave;
-              rz = -0.55 * Math.sin(u * Math.PI * 1.5);
-              gripAmt = 0.85;
-            } else {
-              pz = -0.52 - 0.25 * wave;
-              rx = -0.35 * wave;
-              gripAmt = 0.9;
+        const carrying = state?.game?.carried?.[state?.me] != null;
+        const freq = sprinting ? 14 : 9;
+        fpHands.forEach(({ h, fingers, side }) => {
+          const phase = side < 0 ? 0 : Math.PI;
+          const bobY = moving ? Math.sin(t * freq + phase) * 0.022 : Math.sin(t * 2.2 + phase) * 0.004;
+          const bobZ = moving ? Math.cos(t * freq + phase) * 0.018 : 0;
+          let px = side * (carrying ? 0.21 : 0.28),
+            py = (carrying ? -0.28 : -0.34) + bobY + Math.min(0.08, jumpY * 0.045),
+            pz = (carrying ? -0.56 : -0.47) + bobZ,
+            rx = carrying ? 0.18 : 0.06,
+            rz = -side * (carrying ? 0.24 : 0.14),
+            gripAmt = carrying ? 0.85 : 0.18;
+          if (side > 0 && fpAnim) {
+            const age = (Date.now() - fpAnim.at) / 1000;
+            if (age > 0.52) fpAnim = null;
+            else {
+              const u = age / 0.52;
+              const wave = Math.sin(u * Math.PI);
+              if (fpAnim.kind === "lever" || fpAnim.kind === "lock") {
+                pz = -0.47 - 0.28 * wave;
+                py = T.MathUtils.lerp(-0.16, -0.44, u);
+                rx = T.MathUtils.lerp(0.35, -0.5, u);
+                gripAmt = 1;
+              } else if (fpAnim.kind === "mirror") {
+                pz = -0.47 - 0.22 * wave;
+                rz = -0.55 * Math.sin(u * Math.PI * 1.5);
+                gripAmt = 0.85;
+              } else {
+                pz = -0.47 - 0.26 * wave;
+                rx = -0.34 * wave;
+                gripAmt = 0.9;
+              }
             }
           }
-        }
-        fpHand.position.set(0.32, py, pz);
-        fpHand.rotation.set(rx, 0, rz);
-        fpFingers.forEach((f, i) => {
-          f.rotation.x = T.MathUtils.damp(
-            f.rotation.x,
-            -gripAmt * (i === 4 ? 0.45 : 1.15),
-            20,
-            dt,
-          );
+          h.position.set(px, py, pz);
+          h.rotation.set(rx, side * 0.12, rz);
+          fingers.forEach((f, i) => {
+            f.rotation.x = T.MathUtils.damp(
+              f.rotation.x,
+              -gripAmt * (i === 4 ? 0.45 : 1.1),
+              20,
+              dt,
+            );
+          });
         });
       }
 
