@@ -623,8 +623,10 @@ connect();
 world($("world"), send, audio, promptAction, {
   prefs,
   objective,
+  lootSummary,
   paused: () => dialog.open,
   stick: $("stick"),
+  savePrefs: () => apply(),
 })
   .then((w) => {
     view = w;

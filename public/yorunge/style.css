@@ -463,6 +463,10 @@ body.splash #splash {
   opacity: 1;
 }
 #loseScreen {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 10;
   text-align: center;
   background: #fff4da;

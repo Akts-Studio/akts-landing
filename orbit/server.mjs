@@ -79,6 +79,7 @@ function advance(r) {
 }
 function failStage(r, actorId, reason = "water") {
   if (r.game.lost) return;
+  if (r.retryAt && Date.now() - r.retryAt < 1400) return;
   r.lives = Math.max(0, (r.lives ?? 3) - 1);
   r.game.lost = { actor: actorId, reason, outOfLives: r.lives <= 0 };
   r.rev++;
@@ -87,6 +88,7 @@ function failStage(r, actorId, reason = "water") {
 function retryStage(r) {
   if ((r.lives ?? 3) <= 0) r.lives = 3;
   r.game = initial();
+  r.retryAt = Date.now();
   r.rev++;
   for (const q of r.players) {
     q.pos = spawn(q.id);

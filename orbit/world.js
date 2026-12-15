@@ -173,13 +173,44 @@ export async function world(canvas, send, voice, action, platform = {}) {
     part.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
     part.position.copy(pivot);
   }
-  const ikUpperGeo = new T.CylinderGeometry(0.044, 0.039, 1, 10);
+  const ikUpperGeo = new T.CylinderGeometry(0.062, 0.054, 1, 10);
   ikUpperGeo.translate(0, 0.5, 0);
   ikUpperGeo.rotateX(Math.PI / 2);
-  const ikForeGeo = new T.CylinderGeometry(0.038, 0.033, 1, 10);
+  const ikForeGeo = new T.CylinderGeometry(0.054, 0.044, 1, 10);
   ikForeGeo.translate(0, 0.5, 0);
   ikForeGeo.rotateX(Math.PI / 2);
-  const ikElbowGeo = new T.SphereGeometry(0.041, 10, 8);
+  const ikElbowGeo = new T.SphereGeometry(0.056, 10, 8);
+  // 3D cartoon splash / lava / cloud-void particle burst pool
+  const splashGeo = new T.DodecahedronGeometry(0.11, 0);
+  const splashPool = Array.from({ length: 28 }, () => {
+    const m = new T.Mesh(
+      splashGeo,
+      new T.MeshBasicMaterial({ color: 0x7df3ff, transparent: true, opacity: 0.92 }),
+    );
+    m.visible = false;
+    scene.add(m);
+    return { m, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.9 };
+  });
+  function spawnSplash(x, y, z, theme, isVoid) {
+    const palette = isVoid
+      ? [0xfffcf0, 0xd8f1ff]
+      : theme === "volcano" || theme === "red"
+        ? [0xff6b2b, 0xffd24c]
+        : [0x29d4f2, 0xe8fdff];
+    splashPool.forEach((p, i) => {
+      const ang = (i / splashPool.length) * Math.PI * 2 + (i % 3) * 0.23;
+      const spd = 1.4 + (i % 5) * 0.55;
+      p.m.position.set(x, Math.max(0.05, y), z);
+      p.m.material.color.setHex(palette[i % palette.length]);
+      p.m.scale.setScalar(0.6 + (i % 4) * 0.35);
+      p.m.visible = true;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = 2.6 + (i % 6) * 0.55;
+      p.vz = Math.sin(ang) * spd;
+      p.maxLife = 0.75 + (i % 4) * 0.16;
+      p.life = p.maxLife;
+    });
+  }
   const ikV1 = vec(),
     ikV2 = vec(),
     ikDir = vec(),
@@ -287,8 +318,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const d = Math.min(rawDist, L1 + L2 - 0.002);
     const cosA = T.MathUtils.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
     const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
-    // Natural outward + downward + slightly backward elbow pole
-    ikPole.set(side * 0.78, -0.58, backZ).applyQuaternion(bodyQuat).normalize();
+    // Natural outward + downward + slightly backward elbow pole (clears torso cleanly)
+    ikPole.set(side * 0.94, -0.46, backZ).applyQuaternion(bodyQuat).normalize();
     ikPole.addScaledVector(ikDir, -ikPole.dot(ikDir));
     if (ikPole.lengthSq() < 1e-4) ikPole.copy(ikUp);
     ikPole.normalize();
@@ -487,6 +518,16 @@ export async function world(canvas, send, voice, action, platform = {}) {
             vrHand.root.quaternion.copy(vrHand.qTmp);
             vrHand.hasInit = true;
           } else {
+            // Keep remote VR hands cleanly outside the fox's plump torso when held near the waist
+            const dx = vrHand.posTmp.x - g.position.x;
+            const dz = vrHand.posTmp.z - g.position.z;
+            const dy = vrHand.posTmp.y - g.position.y;
+            const rad = Math.hypot(dx, dz);
+            if (dy > 0.55 && dy < 1.38 && rad < 0.29) {
+              const push = rad > 0.01 ? 0.29 / rad : 1;
+              vrHand.posTmp.x = g.position.x + (rad > 0.01 ? dx * push : side * 0.29);
+              vrHand.posTmp.z = g.position.z + (rad > 0.01 ? dz * push : 0.14);
+            }
             const k = 1 - Math.exp(-dt * 16);
             vrHand.root.position.lerp(vrHand.posTmp, k);
             vrHand.root.quaternion.slerp(vrHand.qTmp, k);
@@ -512,10 +553,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
             if (extra?.localVr && extra.shoulders) {
               solveIkArm(ik, extra.shoulders[j], ikV2, side, extra.bodyQuat, 0.45);
             } else {
+              // pilot.glb faces +Z, so character's LEFT shoulder is +X (-side) and RIGHT shoulder is -X (-side)
               g.updateWorldMatrix(true, false);
-              shTmp.set(side * 0.255, 1.22, 0).applyMatrix4(g.matrixWorld);
+              shTmp.set(-side * 0.255, 1.22, 0).applyMatrix4(g.matrixWorld);
               g.getWorldQuaternion(bodyQTmp);
-              solveIkArm(ik, shTmp, ikV2, side, bodyQTmp, -0.45);
+              solveIkArm(ik, shTmp, ikV2, -side, bodyQTmp, -0.45);
             }
           } else {
             ik.root.visible = false;
@@ -598,56 +640,185 @@ export async function world(canvas, send, voice, action, platform = {}) {
   }
   for (let i = 0; i < 4; i++) avatars.push(explorer(i));
   const keys = new Set();
-  const hud = panel(camera, 1.32, 0.26, 1180, 232);
-  hud.m.position.set(0, -0.45, -1.52);
-  hud.m.visible = false;
-  hud.m.renderOrder = 9;
-  hud.m.material.depthTest = false;
+  // PC-style VR HUD: top-left stage+loot+task, top-right 3 cartoon hearts, bottom action prompt
+  const vrHudL = panel(camera, 0.74, 0.24, 720, 232);
+  vrHudL.m.position.set(-0.5, 0.34, -1.44);
+  vrHudL.m.rotation.y = 0.22;
+  vrHudL.m.visible = false;
+  vrHudL.m.renderOrder = 9;
+  vrHudL.m.material.depthTest = false;
+
+  const vrHudR = panel(camera, 0.32, 0.11, 320, 110);
+  vrHudR.m.position.set(0.54, 0.38, -1.44);
+  vrHudR.m.rotation.y = -0.22;
+  vrHudR.m.visible = false;
+  vrHudR.m.renderOrder = 9;
+  vrHudR.m.material.depthTest = false;
+
+  const vrAction = panel(camera, 0.78, 0.13, 760, 128);
+  vrAction.m.position.set(0, -0.42, -1.44);
+  vrAction.m.visible = false;
+  vrAction.m.renderOrder = 9;
+  vrAction.m.material.depthTest = false;
+
+  // Interactive 3D VR Menu (opened via left X/Y button) & VR Kaybettiniz screen + Laser Pointer
   let vrMenuOpen = false,
-    leftMenuHeld = false;
-  const vrMenu = panel(camera, 1.24, 0.54, 1080, 470);
-  vrMenu.m.position.set(0, 0.02, -1.45);
-  vrMenu.m.visible = false;
-  vrMenu.m.renderOrder = 10;
-  vrMenu.m.material.depthTest = false;
+    leftMenuHeld = false,
+    vrHoverBtn = -1,
+    respawnSafeUntil = 0;
+  const vrModal = panel(camera, 0.96, 0.62, 920, 594);
+  vrModal.m.position.set(0, 0.02, -1.35);
+  vrModal.m.visible = false;
+  vrModal.m.renderOrder = 10;
+  vrModal.m.material.depthTest = false;
+
+  const vrRayGeo = new T.CylinderGeometry(0.0035, 0.0035, 1, 6);
+  vrRayGeo.translate(0, 0.5, 0);
+  vrRayGeo.rotateX(-Math.PI / 2);
+  const vrRay = new T.Mesh(
+    vrRayGeo,
+    new T.MeshBasicMaterial({ color: 0xffd65d, transparent: true, opacity: 0.92 }),
+  );
+  vrRay.visible = false;
+  vrRay.renderOrder = 11;
+  scene.add(vrRay);
+  const vrDot = new T.Mesh(
+    new T.SphereGeometry(0.015, 8, 8),
+    new T.MeshBasicMaterial({ color: 0x4eff99 }),
+  );
+  vrDot.visible = false;
+  vrDot.renderOrder = 12;
+  scene.add(vrDot);
+  const vrRaycaster = new T.Raycaster();
+  const vrRayMat = new T.Matrix4();
 
   const cCuffGreen = new T.Color(0x34e87e),
     cCuffGold = new T.Color(0xffd65d),
     cCuffOff = new T.Color(0x000000);
-  function drawVrMenu() {
-    if (!state || island < 0) return;
-    const hearts = "♥".repeat(Math.max(0, state.lives ?? 3));
-    vrMenu.bg("#122a3af6", "#ffcf49");
-    vrMenu.text(`MENÜ · ${island + 1}/${stages} ${maps[island].name}`, 56, 44, "#ffd65d");
-    vrMenu.text(`Can: ${hearts || "0"}`, 124, 38, "#ff7b7b");
-    vrMenu.text("Sol Çubuk: Yürü / Bas-Koş · Sağ Çubuk: Dön", 206, 30, "#fff4da");
-    vrMenu.text("A: Zıpla · Tetik: Tut ve Çek · Tuşlar: Başparmak", 262, 30, "#fff4da");
-    vrMenu.text("Kapatmak için sol X / Menü tuşuna tekrar bas", 356, 30, "#99f4bc");
-    vrMenu.text("VR’dan çıkmak için Quest menü tuşunu kullan", 412, 26, "#bde3f2");
+
+  function getModalButtons() {
+    if (state?.game?.lost) {
+      return [{ id: "retry", label: "Tekrar başla", y: 465, primary: true }];
+    }
+    return [
+      {
+        id: "turnMode",
+        label:
+          "VR Dönüş: " +
+          (prefs.turnMode === "snap" ? "Adımlı (Anlık)" : "Akıcı (Basılı Tut)"),
+        y: 235,
+      },
+      { id: "reset", label: "Başlangıca dön", y: 335 },
+      { id: "resume", label: "Devam et", y: 435, primary: true },
+      { id: "exitVr", label: "VR’dan çık", y: 528 },
+    ];
   }
+
+  function drawVrModal() {
+    if (!state || island < 0) return;
+    const isLost = !!state.game?.lost;
+    const ctx = vrModal.m.material.map.image.getContext("2d");
+    const W = 920,
+      H = 594;
+    vrModal.bg("#fff4daf7", "#19354b");
+    if (isLost) {
+      const lost = state.game.lost;
+      const who = state.players.find((p) => p.id === lost.actor);
+      const isLava = maps[island].theme === "volcano" && lost.reason !== "void";
+      const cause =
+        lost.reason === "void"
+          ? "boşluğa düştü!"
+          : isLava
+            ? "lava düştü!"
+            : "suya düştü!";
+      const line =
+        lost.actor === state.me
+          ? lost.reason === "void"
+            ? "Boşluğa düştün!"
+            : isLava
+              ? "Lava düştün!"
+              : "Suya düştün!"
+          : `${who?.name || "Bir oyuncu"} ${cause}`;
+      vrModal.text("KAYBETTİNİZ!", 92, 62, "#c92d20");
+      vrModal.text(line, 185, 38, "#19354b");
+      const hearts = "♥".repeat(Math.max(0, state.lives ?? 3)) + "♡".repeat(Math.max(0, 3 - (state.lives ?? 3)));
+      vrModal.text(hearts, 285, 64, "#ff4c4c");
+      vrModal.text("Nişan alıp tetiğe bas", 370, 28, "#3e5566");
+    } else {
+      vrModal.text(`MENÜ · ${island + 1}/${stages} ${maps[island].name}`, 78, 44, "#19354b");
+      vrModal.text(
+        "Sol X: Menü · A: Zıpla · Tetik: Tut & Çek · Tuşlar: Başparmak",
+        142,
+        26,
+        "#3e5566",
+      );
+    }
+    const btns = getModalButtons();
+    btns.forEach((b, idx) => {
+      const hovered = vrHoverBtn === idx;
+      const bw = 640,
+        bh = 74,
+        bx = (W - bw) / 2,
+        by = b.y - bh / 2;
+      ctx.fillStyle = hovered ? "#4eff99" : b.primary ? "#ffca43" : "#fffdf4";
+      ctx.strokeStyle = "#19354b";
+      ctx.lineWidth = hovered ? 7 : 5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#19354b";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 34px system-ui";
+      ctx.fillText(b.label, W / 2, b.y, bw * 0.9);
+    });
+    vrModal.m.material.map.needsUpdate = true;
+  }
+
+  function clickVrModal() {
+    const btns = getModalButtons();
+    const b = btns[vrHoverBtn >= 0 ? vrHoverBtn : 0];
+    if (!b) return;
+    if (b.id === "retry") {
+      respawnSafeUntil = Date.now() + 1800;
+      send({ act: "retry" });
+    } else if (b.id === "turnMode") {
+      prefs.turnMode = prefs.turnMode === "snap" ? "smooth" : "snap";
+      platform.savePrefs?.();
+      drawVrModal();
+    } else if (b.id === "reset") {
+      vrMenuOpen = false;
+      center();
+    } else if (b.id === "resume") {
+      vrMenuOpen = false;
+    } else if (b.id === "exitVr") {
+      vrMenuOpen = false;
+      r.xr.getSession()?.end().catch(() => {});
+    }
+  }
+
   function drawHud(actionLine) {
     if (!state || island < 0) return;
-    const hearts = "♥".repeat(Math.max(0, state.lives ?? 3));
-    const isLost = !!state.game?.lost;
-    hud.bg(isLost ? "#6b1818f5" : "#142f40eb", isLost ? "#ff9e9e" : "#ffe3a9");
-    hud.text(
-      `${island + 1}/${stages} · ${maps[island].name}   ${hearts}`,
-      44,
-      38,
-      "#ffd65d",
-    );
-    hud.text(
-      isLost ? "KAYBETTİNİZ!" : platform.objective?.(state) || maps[island].task,
-      116,
-      isLost ? 44 : 33,
-      isLost ? "#fff4da" : "#fff1d7",
-    );
-    hud.text(
-      isLost ? "Tekrar başlamak için Tetiğe bas" : actionLine,
-      188,
-      38,
-      isLost ? "#ffd65d" : "#99f4bc",
-    );
+    // Top-left cartoon HUD (matches PC)
+    vrHudL.bg("#fff4daef", "#19354b");
+    vrHudL.text(`${island + 1}/${stages} · ${maps[island].name}`, 44, 34, "#19354b");
+    const loot = platform.lootSummary?.(state) || "";
+    vrHudL.text(loot || "Hazır", 112, 32, "#c76818");
+    vrHudL.text(platform.objective?.(state) || maps[island].task, 182, 26, "#1f3e52");
+
+    // Top-right cartoon hearts
+    vrHudR.bg("#fff4daef", "#19354b");
+    const lives = Math.max(0, Math.min(3, state.lives ?? 3));
+    vrHudR.text("♥".repeat(lives) + "♡".repeat(3 - lives), 56, 52, "#ff4c4c");
+
+    // Bottom action prompt (only shown when near interactable)
+    vrAction.m.userData.hasText = !!actionLine;
+    if (actionLine) {
+      vrAction.bg("#ffca43f2", "#19354b");
+      vrAction.text(actionLine, 64, 38, "#19354b");
+    }
+    if (vrMenuOpen || state.game?.lost) drawVrModal();
   }
 
   function center() {
@@ -658,6 +829,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     pendingReset = false;
     vrGrab = null;
     vrMenuOpen = false;
+    respawnSafeUntil = Date.now() + 1600;
     if (state?.me != null && avatars[state.me]) {
       avatars[state.me].g.visible = false;
       avatars[state.me].g.rotation.set(0, 0, 0);
@@ -683,14 +855,38 @@ export async function world(canvas, send, voice, action, platform = {}) {
     jumpVy = 5.4;
   }
 
+  const vrBaseY = new Map();
   function update(s) {
+    const prevLost = state?.game?.lost;
     state = s;
     const was = active;
     active = !!s && s.level >= 0 && s.level < stages;
     play.visible = active;
     lobby.visible = !active;
-    if (s && s.event === "fell" && active) {
+    if (active && prevLost && !s.game.lost) {
+      // Immediately snap back to spawn on retry so the next frame never re-triggers water fall!
+      center();
+    }
+    if (s && s.game?.lost && !prevLost && active) {
       loseUntil = Date.now() + 2800;
+      const actor = s.game.lost.actor;
+      const isVoid = s.game.lost.reason === "void";
+      const pPos = actor === s.me ? [rig.position.x, jumpY, rig.position.z] : poses.get(actor);
+      const fx = pPos ? pPos[0] : spawn(actor)[0];
+      const fz = pPos ? pPos[2] : spawn(actor)[1];
+      const fy = pPos && actor === s.me ? jumpY : 0.2;
+      if (!fallSeq) {
+        fallSeq = {
+          at: Date.now(),
+          actor,
+          x: fx,
+          z: fz,
+          y: fy,
+          yaw: actor === s.me ? yaw : (pPos?.[3] || 0),
+          isVoid,
+        };
+      }
+      spawnSplash(fx, Math.max(0.08, fy), fz, maps[s.level].theme, isVoid);
     }
     if (s && s.actor != null && s.item != null && active && maps[s.level]) {
       const o = maps[s.level].items[s.item];
@@ -979,11 +1175,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
 
   function onVrGrabStart(handIndex) {
     if (!active || platform.paused?.()) return;
-    if (state?.game?.lost) {
-      send({ act: "retry" });
+    if (vrMenuOpen || state?.game?.lost) {
+      haptic(grips[handIndex]?.userData?.src, 0.45, 35);
+      clickVrModal();
       return;
     }
-    if (vrMenuOpen) return;
     const idx = findVrTarget(handIndex);
     if (idx < 0) return;
     const o = maps[island].items[idx];
@@ -1053,8 +1249,71 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const reduced = prefs.reduced,
       t = reduced ? 0 : ms * 0.001;
     spin(t);
-    hud.m.visible = xr && active && !vrMenuOpen;
-    vrMenu.m.visible = xr && active && vrMenuOpen;
+    const modalActive = xr && active && (vrMenuOpen || !!state?.game?.lost);
+    vrHudL.m.visible = xr && active && !modalActive;
+    vrHudR.m.visible = xr && active && !modalActive;
+    vrAction.m.visible = xr && active && !modalActive && !!vrAction.m.userData.hasText;
+    vrModal.m.visible = modalActive;
+    // Update 3D splash / lava / cloud-void particles
+    for (const p of splashPool) {
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.m.visible = false;
+      } else {
+        p.m.position.x += p.vx * dt;
+        p.m.position.y += p.vy * dt;
+        p.m.position.z += p.vz * dt;
+        p.vy -= 9.8 * dt;
+        p.m.rotation.x += dt * 4;
+        p.m.rotation.y += dt * 3;
+        p.m.material.opacity = Math.max(0, p.life / p.maxLife);
+      }
+    }
+    // VR laser pointer when menu or Kaybettiniz modal is open
+    if (modalActive) {
+      const aimCtrl =
+        ctrls.find((c) => c.userData.src?.handedness === "right" && c.visible) ||
+        ctrls.find((c) => c.visible);
+      if (aimCtrl) {
+        aimCtrl.updateWorldMatrix(true, false);
+        vrRayMat.identity().extractRotation(aimCtrl.matrixWorld);
+        vrRaycaster.ray.origin.setFromMatrixPosition(aimCtrl.matrixWorld);
+        vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(vrRayMat);
+        const hits = vrRaycaster.intersectObject(vrModal.m, false);
+        vrRay.visible = true;
+        vrRay.position.copy(vrRaycaster.ray.origin);
+        vrRay.quaternion.setFromRotationMatrix(vrRayMat);
+        if (hits.length && hits[0].uv) {
+          vrRay.scale.set(1, 1, hits[0].distance);
+          vrDot.visible = true;
+          vrDot.position.copy(hits[0].point);
+          const py = (1 - hits[0].uv.y) * 594;
+          const btns = getModalButtons();
+          let hitIdx = -1;
+          btns.forEach((b, idx) => {
+            if (Math.abs(py - b.y) < 42) hitIdx = idx;
+          });
+          if (hitIdx !== vrHoverBtn) {
+            vrHoverBtn = hitIdx;
+            drawVrModal();
+          }
+        } else {
+          vrRay.scale.set(1, 1, 2.2);
+          vrDot.visible = false;
+          if (vrHoverBtn !== -1) {
+            vrHoverBtn = -1;
+            drawVrModal();
+          }
+        }
+      } else {
+        vrRay.visible = false;
+        vrDot.visible = false;
+      }
+    } else {
+      vrRay.visible = false;
+      vrDot.visible = false;
+    }
     const showFp = active && !xr && !fallSeq && !state?.game?.lost;
     fpHands.forEach((fp) => (fp.h.visible = showFp));
 
@@ -1094,7 +1353,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const mHeld = !!(b?.[4]?.pressed || b?.[5]?.pressed);
             if (mHeld && !leftMenuHeld) {
               vrMenuOpen = !vrMenuOpen;
-              if (vrMenuOpen) drawVrMenu();
+              vrHoverBtn = -1;
+              if (vrMenuOpen) drawVrModal();
             }
             leftMenuHeld = mHeld;
           } else {
@@ -1137,25 +1397,25 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
       }
 
-      // Dramatic external-camera fall sequence (water/lava pool or sky void)
+      // Dramatic external-camera fall sequence for EVERYONE watching the falling fox
       if (fallSeq) {
-        const elapsed = Math.min(2.2, (Date.now() - fallSeq.at) / 1000);
-        const meAv = avatars[state.me];
+        const elapsed = Math.min(2.4, (Date.now() - fallSeq.at) / 1000);
+        const victimAv = avatars[fallSeq.actor ?? state.me];
         const dropY = fallSeq.isVoid
           ? fallSeq.y - 5.6 * elapsed * elapsed
           : Math.max(-1.4, fallSeq.y - 3.2 * elapsed * elapsed);
-        if (meAv) {
-          meAv.g.visible = true;
-          meAv.g.position.set(fallSeq.x, dropY, fallSeq.z);
-          meAv.g.rotation.set(
+        if (victimAv) {
+          victimAv.g.visible = true;
+          victimAv.g.position.set(fallSeq.x, dropY, fallSeq.z);
+          victimAv.g.rotation.set(
             elapsed * (fallSeq.isVoid ? 1.8 : 0.7),
             fallSeq.yaw + Math.PI + elapsed * (fallSeq.isVoid ? 2.4 : 1.1),
             elapsed * (fallSeq.isVoid ? 1.1 : 0.4),
           );
-          meAv.animate(ms * 0.001, 0, dt, null, { falling: true });
+          victimAv.animate(ms * 0.001, 0, dt, null, { falling: true });
         }
         if (!xr) {
-          // Pull camera outside & above looking down at your falling fox
+          // Pull camera outside & above looking down at the falling fox (for all PC/mobile players!)
           rig.rotation.y = 0;
           rig.position.set(fallSeq.x, 0, fallSeq.z);
           const orbit = fallSeq.yaw + elapsed * 0.45;
@@ -1207,9 +1467,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
         if (canStep(pos.x, pos.z + v.z)) pos.z += v.z;
         const fellVoid = inVoid(pos.x, pos.z);
         const fellWater = !fellVoid && inWater(island, state.game, pos.x, pos.z) && jumpY < 0.12;
-        if (fellVoid || fellWater) {
+        if ((fellVoid || fellWater) && Date.now() > respawnSafeUntil) {
           fallSeq = {
             at: Date.now(),
+            actor: state.me,
             x: pos.x,
             z: pos.z,
             y: jumpY,
@@ -1217,9 +1478,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
             isVoid: fellVoid,
           };
           loseUntil = fallSeq.at + 2800;
+          spawnSplash(pos.x, Math.max(0.08, jumpY), pos.z, maps[island].theme, fellVoid);
           send({ act: "fall", level: island, reason: fellVoid ? "void" : "water" });
         } else if (!canStep(pos.x, pos.z)) {
-          center(true);
+          center();
         }
       }
 
@@ -1260,19 +1522,22 @@ export async function world(canvas, send, voice, action, platform = {}) {
       camera.updateWorldMatrix(true, false);
       inv.copy(camera.matrixWorld).invert();
 
-      // Animate PEAK-style 2 first-person fox hands on PC & mobile
+      // Animate PEAK-style 2 first-person fox hands: barely peeking when looking ahead, fully visible when looking down!
       if (showFp) {
         const moving = Math.hypot(x, z) > 0.1;
         const carrying = state?.game?.carried?.[state?.me] != null;
+        const lookDown = T.MathUtils.clamp(-pitch / 0.85, 0, 1);
         const freq = sprinting ? 14 : 9;
         fpHands.forEach(({ h, fingers, side }) => {
           const phase = side < 0 ? 0 : Math.PI;
-          const bobY = moving ? Math.sin(t * freq + phase) * 0.022 : Math.sin(t * 2.2 + phase) * 0.004;
-          const bobZ = moving ? Math.cos(t * freq + phase) * 0.018 : 0;
+          const bobY = moving ? Math.sin(t * freq + phase) * 0.02 : Math.sin(t * 2.2 + phase) * 0.004;
+          const bobZ = moving ? Math.cos(t * freq + phase) * 0.016 : 0;
+          const restY = T.MathUtils.lerp(-0.45, -0.26, lookDown);
+          const restZ = T.MathUtils.lerp(-0.35, -0.49, lookDown);
           let px = side * (carrying ? 0.21 : 0.28),
-            py = (carrying ? -0.28 : -0.34) + bobY + Math.min(0.08, jumpY * 0.045),
-            pz = (carrying ? -0.56 : -0.47) + bobZ,
-            rx = carrying ? 0.18 : 0.06,
+            py = (carrying ? -0.28 : restY) + bobY + Math.min(0.08, jumpY * 0.045),
+            pz = (carrying ? -0.56 : restZ) + bobZ,
+            rx = carrying ? 0.18 : T.MathUtils.lerp(-0.18, 0.16, lookDown),
             rz = -side * (carrying ? 0.24 : 0.14),
             gripAmt = carrying ? 0.85 : 0.18;
           if (side > 0 && fpAnim) {
@@ -1401,22 +1666,32 @@ export async function world(canvas, send, voice, action, platform = {}) {
 
       const now = Date.now();
       avatars.forEach(({ g, head, animate, badge }, i) => {
-        if (!g.visible) return;
+        if (!g.visible || (fallSeq && fallSeq.actor === i)) return;
         const pos = poses.get(i);
         if (pos) {
           const [px, py, pz, ry, rx] = pos;
           const isVrRemote = pos.length > 5;
-          const jumpOff = isVrRemote ? 0 : Math.max(0, py - 1.58);
-          v.set(px, jumpOff, pz);
-          const speed = Math.min(1, Math.hypot(g.position.x - px, g.position.z - pz) * 4);
-          g.position.lerp(v, 1 - Math.exp(-dt * 12));
+          let jumpOff = 0;
+          if (isVrRemote) {
+            // Track grounded VR eye height so jumping lifts the fox UP instead of scaling it bigger!
+            const prevBase = vrBaseY.get(i) ?? T.MathUtils.clamp(py, 1.15, 1.75);
+            const nextBase = py < prevBase + 0.08 ? T.MathUtils.lerp(prevBase, T.MathUtils.clamp(py, 1.15, 1.75), 0.12) : prevBase;
+            vrBaseY.set(i, nextBase);
+            jumpOff = Math.max(0, py - nextBase - 0.05);
+          } else {
+            jumpOff = Math.max(0, py - 1.58);
+          }
+          // Offset VR avatar torso 0.08m behind headset eyes so waist/chest hands stay outside the coat
+          const backX = isVrRemote ? Math.sin(ry) * 0.08 : 0;
+          const backZ = isVrRemote ? Math.cos(ry) * 0.08 : 0;
+          v.set(px + backX, jumpOff, pz + backZ);
+          const speed = Math.min(1, Math.hypot(g.position.x - v.x, g.position.z - v.z) * 4);
+          g.position.lerp(v, 1 - Math.exp(-dt * 14));
           g.rotation.y = ry + Math.PI;
           head.rotation.y = 0;
           head.rotation.x = -rx;
           head.position.y = 1.61;
-          g.scale.setScalar(
-            isVrRemote ? T.MathUtils.clamp(py / 1.61, 0.82, 1.14) : 0.98,
-          );
+          g.scale.setScalar(0.98);
           const anim = actorAnims.get(i);
           const animAge = anim ? (now - anim.at) / 1000 : 99;
           let pullProg = null;
