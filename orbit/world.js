@@ -472,7 +472,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
       return { corner, side, baseX: side * 0.068, baseY: mouthRestY + 0.002 };
     });
     const eyes = parts.filter((o) => /^(eye|glint)/.test(o.name));
-    const earParts = parts.filter((o) => /^(ear|inner|tuft)/.test(o.name));
+    const earPivots = [-1, 1].map((side) => {
+      const eg = group(head);
+      eg.position.set(side * 0.115, 0.055, -0.035);
+      const suf = side < 0 ? "L" : "R";
+      for (const o of parts) {
+        if (o.name === "ear" + suf || o.name === "inner" + suf || o.name === "tuft" + suf) {
+          parent(o, eg);
+        }
+      }
+      return { eg, side };
+    });
     const cloak = parts.filter((o) => /^(cape|border|edge)/.test(o.name));
     // 3D Cartoon Head Cosmetics (snugly fitted to pilot.glb head: y=0.11 x=±0.150, y=0.16 x=±0.083)
     const hatGoldMat = new T.MeshStandardMaterial({
@@ -502,23 +512,23 @@ export async function world(canvas, send, voice, action, platform = {}) {
     hatCrown.add(crownGem);
 
     const hatWizard = group(head);
-    hatWizard.position.set(0, 0.152, -0.032);
-    hatWizard.rotation.x = -0.14;
+    hatWizard.position.set(0, 0.142, -0.028);
+    hatWizard.rotation.x = -0.12;
     const wizMat = new T.MeshStandardMaterial({
       color: 0x3b358c,
       roughness: 0.72,
       flatShading: true,
     });
-    const wizBrim = new T.Mesh(new T.CylinderGeometry(0.205, 0.215, 0.024, 16), wizMat);
-    const wizCone = new T.Mesh(new T.ConeGeometry(0.125, 0.31, 12), wizMat);
-    wizCone.position.y = 0.155;
-    const wizBand = new T.Mesh(new T.CylinderGeometry(0.124, 0.13, 0.038, 12), hatGoldMat);
+    const wizBrim = new T.Mesh(new T.CylinderGeometry(0.215, 0.228, 0.026, 16), wizMat);
+    const wizCone = new T.Mesh(new T.ConeGeometry(0.138, 0.31, 12), wizMat);
+    wizCone.position.y = 0.15;
+    const wizBand = new T.Mesh(new T.CylinderGeometry(0.138, 0.144, 0.04, 12), hatGoldMat);
     wizBand.position.y = 0.026;
     hatWizard.add(wizBrim, wizCone, wizBand);
 
     const hatPirate = group(head);
-    hatPirate.position.set(0, 0.146, -0.03);
-    hatPirate.rotation.x = -0.1;
+    hatPirate.position.set(0, 0.136, -0.025);
+    hatPirate.rotation.x = -0.08;
     const pirMat = new T.MeshStandardMaterial({
       color: 0x1d2b3a,
       roughness: 0.75,
@@ -760,12 +770,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
       for (const [k, mesh] of Object.entries(hats)) {
         mesh.visible = k === hatId;
       }
-      // Tuck ears neatly under full-coverage hats so ears NEVER clip through hat geometry!
-      const tuckEars = hatId === "explorer" || hatId === "wizard" || hatId === "pirate" || hatId === "viking";
+      // Keep fox ears ALWAYS visible — fold them cutely outward under full-coverage hats so zero baldness & zero clipping!
+      const foldEars = hatId === "explorer" || hatId === "wizard" || hatId === "pirate" || hatId === "viking";
       const shrinkEars = hatId === "astro";
-      for (const ep of earParts) {
-        ep.visible = !tuckEars;
-        ep.scale.setScalar(shrinkEars ? 0.72 : 1);
+      for (const { eg, side } of earPivots) {
+        eg.rotation.z = foldEars ? -side * 0.62 : shrinkEars ? -side * 0.24 : 0;
+        eg.position.set(
+          side * (foldEars ? 0.145 : 0.115),
+          foldEars ? 0.015 : 0.055,
+          -0.035,
+        );
+        eg.scale.setScalar(shrinkEars ? 0.72 : 1);
       }
       const backId = style?.back || "none";
       for (const [k, mesh] of Object.entries(backs)) {
