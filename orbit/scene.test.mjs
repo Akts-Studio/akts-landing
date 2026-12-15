@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { world } from "./world.js";
-import { maps, initial } from "./logic.mjs";
+import { maps, initial, stageFor } from "./logic.mjs";
 test("GLB animation, controller poses and object interaction across all stages", async () => {
   const noop = () => {};
   const ctx = new Proxy(
@@ -76,26 +76,27 @@ test("GLB animation, controller poses and object interaction across all stages",
     on: true,
     name: "Kaşif " + id,
   }));
-  for (let i = 0; i < maps.length; i++) {
-    view.update({
-      level: i,
-      me: 1,
-      players,
-      game: initial(),
-      room: { hints: true },
-    });
-    loop(200 + i * 180);
-    assert.equal(picked, "");
-    const o = maps[i].items[0];
-    cam.parent.position.set(o.x, 0, o.z);
-    loop(255 + i * 180);
-    view.use();
-    assert.equal(packet.act, "use");
-    assert.equal(packet.index, 0);
-    scene.traverseVisible((o) =>
-      assert.ok(o.matrixWorld.elements.every(Number.isFinite)),
-    );
-  }
+  for (const size of [2, 3, 4])
+    for (let i = 0; i < maps.length; i++) {
+      view.update({
+        level: i,
+        me: 1,
+        players,
+        game: initial(size),
+        room: { hints: true },
+      });
+      loop(200 + i * 180);
+      assert.equal(picked, "");
+      const o = stageFor(i, { size }).items[0];
+      cam.parent.position.set(o.x, 0, o.z);
+      loop(255 + i * 180);
+      view.use();
+      assert.equal(packet.act, "use");
+      assert.equal(packet.index, 0);
+      scene.traverseVisible((o) =>
+        assert.ok(o.matrixWorld.elements.every(Number.isFinite)),
+      );
+    }
   xr.isPresenting = true;
   for (const [i, g] of grip.entries())
     g.dispatchEvent({
@@ -149,17 +150,38 @@ test("GLB animation, controller poses and object interaction across all stages",
     Math.abs(packet.load[0] + 10) < 0.01 && Math.abs(packet.load[2] - 8) < 0.01,
   );
   assert.ok(packet.load[1] > 0.4 && packet.load[1] <= 0.5);
+  // Rotating the wrist around a corner must not move the grabbed point.
+  grip[0].rotation.y = Math.PI / 3;
+  loop(5000);
+  const contact = new T.Vector3(-0.3, 0.8 - 0.545, 0.55)
+    .applyQuaternion(new T.Quaternion().fromArray(packet.rotation))
+    .add(new T.Vector3().fromArray(packet.load));
+  contact.y += 0.545;
+  assert.ok(
+    contact.distanceTo(grip[0].getWorldPosition(new T.Vector3())) < 0.001,
+  );
+  assert.ok(Math.abs(packet.load[0] + 10) > 0.1);
+  grip[0].rotation.y = 0;
+  loop(5100);
   grip[1].position.set(0.3, 1.3, -0.45);
   hand[1].dispatchEvent({ type: "squeezestart" });
-  loop(5000);
+  loop(5200);
   assert.equal(packet.both, true);
+  grip[1].position.y += 0.3;
+  loop(5300);
+  assert.ok(Math.abs(packet.rotation[2]) > 0.18);
+  const beforeTransfer = packet.load;
   hand[0].dispatchEvent({ type: "selectend" });
-  loop(5100);
+  loop(5400);
+  assert.deepEqual(
+    packet.load.map((v) => v.toFixed(3)),
+    beforeTransfer.map((v) => v.toFixed(3)),
+  );
   assert.equal(packet.both, false);
   hand[1].dispatchEvent({ type: "squeezeend" });
   assert.equal(packet.act, "drop");
   assert.ok(packet.height > 0.4);
-  assert.ok(Math.abs(packet.pos[0] + 10) < 0.01);
+  assert.ok(Math.abs(packet.pos[0] - beforeTransfer[0]) < 0.001);
   view.update({ level: maps.length, players, me: 0 });
-  loop(5200);
+  loop(5500);
 });

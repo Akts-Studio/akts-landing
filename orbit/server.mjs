@@ -2,6 +2,8 @@ import { WebSocketServer } from "ws";
 import { randomInt, randomBytes } from "node:crypto";
 import {
   maps,
+  stageFor,
+  supportsReady,
   stages,
   spawn,
   initial,
@@ -80,7 +82,7 @@ function advance(r) {
           send(p.s, { kind: "warning", error: "İlerleme kaydedilemedi." });
         }
   r.level = r.level === -1 ? r.room.start : r.room.tour ? r.level + 1 : stages;
-  r.game = initial();
+  r.game = initial(Math.max(2, online(r).length));
   r.rev++;
   for (const p of r.players) {
     p.pos = spawn(p.id);
@@ -118,7 +120,7 @@ function retryStage(r) {
   r.lives = {};
   for (const q of r.players) r.lives[q.id] = 3;
   r.ghosts = [];
-  r.game = initial();
+  r.game = initial(Math.max(2, online(r).length));
   r.retryAt = Date.now();
   r.rev++;
   for (const q of r.players) {
@@ -281,6 +283,13 @@ wss.on("connection", (s) => {
         r.players.push(p);
       }
       p.s = s;
+      if (
+        stageFor(r.level, r.game) &&
+        online(r).length >= 2 &&
+        online(r).length > r.game.size
+      ) {
+        retryStage(r);
+      }
       p.pos = spawn(p.id);
       p.generation = (p.generation || 0) + 1;
       r.empty = 0;
@@ -301,7 +310,7 @@ wss.on("connection", (s) => {
         [5, 21, 25].includes(m.pos.length) &&
         m.pos.every((x) => Number.isFinite(x) && Math.abs(x) < 26)
       ) {
-        if (m.level !== r.level || !maps[r.level]) return;
+        if (m.level !== r.level || !stageFor(r.level, r.game)) return;
         const isGhost = r.ghosts?.includes(p.id);
         const dest = [m.pos[0], m.pos[2]];
         if (!isGhost && !walkable(r.level, r.game, ...dest)) {
@@ -324,8 +333,8 @@ wss.on("connection", (s) => {
         if (!isGhost) {
           bridge(r);
           // Automatic Exit Zone: bringing colored keys unlocks padlocks on the gate; when open, stepping in marks ready!
-          const exitIdx = maps[r.level].items.length - 1;
-          const exitObj = maps[r.level].items[exitIdx];
+          const exitIdx = stageFor(r.level, r.game).items.length - 1;
+          const exitObj = stageFor(r.level, r.game).items[exitIdx];
           if (
             !r.game.lost &&
             exitObj?.kind === "exit" &&
@@ -360,13 +369,25 @@ wss.on("connection", (s) => {
               id: p.id,
               pos: m.pos,
               load,
+              rotation:
+                load &&
+                Array.isArray(m.rotation) &&
+                m.rotation.length === 4 &&
+                m.rotation.every(Number.isFinite) &&
+                Math.abs(Math.hypot(...m.rotation) - 1) < 0.001
+                  ? m.rotation
+                  : null,
               both: m.both === true,
             });
       }
       return;
     }
     if (m.act === "drop") {
-      if (m.level === r.level && maps[r.level] && !r.ghosts?.includes(p.id)) {
+      if (
+        m.level === r.level &&
+        stageFor(r.level, r.game) &&
+        !r.ghosts?.includes(p.id)
+      ) {
         const dest =
           Array.isArray(m.pos) &&
           m.pos.length === 2 &&
@@ -382,13 +403,13 @@ wss.on("connection", (s) => {
       return;
     }
     if (m.act === "fall") {
-      if (m.level === r.level && maps[r.level]) {
+      if (m.level === r.level && stageFor(r.level, r.game)) {
         failStage(r, p.id, m.reason === "void" ? "void" : "water");
       }
       return;
     }
     if (m.act === "retry") {
-      if (maps[r.level] && r.game.lost) {
+      if (stageFor(r.level, r.game) && r.game.lost) {
         retryStage(r);
       }
       return;
@@ -396,10 +417,10 @@ wss.on("connection", (s) => {
     if (m.act === "pull") {
       if (
         m.level === r.level &&
-        maps[r.level] &&
+        stageFor(r.level, r.game) &&
         Number.isInteger(m.index) &&
         m.index >= 0 &&
-        m.index < maps[r.level].items.length &&
+        m.index < stageFor(r.level, r.game).items.length &&
         Number.isFinite(m.progress) &&
         m.progress >= 0 &&
         m.progress <= 1
@@ -438,15 +459,31 @@ wss.on("connection", (s) => {
 
     if (
       m.act !== "use" ||
-      !maps[r.level] ||
+      !stageFor(r.level, r.game) ||
       a.length < 2 ||
       r.ghosts?.includes(p.id) ||
       m.level !== r.level ||
       !Number.isInteger(m.index)
     )
       return;
-    const stage = maps[r.level];
-    if (stage.items[m.index]?.kind === "switch") {
+    const stage = stageFor(r.level, r.game);
+    const kind = stage.items[m.index]?.kind;
+    if (
+      (kind === "lock" || kind === "switch") &&
+      !supportsReady(
+        stage,
+        a.filter((q) => !r.ghosts?.includes(q.id) && q.id !== r.game.keeper),
+        p.id,
+        m.index / 2,
+      )
+    ) {
+      send(s, {
+        kind: "warning",
+        error: "Beyaz halkaların her birinde bir arkadaşın durmalı.",
+      });
+      return;
+    }
+    if (kind === "switch") {
       const [x, z] = stage.gates[m.index / 2];
       if (
         !a.some(
@@ -487,13 +524,21 @@ wss.on("connection", (s) => {
     if (!p) return;
     p.s = null;
     r.rev++;
-    delete r.game.carried[p.id];
+    returnPlayerItems(r.game, p.id);
     bridge(r);
     if (!online(r).length) r.empty = Date.now();
     const generation = p.generation;
     function remove() {
       if (p.s || generation !== p.generation) return;
       r.players = r.players.filter((q) => q !== p);
+      if (
+        stageFor(r.level, r.game) &&
+        online(r).length >= 2 &&
+        online(r).length < r.game.size
+      ) {
+        retryStage(r);
+        return;
+      }
       if (r.level === -1)
         return r.players.length ? broadcast(r) : rooms.delete(r.code);
       r.rev++;
@@ -504,7 +549,7 @@ wss.on("connection", (s) => {
     const remaining = online(r);
     if (
       remaining.length >= 2 &&
-      maps[r.level] &&
+      stageFor(r.level, r.game) &&
       remaining.every((q) => r.game.escaped.includes(q.id))
     )
       advance(r);
@@ -528,7 +573,7 @@ setInterval(() => {
 setInterval(() => {
   for (const r of rooms.values()) {
     const g = r.game;
-    if (!maps[r.level] || !g || g.lost || g.open) continue;
+    if (!stageFor(r.level, r.game) || !g || g.lost || g.open) continue;
     const event = settle(r.level, g);
     if (event) {
       r.rev++;
@@ -537,6 +582,7 @@ setInterval(() => {
     if (g.until && Date.now() > g.until) {
       g.song = 0;
       g.last = null;
+      g.turn = [];
       g.until = 0;
       r.rev++;
       broadcast(r, "timeout");

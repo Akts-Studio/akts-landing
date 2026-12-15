@@ -37,6 +37,8 @@ async function join(code = "", token, options = {}) {
 }
 import {
   maps,
+  stageFor,
+  mirrorAngle,
   spawn,
   initial,
   walkable,
@@ -81,44 +83,55 @@ function reachable(level, state) {
   return [...seen].map((key) => key.split(",").map(Number));
 }
 test("All targets reachable via collision-free paths, bridge needs second player", () => {
-  for (const [level, map] of maps.entries()) {
-    const game = initial(),
-      p = { id: 0, pos: spawn(0) };
-    if (map.water) {
-      assert.equal(interact(level, game, p, 0), null);
-      assert.ok(!reachable(level, game).some(([, z]) => z < 0));
-      p.pos = [map.items[0].x, map.items[0].z];
-      interact(level, game, p, 0);
-      assert.equal(updateBridge(level, game, [p]), false);
-      p.pos = spawn(0);
-      assert.ok(updateBridge(level, game, [p]));
-      game.bridge = true;
-    }
-    if (map.gates) {
-      for (const [i, [x, z]] of map.gates.entries()) {
-        assert.ok(!reachable(level, game).some(([u, v]) => u > -8 && v < z));
-        const o = map.items[2 * i];
-        assert.ok(reachable(level, game).some((pos) => distance(pos, o) < 0.8));
-        assert.ok(interact(level, game, { id: 0, pos: [o.x, o.z] }, 2 * i));
-        const pos = [x, z - 1.65];
-        assert.ok(
-          reachable(level, game).some(
-            (p) => distance(p, { x, z: z - 1.65 }) < 0.8,
-          ),
-        );
-        assert.equal(interact(level, game, { id: 0, pos }, 2 * i + 1), null);
-        assert.ok(interact(level, game, { id: 1, pos }, 2 * i + 1));
+  for (const size of [2, 3, 4])
+    for (const level of maps.keys()) {
+      const map = stageFor(level, { size }),
+        game = initial(size),
+        p = { id: 0, pos: spawn(0) };
+      if (map.water) {
+        assert.equal(interact(level, game, p, 0), null);
+        assert.ok(!reachable(level, game).some(([, z]) => z < 0));
+        p.pos = [map.items[0].x, map.items[0].z];
+        interact(level, game, p, 0);
+        assert.equal(updateBridge(level, game, [p]), false);
+        p.pos = spawn(0);
+        assert.ok(updateBridge(level, game, [p]));
+        game.bridge = true;
       }
+      if (map.gates) {
+        for (const [i, [x, z]] of map.gates.entries()) {
+          assert.ok(!reachable(level, game).some(([u, v]) => u > -8 && v < z));
+          const before = reachable(level, game);
+          assert.equal(map.rings[i].length, size - 2);
+          for (const [u, v] of map.rings[i])
+            assert.ok(
+              before.some((p) => distance(p, { x: u, z: v }) < 0.75),
+              map.name + " " + i + " " + u + " " + v,
+            );
+          const o = map.items[2 * i];
+          assert.ok(
+            reachable(level, game).some((pos) => distance(pos, o) < 0.8),
+          );
+          assert.ok(interact(level, game, { id: 0, pos: [o.x, o.z] }, 2 * i));
+          const pos = [x, z - 1.65];
+          assert.ok(
+            reachable(level, game).some(
+              (p) => distance(p, { x, z: z - 1.65 }) < 0.8,
+            ),
+          );
+          assert.equal(interact(level, game, { id: 0, pos }, 2 * i + 1), null);
+          assert.ok(interact(level, game, { id: 1, pos }, 2 * i + 1));
+        }
+      }
+      const ground = reachable(level, game);
+      for (const o of map.items)
+        assert.ok(
+          ground.some(
+            (pos) => distance(pos, o) < 1.6 && canReach(level, game, pos, o),
+          ),
+          map.name + " " + o.label,
+        );
     }
-    const ground = reachable(level, game);
-    for (const o of map.items)
-      assert.ok(
-        ground.some(
-          (pos) => distance(pos, o) < 1.6 && canReach(level, game, pos, o),
-        ),
-        map.name + " " + o.label,
-      );
-  }
 });
 for (const size of [2, 3, 4])
   test(
@@ -146,22 +159,72 @@ for (const size of [2, 3, 4])
       host.send({ act: "rtc", to: 1, ice: { candidate: "test" } });
       await until(() => team[1].rtc);
       assert.equal(team[1].rtc.from, 0);
-      const steps = maps.map((m, l) => {
+      const layouts = maps.map((_, l) => stageFor(l, { size }));
+      const steps = layouts.map((m, l) => {
         if (m.song)
           return (m.reverse ? [...m.song].reverse() : m.song).map((i, j) => [
-            j % 2,
+            j % size,
             i,
           ]);
-        if (m.light)
-          return (l === 3 ? [2, 1] : l === 11 ? [2, 1, 3, 3] : [2, 1]).flatMap(
-            (n, i) => Array.from({ length: n }, () => [i % 2, i]),
-          );
-        if (m.line)
-          return [
-            [0, 0],
-            [1, 3],
-          ];
-        return m.items.slice(0, -1).map((o, i) => [l === 5 ? 0 : i % 2, i]);
+        const n = m.items.length - 1;
+        if (m.light) {
+          for (let code = 0; code < 4 ** n; code++) {
+            const angles = Array.from(
+              { length: n },
+              (_, i) => Math.floor(code / 4 ** i) % 4,
+            );
+            if (trace(m, angles).solved)
+              return angles.flatMap((a, i) =>
+                Array.from(
+                  {
+                    length:
+                      (a +
+                        4 -
+                        Math.round((mirrorAngle(m, {}, i) * 4) / Math.PI)) %
+                      4,
+                  },
+                  () => [i % size, i],
+                ),
+              );
+          }
+          assert.fail("No optical route " + l);
+        }
+        if (m.items[0].kind === "node") {
+          for (let mask = 1; mask < 2 ** n; mask++) {
+            const g = initial(size),
+              actions = [];
+            for (let i = 0; i < n; i++)
+              if (mask & (1 << i)) {
+                const o = m.items[i];
+                interact(
+                  l,
+                  g,
+                  { id: actions.length % size, pos: [o.x, o.z] },
+                  i,
+                );
+                actions.push([actions.length % size, i]);
+              }
+            if (g.open) return actions;
+          }
+          assert.fail("No circuit solution " + l);
+        }
+        let crates = 0,
+          pads = 0,
+          fires = 0;
+        return m.items
+          .slice(0, -1)
+          .map((o, i) => [
+            o.kind === "crate"
+              ? crates++
+              : o.kind === "pad"
+                ? pads++
+                : o.kind === "fire"
+                  ? fires++
+                  : m.gates
+                    ? i % 2
+                    : i % size,
+            i,
+          ]);
       });
       // Verify live lever pull sync works before completing map 0
       host.send({ act: "pull", level: 0, index: 0, progress: 0.65 });
@@ -213,11 +276,22 @@ for (const size of [2, 3, 4])
       assert.equal(host.state.game.done.length, 0);
       for (const [level, sequence] of steps.entries()) {
         assert.equal(host.state.level, level);
+        assert.equal(host.state.game.size, size);
         async function use(id, index) {
-          const obj = maps[level].items[index],
+          const obj = layouts[level].items[index],
             prev = host.state.rev;
+          if (["switch", "lock"].includes(obj.kind)) {
+            for (const [k, [x, z]] of (
+              layouts[level].rings?.[index / 2] || layouts[level].support
+            ).entries()) {
+              team[k + 2].send({ act: "pose", level, pos: [x, 1.6, z, 0, 0] });
+              await until(
+                () => host.pose?.id === k + 2 && host.pose.pos[0] === x,
+              );
+            }
+          }
           if (obj.kind === "switch") {
-            const [x, z] = maps[level].gates[index / 2];
+            const [x, z] = layouts[level].gates[index / 2];
             team[1].send({ act: "pose", level, pos: [x, 1.6, z + 1.5, 0, 0] });
             await until(
               () => host.pose?.pos[0] === x && host.pose.pos[2] === z + 1.5,
@@ -236,12 +310,12 @@ for (const size of [2, 3, 4])
           await until(() => host.state.rev > prev);
           await sleep(25);
         }
-        const exitIdx = maps[level].items.length - 1;
+        const exitIdx = layouts[level].items.length - 1;
         for (const [id, index] of sequence) {
           await use(id, index);
           // Colored keys must be delivered to the exit gate locks to unlock them!
-          if (maps[level].items[index].kind === "key") {
-            const exitObj = maps[level].items[exitIdx];
+          if (layouts[level].items[index].kind === "key") {
+            const exitObj = layouts[level].items[exitIdx];
             const prev = host.state.rev;
             team[id].send({
               act: "pose",
@@ -256,7 +330,7 @@ for (const size of [2, 3, 4])
         for (let i = 0; i < size; i++) {
           if (host.state.level !== level) break;
           if (host.state.game.escaped.includes(i)) continue;
-          const exitObj = maps[level].items[exitIdx];
+          const exitObj = layouts[level].items[exitIdx];
           const prev = host.state.rev;
           team[i].send({
             act: "pose",
@@ -383,5 +457,29 @@ test("Timed relay and furnaces require distinct players within the time window",
     assert.equal(g.done.length, 0);
     use(1, 1, 20000);
     assert.equal(g.done.length, 0);
+  }
+});
+
+test("Rescale the current puzzle after a teammate leaves without changing other rooms", async (t) => {
+  const host = await join("", null, { start: 7, limit: 4 });
+  const b = await join(host.state.code),
+    c = await join(host.state.code);
+  t.after(() => [host, b, c].forEach((p) => p.ws.close()));
+  host.send({ act: "start" });
+  await until(() => host.state.level === 7);
+  assert.equal(host.state.game.size, 3);
+  c.send({ act: "leave" });
+  await until(() => host.state.game.size === 2);
+  assert.equal(host.state.level, 7);
+  assert.equal(stageFor(7, host.state.game).items.length, 3);
+  assert.equal(stageFor(7, initial(4)).items.length, 5);
+});
+test("Every stage scales on both additional teammates", () => {
+  for (const level of maps.keys()) {
+    const scores = [2, 3, 4].map((size) => {
+      const m = stageFor(level, { size });
+      return (m.support?.length || 0) + m.items.length + (m.song?.length || 0);
+    });
+    assert.ok(scores[2] > scores[1] && scores[1] > scores[0], maps[level].name);
   }
 });

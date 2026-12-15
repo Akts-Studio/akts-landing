@@ -84,7 +84,7 @@ function lookout(name, theme, gaps, final = false) {
     items: [...items, exit],
     task:
       "Biri kapı önündeki halkada dursun. Diğeri soldaki rampaya çıkıp aynı renkteki düğmeye bassın." +
-      (final ? " Sonra iki meşaleyi birlikte yakın." : ""),
+      (final ? " Sonra bütün ocakları birlikte yakın." : ""),
   };
 }
 export function elevation(map, x, z) {
@@ -265,7 +265,7 @@ export const maps = [
       [-7, 3, 3],
       [7, -3, 3],
     ],
-    items: [key(-10, -9), key(10, 8), exit],
+    items: [key(-10, -9, 0), key(10, 8, 1), exit],
   },
   {
     name: "Sisli Liman",
@@ -299,8 +299,177 @@ export const stages = maps.length;
 export const spawn = (id) => [(id - 1.5) * 1.25, 11];
 export const distance = (pos, obj) =>
   Math.hypot(pos[0] - obj.x, pos[1] - obj.z);
-export function initial() {
+// Keep the layout fixed for each attempt. Room capacity never determines difficulty.
+function scaleStage(base, level, size) {
+  const extra = size - 2;
+  const m = { ...base, items: base.items.slice(0, -1) };
+  if (m.water || m.gates) {
+    m.support = (
+      m.gates
+        ? [
+            [2, 9],
+            [10, 10],
+          ]
+        : [
+            [5, 9],
+            [-10, 9],
+          ]
+    ).slice(0, extra);
+    if (m.gates)
+      m.rings = m.gates.map(([x, z], j) => {
+        if (!j) return m.support;
+        // Move both helpers into the newly accessible lane, away from the seal.
+        const last = m.gates[j - 1][0];
+        const candidates = [-6.5, 11.65, 3, -1, 6].filter(
+          (u) => Math.abs(u - x) > 2.4 && Math.abs(u - last) > 2.4,
+        );
+        return candidates.slice(0, extra).map((u) => [u, z + 2]);
+      });
+    if (m.wind) m.wind += extra * 0.35;
+    if (extra)
+      m.task += m.gates
+        ? " Beyaz halkalar da dolu olmalı."
+        : " Kilidi indirirken beyaz halkaları doldurun.";
+  }
+  if (m.light) {
+    const route = {
+      3: [
+        [6, -6],
+        [6, 2],
+        [11, 2],
+      ],
+      11: [
+        [10, 3],
+        [10, -4],
+        [2, -4],
+      ],
+      16: [
+        [-6, 6],
+        [-6, -4],
+        [2, -4],
+      ],
+    }[level];
+    for (let i = 0; i < extra; i++) m.items.push(mirror(...route[i]));
+    if (extra) m.goal = route[extra];
+    m.task =
+      "Fenerin ışığını " +
+      m.items.length +
+      " aynadan sektirip sarı kristale ulaştırın.";
+  }
+  if (m.song) {
+    m.song = [...base.song, ...[1, 0, 2, 1].slice(0, extra * 2)];
+    if (extra) m.task += " Her turda herkes bir kez çalsın.";
+  }
+  if (m.limit) {
+    m.limit -= extra * 1250;
+    m.items.push(...relay([0, 7], [0, -9]).slice(0, extra));
+    m.task =
+      "Parlayan halkayı sırayla devralın. Her turda herkes oynasın. Devir süresi " +
+      (m.limit / 1000).toLocaleString("tr-TR") +
+      " sn.";
+  }
+  if (m.items.some((o) => o.kind === "fire")) {
+    const positions =
+      level === 19
+        ? [
+            [-2, -9],
+            [5, -9],
+          ]
+        : level === 13
+          ? [
+              [-10, 8],
+              [10, 8],
+            ]
+          : [
+              [-10, 8],
+              [10, -8],
+            ];
+    for (let k = 0; k < extra; k++) m.items.push(fire(...positions[k]));
+    m.window = (base.window || 8000) - extra * 750;
+    m.fireTask =
+      size +
+      " kişi farklı ocakları " +
+      (m.window / 1000).toLocaleString("tr-TR") +
+      " sn içinde yaksın.";
+    if (!m.gates) m.task = m.fireTask;
+  }
+  if (level === 1 || level === 15) {
+    const places =
+      level === 1
+        ? [
+            [1, -7],
+            [-7, 2],
+          ]
+        : [
+            [10, -10],
+            [-10, 9],
+          ];
+    for (let k = 0; k < extra; k++)
+      m.items.push(key(...places[k], m.items.length % 4));
+    if (m.wind) m.wind += extra * 0.45;
+    m.task =
+      (m.wind ? "Rüzgârda dengeni koru. " : "") +
+      m.items.length +
+      " anahtarı geçide götürün. Tek seferde bir anahtar taşıyabilirsin.";
+  }
+  if (level === 2 || level === 5) {
+    const positions =
+      level === 2
+        ? [
+            [-5, 9, 6, -10],
+            [5, 9, -5, -8],
+          ]
+        : [
+            [-3, 8, 2, -9],
+            [9, 8, -10, -10],
+          ];
+    for (const [x, z, u, v] of positions.slice(0, extra))
+      m.items.push(crate(x, z), pad(u, v));
+    m.task =
+      (m.slip ? "Buzda dönüşe erken başla. " : "") +
+      m.items.length / 2 +
+      " sandığı bakır plakaların üzerine bırakın.";
+  }
+  if (level === 9 || level === 17) {
+    const n = (m.line ? [5, 7, 10] : [4, 5, 7])[extra];
+    m.items = Array.from({ length: n }, (_, i) => {
+      const a = (2 * Math.PI * i) / n;
+      return thing(
+        "node",
+        m.line ? (i - (n - 1) / 2) * (21 / (n - 1)) : 8 * Math.sin(a),
+        m.line ? Math.abs(i - (n - 1) / 2) * 2 - 3 : 8 * Math.cos(a),
+        "Devreyi değiştir",
+        { color: colors[i % colors.length] },
+      );
+    });
+    m.task = m.line
+      ? "Tüm taşları yakın. Her dokunuş yanındaki taşları da değiştirir. Uçlar ayrı."
+      : "Dairedeki bütün çiçekleri yakın. İki komşu da değişir.";
+    m.task += " Sırayla dokunun.";
+  }
+  m.items.push(exit);
+  return m;
+}
+const layouts = [2, 3, 4].map((size) =>
+  maps.map((m, i) => scaleStage(m, i, size)),
+);
+export const stageFor = (level, s) => layouts[(s?.size || 2) - 2]?.[level];
+export function supportsReady(map, players, excluded, gate = 0) {
+  const rings = map.rings?.[gate] || map.support;
+  return (
+    !rings ||
+    rings.every(([x, z]) =>
+      players.some(
+        (p) =>
+          p.id !== excluded && Math.hypot(p.pos[0] - x, p.pos[1] - z) <= 1.1,
+      ),
+    )
+  );
+}
+export function initial(size = 2) {
   return {
+    size,
+    turn: [],
     done: [],
     falls: {},
     lit: [],
@@ -324,7 +493,7 @@ export function inVoid(x, z) {
   return Math.abs(x) > 13.05 || Math.abs(z) > 13.05;
 }
 export function inWater(level, state, x, z) {
-  const map = maps[level];
+  const map = stageFor(level, state);
   if (!map) return false;
   if (inVoid(x, z)) return true;
   // Exact match with walkable() edges so there is ZERO invisible barrier before water/pits!
@@ -336,7 +505,7 @@ export function inWater(level, state, x, z) {
 }
 export function walkable(level, state, x, z) {
   if (Math.abs(x) > 12.6 || Math.abs(z) > 12.6) return false;
-  const map = maps[level];
+  const map = stageFor(level, state);
   if (inWater(level, state, x, z)) return false;
   if (
     map.gates?.some(
@@ -387,6 +556,7 @@ export function usable(s, o, i, id) {
     return s.open && !s.escaped.includes(id);
   }
   if (s.done.includes(i)) return false;
+  if (o.kind === "key" && s.inv[id]?.length) return false;
   if (o.kind === "key" && s.pickedKeys?.includes(i)) return false;
   if (o.kind === "crate")
     return (
@@ -433,7 +603,7 @@ export function returnPlayerItems(s, playerId) {
 export function deliverKeys(level, s, playerId) {
   const inv = s.inv?.[playerId];
   if (!inv?.length) return null;
-  const map = maps[level];
+  const map = stageFor(level, s);
   let unlocked = false;
   for (const entry of inv) {
     if (entry.startsWith("key:")) {
@@ -526,7 +696,7 @@ export function dropCrate(level, s, p, dest, height = 0.8, now = Date.now()) {
   return "drop";
 }
 export function settle(level, s, now = Date.now()) {
-  const map = maps[level];
+  const map = stageFor(level, s);
   let changed = false;
   for (const [idx, f] of Object.entries(s.falls)) {
     if (now < f.end) continue;
@@ -547,7 +717,7 @@ export function settle(level, s, now = Date.now()) {
   return "land";
 }
 export function interact(level, s, p, i, now = Date.now()) {
-  const map = maps[level],
+  const map = stageFor(level, s),
     o = map.items[i];
   if (!o || !usable(s, o, i, p.id) || !canReach(level, s, p.pos, o, i))
     return null;
@@ -596,6 +766,7 @@ export function interact(level, s, p, i, now = Date.now()) {
       if (s.until && now > s.until) {
         s.song = 0;
         s.last = null;
+        s.turn = [];
       }
       if (s.song !== i) {
         if (!s.song) {
@@ -604,14 +775,18 @@ export function interact(level, s, p, i, now = Date.now()) {
         }
         return null;
       }
-      if (s.last === p.id) return "alternate";
+      if (s.last === p.id || s.turn.includes(p.id)) return "alternate";
       s.last = p.id;
+      s.turn.push(p.id);
+      if (s.turn.length >= s.size) s.turn = [];
       s.song++;
       s.until = now + map.limit;
       if (s.song === map.items.length - 1)
         for (let k = 0; k < s.song; k++) addDone(k);
       break;
     case "node": {
+      if (s.last === p.id) return "alternate";
+      s.last = p.id;
       const n = map.items.length - 1;
       for (let k = i - 1; k <= i + 1; k++) {
         if (map.line && (k < 0 || k >= n)) continue;
@@ -631,13 +806,16 @@ export function interact(level, s, p, i, now = Date.now()) {
         });
       break;
     case "bell":
-      if (s.last === p.id) return "alternate";
+      if (s.last === p.id || s.turn.includes(p.id)) return "alternate";
       if (map.song[map.reverse ? map.song.length - 1 - s.song : s.song] !== i) {
         s.song = 0;
         s.last = null;
+        s.turn = [];
         event = "wrong";
       } else {
         s.last = p.id;
+        s.turn.push(p.id);
+        if (s.turn.length >= s.size) s.turn = [];
         s.song++;
         if (s.song === map.song.length)
           map.items.forEach((x, idx) => {
@@ -657,14 +835,9 @@ export function interact(level, s, p, i, now = Date.now()) {
       const fires = map.items
         .map((x, idx) => (x.kind === "fire" ? idx : -1))
         .filter((idx) => idx >= 0);
-      const other = fires.find((idx) => idx !== i);
+      for (const k of fires) if (s.fires[k]?.id === p.id) delete s.fires[k];
       s.fires[i] = { id: p.id, until: now + (map.window || 10000) };
-      if (
-        other != null &&
-        s.fires[other]?.until > now &&
-        s.fires[other].id !== p.id
-      )
-        fires.forEach(addDone);
+      if (fires.every((k) => s.fires[k]?.until > now)) fires.forEach(addDone);
       break;
     }
     case "exit": {

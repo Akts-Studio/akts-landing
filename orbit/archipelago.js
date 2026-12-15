@@ -1,6 +1,6 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
-import { maps, trace, elevation, mirrorAngle } from "./logic.mjs";
+import { stageFor, trace, elevation, mirrorAngle } from "./logic.mjs";
 const wood = 0x89452d,
   cedar = 0xc5723c,
   cream = 0xffedbf,
@@ -220,8 +220,8 @@ export function skyline(sky, lobby) {
     for (const m of rotors) m.rotation.z = t * 0.58;
   };
 }
-export function boardwalk(root, index, gate) {
-  const data = maps[index],
+export function boardwalk(root, index, gate, game) {
+  const data = stageFor(index, game),
     land = group(root),
     dynamic = [],
     rotors = [];
@@ -610,6 +610,11 @@ export function boardwalk(root, index, gate) {
     }
     bake(basalt);
   }
+  const supports = (data.support || []).map(([x, z]) => {
+    const ring = glow(root, "ring", 0xffffff, x, 0.08, z, 1.1, 1.1, 0.25);
+    ring.rotation.x = Math.PI / 2;
+    return ring;
+  });
   if (data.gates) {
     const deck = group(root);
     put(
@@ -825,7 +830,8 @@ export function boardwalk(root, index, gate) {
             g,
             "gem",
             data.items[data.song[j]].color,
-            (j - 2) * 0.86,
+            (j - (data.song.length - 1) / 2) *
+              Math.min(0.86, 7 / data.song.length),
             4.8,
             0,
             0.38,
@@ -994,6 +1000,8 @@ export function boardwalk(root, index, gate) {
     cCyan = new T.Color(0x63f5ff),
     cTmp = new T.Color();
   const carryTarget = new T.Vector3();
+  const upright = new T.Quaternion(),
+    pivot = new T.Vector3(0, 0.545, 0);
   let lastOptics, ray;
   function frame(s, t, poses, camera, fx = {}) {
     foam.position.x = (data.water ? 0.48 : 0) * Math.sin(t * 1.35);
@@ -1001,6 +1009,22 @@ export function boardwalk(root, index, gate) {
     for (const r of rotors) r.rotation.z = t * 0.6;
     const d = s.game;
     const now = Date.now();
+    supports.forEach((ring, k) => {
+      const point = data.rings?.[d.done.length / 2]?.[k];
+      if (point) ring.position.set(point[0], 0.08, point[1]);
+      const { x, z } = ring.position;
+      const occupied = s.players.some((p) => {
+        if (!p.on || p.id === d.keeper) return false;
+        const v =
+          p.id === s.me
+            ? camera.getWorldPosition(carryTarget).toArray()
+            : poses.get(p.id);
+        return v && Math.hypot(v[0] - x, v[2] - z) <= 1.1;
+      });
+      ring.material.color.set(occupied ? 0x55ff83 : 0xffffff);
+      ring.visible =
+        !d.locked && (!data.gates || d.done.length < data.gates.length * 2);
+    });
     sparks.forEach((m, i) => {
       const age = (t * 0.72 + i * 0.374) % 1;
       m.position.y = 0.08 + age * 1.5;
@@ -1087,13 +1111,31 @@ export function boardwalk(root, index, gate) {
         if (isHeld) {
           const target =
             carrierId === s.me ? fx.carryPos : fx.loads?.get(carrierId);
-          if (target) g.position.lerp(target, carrierId === s.me ? 1 : 0.35);
+          if (target) {
+            g.position.lerp(target, carrierId === s.me ? 1 : 0.35);
+            const q = carrierId === s.me ? fx.loadRotation : target.rotation;
+            entry.model.quaternion.slerp(
+              q || upright,
+              carrierId === s.me ? 1 : 0.45,
+            );
+          }
         } else {
           const cp = d.cratePos[i],
             f = d.falls[i];
           const age = f
             ? Math.max(0, now + (s.clockOffset || 0) - f.at) / 1000
             : 0;
+          if (f && entry.releaseAt !== f.at) {
+            entry.releaseAt = f.at;
+            entry.orientation = entry.model.quaternion.clone();
+          }
+          if (f)
+            entry.model.quaternion.slerpQuaternions(
+              entry.orientation,
+              upright,
+              Math.min(1, (age * 1000) / Math.max(1, f.end - f.at)),
+            );
+          else entry.model.quaternion.identity();
           const onPad =
             done ||
             data.items.some(
@@ -1108,6 +1150,11 @@ export function boardwalk(root, index, gate) {
             cp?.[1] ?? o.z,
           );
         }
+        entry.model.position
+          .copy(pivot)
+          .applyQuaternion(entry.model.quaternion)
+          .negate()
+          .add(pivot);
         marker.visible = marker.visible && !isHeld && !d.falls[i];
       }
       if (["node", "relay", "switch", "seal"].includes(o.kind)) {

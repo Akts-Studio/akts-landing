@@ -27,7 +27,7 @@ import {
 } from "lucide";
 import { world } from "./world.js";
 import { voice } from "./voice.js";
-import { maps, stages } from "./logic.mjs";
+import { maps, stages, stageFor, trace } from "./logic.mjs";
 import { OUTFIT_COLORS, HATS, BACKS } from "./cosmetics.mjs";
 const $ = (id) => document.getElementById(id),
   dialog = $("dialog");
@@ -704,7 +704,7 @@ function render(m) {
     $("ghostBadge").hidden = !amGhost;
     renderHotbar(m);
     $("chapter").textContent =
-      `${m.level + 1}/${stages} · ${maps[m.level].name}`;
+      `${m.level + 1}/${stages} · ${stageFor(m.level, m.game).name}`;
     renderHearts($("livesHud"), m.lives);
     const loot = lootSummary(m);
     $("lootBar").textContent = loot;
@@ -720,6 +720,10 @@ function render(m) {
     $("mission").textContent = amGhost
       ? "Hayalet oldun! VR’da baktığın yöne uç, PC’de Space yukarı / Shift aşağı."
       : objective(s);
+    if (previous?.level === m.level && previous.game.size !== m.game.size)
+      notice(
+        "Ekip değişti. Bölüm " + m.game.size + " kişi için yeniden başladı.",
+      );
     if (m.event === "timeout")
       notice("Süre doldu. İlk ışıktan tekrar başlayın.");
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
@@ -749,7 +753,7 @@ function render(m) {
         document.exitPointerLock?.();
       const who = m.players.find((p) => p.id === lost.actor);
       const isLava =
-        maps[m.level].theme === "volcano" && lost.reason !== "void";
+        stageFor(m.level, m.game).theme === "volcano" && lost.reason !== "void";
       const selfCause =
         lost.reason === "void"
           ? "Boşluğa düştün!"
@@ -813,7 +817,7 @@ function renderHotbar(m) {
     const item = inv[i];
     if (item?.startsWith("key:")) {
       const ki = Number(item.slice(4));
-      const kc = maps[m.level]?.items?.[ki]?.color || 0xffd038;
+      const kc = stageFor(m.level, m.game)?.items?.[ki]?.color || 0xffd038;
       const hex = "#" + kc.toString(16).padStart(6, "0");
       b.innerHTML = `<small>${i + 1}</small><span style="background:${hex};border:2px solid #19354b;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-size:1.05rem">🔑</span>`;
     } else {
@@ -847,7 +851,7 @@ setInterval(() => {
   }
 }, 200);
 function lootSummary(m) {
-  const map = maps[m.level],
+  const map = stageFor(m.level, m.game),
     g = m.game;
   const parts = [];
   const countKind = (kind) => {
@@ -863,7 +867,8 @@ function lootSummary(m) {
   const pads = countKind("pad");
   if (pads) parts.push(`📦 ${pads[0]}/${pads[1]}`);
   const mirrors = countKind("mirror");
-  if (mirrors) parts.push(`🪞 ${mirrors[0]}/${mirrors[1]}`);
+  if (mirrors)
+    parts.push(`🪞 ${trace(map, g.angles).hits.length}/${mirrors[1]}`);
   if (map.limit) parts.push("Bayrak " + g.song + "/" + (map.items.length - 1));
   if (map.gates)
     parts.push(
@@ -878,16 +883,27 @@ function lootSummary(m) {
     );
   if (map.song) parts.push(`🔔 ${g.song}/${map.song.length}`);
   const fires = countKind("fire");
-  if (fires) parts.push(`🔥 ${fires[0]}/${fires[1]}`);
+  if (fires) {
+    const burning = Object.values(g.fires).filter(
+      (f) => f.until > Date.now() + (m.clockOffset || 0),
+    ).length;
+    parts.push(`🔥 ${fires[0] || burning}/${fires[1]}`);
+  }
   if (map.water)
     parts.push(g.locked ? "🌉 Sabit" : g.bridge ? "🌉 Açık" : "🌉 Kapalı");
+  if (g.size > 2 && (map.song || map.limit) && !g.open)
+    parts.push(
+      g.turn.includes(m.me) || g.last === m.me
+        ? "Sıranı bekle"
+        : "Oynayabilirsin",
+    );
   const remaining = countdown(m);
   if (remaining) parts.push(remaining + " sn");
   return parts.join("  ·  ");
 }
 function objective(m) {
   const g = m.game,
-    map = maps[m.level];
+    map = stageFor(m.level, m.game);
   if (m.players.filter((p) => p.on).length < 2)
     return "Bir arkadaşının yeniden bağlanması bekleniyor.";
   if (g.escaped.includes(m.me)) return "Takımının geçide gelmesini bekle.";
@@ -896,24 +912,24 @@ function objective(m) {
     return "Elindeki anahtarı geçit kapısındaki kilide götür.";
   if (g.carried[m.me] != null)
     return "İkinci elle hızlan. Plaka yeşil yanınca bırak.";
+  if (
+    map.support?.length &&
+    map.water &&
+    g.bridge &&
+    !g.locked &&
+    g.keeper !== m.me
+  )
+    return "Bir kişi karşı kilide gitsin, diğerleri beyaz halkalarda dursun.";
   if (g.keeper === m.me && g.bridge && !g.locked)
     return "Halkada kal. Arkadaşın karşıdaki kolu indirsin.";
   if (g.bridge && !g.locked) return "Köprü açık! Karşıya geç ve kolu indir.";
-  const keysTotal = map.items.filter((x) => x.kind === "key").length;
-  const keysDone = map.items.filter(
-    (x, i) => x.kind === "key" && g.done.includes(i),
-  ).length;
+
   if (map.gates && g.gate >= 0)
     return g.operator === m.me
       ? "Kapı açık. Arkadaşın mührü etkinleştirsin."
       : "Açık kapıdan geç ve arkasındaki mühre dokun.";
-  if (map.gates && g.done.length >= 2 * map.gates.length)
-    return "İki meşaleyi birlikte yakın.";
-  if (map.reverse || map.memory || map.wind) return map.task;
-  if (map.song && g.song < map.song.length)
-    return `Çanları kapıdaki sırayla çalın · ${g.song}/${map.song.length}`;
-  if (keysTotal > 1 && keysDone < keysTotal && !map.water)
-    return `Renkli anahtarlar · ${keysDone}/${keysTotal}`;
+  if (map.gates && g.done.length >= 2 * map.gates.length) return map.fireTask;
+
   return map.task;
 }
 $("goal").onclick = () => ($("mission").hidden = !$("mission").hidden);

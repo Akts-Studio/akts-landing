@@ -3,7 +3,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { colorHex } from "./cosmetics.mjs";
 import {
-  maps,
+  stageFor,
   stages,
   spawn,
   walkable,
@@ -1255,6 +1255,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
     iceVelocity = vec(),
     loadTarget = vec();
   const buttons = [new Set(), new Set()];
+  const loadRotation = new T.Quaternion(),
+    centre = new T.Vector3(0, 0.545, 0);
+  const handRotation = (i) => grips[i].getWorldQuaternion(new T.Quaternion());
+  const handPoint = (i) => grips[i].getWorldPosition(vec());
+  function bindWrist(i, point) {
+    return { point, relative: handRotation(i).invert().multiply(loadRotation) };
+  }
   const screenGrip = vec(),
     gripBounds = new T.Box3(
       new T.Vector3(-0.55, 0, -0.55),
@@ -1273,6 +1280,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
   }
   function resetLoad() {
     anchors.clear();
+    loadRotation.identity();
     brace = false;
     platform.brace?.(false);
   }
@@ -1283,22 +1291,59 @@ export async function world(canvas, send, voice, action, platform = {}) {
   }
   function attach(hand, index) {
     if (!grips[hand]?.visible) return false;
-    const offset = grips[hand].getWorldPosition(vec()).sub(frame.crate(index));
-    const point = gripBounds.clampPoint(offset, vec());
-    if (offset.distanceTo(point) > 0.28) return false;
-    anchors.set(hand, point);
+    // Store the controller contact in crate coordinates, not the other hand's midpoint.
+    if (!anchors.size) loadRotation.identity();
+    const local = handPoint(hand)
+      .sub(frame.crate(index))
+      .sub(centre)
+      .applyQuaternion(loadRotation.clone().invert())
+      .add(centre);
+    const point = gripBounds.clampPoint(local, vec());
+    if (local.distanceTo(point) > 0.18) return false;
+    anchors.set(hand, bindWrist(hand, point.sub(centre)));
     return true;
   }
   function moveLoad(index, xr, dt) {
     const at = frame.crate(index);
     if (xr) {
-      loadTarget.set(0, 0, 0);
       if (!anchors.size) return at;
-      for (const [hand, anchor] of anchors) {
-        if (!grips[hand].visible) return at;
-        loadTarget.add(grips[hand].getWorldPosition(snapTmp).sub(anchor));
+      for (const hand of anchors.keys()) if (!grips[hand].visible) return at;
+      const [primary, secondary] = anchors.keys();
+      const first = anchors.get(primary);
+      const rotation = handRotation(primary).multiply(first.relative);
+      if (secondary != null) {
+        const span = anchors
+          .get(secondary)
+          .point.clone()
+          .sub(first.point)
+          .applyQuaternion(rotation);
+        const hands = handPoint(secondary).sub(handPoint(primary));
+        if (span.lengthSq() > 0.0025 && hands.lengthSq() > 0.0025)
+          rotation.premultiply(
+            new T.Quaternion().setFromUnitVectors(
+              span.normalize(),
+              hands.normalize(),
+            ),
+          );
       }
-      loadTarget.multiplyScalar(1 / anchors.size);
+      loadTarget.set(0, 0, 0);
+      for (const [hand, anchor] of anchors)
+        loadTarget.add(
+          handPoint(hand).sub(anchor.point.clone().applyQuaternion(rotation)),
+        );
+      loadTarget.multiplyScalar(1 / anchors.size).sub(centre);
+      const up = vec().set(0, 1, 0).applyQuaternion(rotation.clone().invert());
+      const floor =
+        0.55 * (Math.abs(up.x) + Math.abs(up.y) + Math.abs(up.z) - 1);
+      loadTarget.y = T.MathUtils.clamp(loadTarget.y, floor, 3);
+      const pos = [rig.position.x, rig.position.z];
+      if (
+        !walkable(island, state.game, loadTarget.x, loadTarget.z) ||
+        !canReach(island, state.game, pos, loadTarget)
+      )
+        return at;
+      loadRotation.copy(rotation);
+      return loadTarget;
     } else {
       camera.getWorldPosition(loadTarget);
       loadTarget.x -= 0.89 * Math.sin(yaw);
@@ -1313,9 +1358,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
     }
     loadTarget.y = T.MathUtils.clamp(loadTarget.y, 0, 3);
-    const next = at
-      .clone()
-      .lerp(loadTarget, 1 - Math.exp(-dt * (xr ? 42 : 13)));
+    const next = at.clone().lerp(loadTarget, 1 - Math.exp(-dt * 13));
     const pos = [rig.position.x, rig.position.z];
     if (
       !walkable(island, state.game, next.x, next.z) ||
@@ -1477,7 +1520,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (isLost) {
       const lost = state.game.lost;
       const who = state.players.find((p) => p.id === lost.actor);
-      const isLava = maps[island].theme === "volcano" && lost.reason !== "void";
+      const isLava =
+        stageFor(island, state.game).theme === "volcano" &&
+        lost.reason !== "void";
       const cause =
         lost.reason === "void"
           ? "boşluğa düştü!"
@@ -1501,7 +1546,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       vrModal.text("Nişan alıp tetiğe bas", 435, 30, "#3e5566");
     } else {
       vrModal.text(
-        `AYARLAR & MENÜ · ${island + 1}/${stages} ${maps[island].name}`,
+        `AYARLAR & MENÜ · ${island + 1}/${stages} ${stageFor(island, state.game).name}`,
         68,
         40,
         "#19354b",
@@ -1573,7 +1618,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     // Top-left cartoon HUD (matches PC)
     vrHudL.bg("#fff4daef", "#19354b");
     vrHudL.text(
-      `${island + 1}/${stages} · ${maps[island].name}`,
+      `${island + 1}/${stages} · ${stageFor(island, state.game).name}`,
       44,
       34,
       "#19354b",
@@ -1581,7 +1626,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const loot = platform.lootSummary?.(state) || "";
     vrHudL.text(loot || "Hazır", 112, 32, "#c76818");
     vrHudL.text(
-      platform.objective?.(state) || maps[island].task,
+      platform.objective?.(state) || stageFor(island, state.game).task,
       182,
       26,
       "#1f3e52",
@@ -1624,7 +1669,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const entry = myInv[i];
       if (entry?.startsWith("key:")) {
         const ki = Number(entry.slice(4));
-        const kc = maps[island]?.items?.[ki]?.color || 0xffd038;
+        const kc = stageFor(island, state.game)?.items?.[ki]?.color || 0xffd038;
         hCtx.fillStyle = "#" + kc.toString(16).padStart(6, "0");
         hCtx.beginPath();
         hCtx.arc(sx + sw / 2, sy + sh / 2 + 6, 22, 0, Math.PI * 2);
@@ -1663,15 +1708,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
     rig.position.set(x, 0, z);
     const lever =
       active &&
-      maps[state.level].water &&
+      stageFor(state.level, state.game).water &&
       !state.game.bridge &&
-      maps[state.level].items[0];
+      stageFor(state.level, state.game).items[0];
     yaw =
       lever && camera.aspect < 0.92 && !r.xr.isPresenting
         ? Math.atan2(x - lever.x, z - lever.z)
         : 0;
     if (active && !r.xr.isPresenting) {
-      const map = maps[state.level];
+      const map = stageFor(state.level, state.game);
       if (map.gates) yaw = state.me % 2 === 0 ? 0.98 : -0.92;
       if (map.light) yaw = 0.39;
       if (map.items[0].kind === "crate")
@@ -1697,6 +1742,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       s?.game?.carried?.[s.me] == null
     )
       resetLoad();
+    const oldSize = state?.game?.size;
     state = s;
     const was = active;
     active = !!s && s.level >= 0 && s.level < stages;
@@ -1715,7 +1761,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           : poses.get(actor);
       const fx = pPos ? pPos[0] : spawn(actor)[0];
       const fz = pPos ? pPos[2] : spawn(actor)[1];
-      spawnSplash(fx, 0.15, fz, maps[s.level].theme, isVoid);
+      spawnSplash(fx, 0.15, fz, stageFor(s.level, s.game).theme, isVoid);
       if (actor === s.me) {
         if (fallSeq) {
           fallSeq.personal = true;
@@ -1755,16 +1801,28 @@ export async function world(canvas, send, voice, action, platform = {}) {
           isVoid,
         };
       }
-      spawnSplash(fx, Math.max(0.08, fy), fz, maps[s.level].theme, isVoid);
+      spawnSplash(
+        fx,
+        Math.max(0.08, fy),
+        fz,
+        stageFor(s.level, s.game).theme,
+        isVoid,
+      );
     }
-    if (s && s.actor != null && s.item != null && active && maps[s.level]) {
-      const o = maps[s.level].items[s.item];
+    if (
+      s &&
+      s.actor != null &&
+      s.item != null &&
+      active &&
+      stageFor(s.level, s.game)
+    ) {
+      const o = stageFor(s.level, s.game).items[s.item];
       if (o) {
         actorAnims.set(s.actor, { kind: o.kind, at: Date.now() });
         if (o.kind === "bell") bellHits.set(s.item, Date.now());
       }
     }
-    if (active && island !== s.level) {
+    if (active && (island !== s.level || oldSize !== s.game.size)) {
       island = s.level;
       poses.clear();
       loads.clear();
@@ -1787,10 +1845,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
         play.remove(terrain);
       }
       terrain = group(play);
-      frame = boardwalk(terrain, island, gate);
+      frame = boardwalk(terrain, island, gate, s.game);
       center();
       resize();
-      const [hueHex, horHex] = themeSky[maps[island].theme] || [
+      const [hueHex, horHex] = themeSky[stageFor(island, state.game).theme] || [
         0x32afe8, 0xfff4da,
       ];
       dome.material.uniforms.hue.value.set(hueHex);
@@ -1926,7 +1984,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     let best = Infinity;
     const amGhost = !!s?.ghosts?.includes(s?.me);
     if (!amGhost && s.players.filter((p) => p.on).length >= 2)
-      maps[island].items.forEach((o, i) => {
+      stageFor(island, state.game).items.forEach((o, i) => {
         if (o.kind === "exit") return; // Exit gate is now automatic zone — no need to press!
         if (!usable(s.game, o, i, s.me) || !canReach(island, s.game, pos, o, i))
           return;
@@ -1936,7 +1994,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           best = d;
         }
       });
-    const obj = maps[island].items[near];
+    const obj = stageFor(island, state.game).items[near];
     let text = obj?.label || "";
     if (obj?.kind === "lever" && s.game.keeper === s.me && s.game.bridge)
       text = "";
@@ -1963,7 +2021,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
 
   function commitUse(index) {
     if (!active || platform.paused?.() || index < 0) return;
-    const o = maps[island]?.items[index];
+    const o = stageFor(island, state.game)?.items[index];
     if (!o) return;
     if (o.kind === "crate" && !r.xr.isPresenting) aimGrip(index);
     fpAnim = { kind: o.kind, at: Date.now(), index };
@@ -2172,7 +2230,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     let best = -1,
       bestDist = Infinity;
     if (state.players.filter((p) => p.on).length >= 2) {
-      maps[island].items.forEach((o, i) => {
+      stageFor(island, state.game).items.forEach((o, i) => {
         if (o.kind === "exit") return;
         if (
           !usable(state.game, o, i, state.me) ||
@@ -2213,7 +2271,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     }
     const idx = findVrTarget(handIndex);
     if (idx < 0) return;
-    const o = maps[island].items[idx];
+    const o = stageFor(island, state.game).items[idx];
     const src =
       grips[handIndex]?.userData?.src || ctrls[handIndex]?.userData?.src;
     if (o.kind === "lever" || o.kind === "lock") {
@@ -2243,6 +2301,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
   function onVrGrabEnd(handIndex) {
     if (anchors.delete(handIndex)) {
       if (!anchors.size) drop();
+      else {
+        const [remaining] = anchors.keys();
+        const idx = state.game.carried[state.me];
+        if (idx != null) {
+          const point = handPoint(remaining)
+            .sub(frame.crate(idx))
+            .sub(centre)
+            .applyQuaternion(loadRotation.clone().invert());
+          anchors.set(remaining, bindWrist(remaining, point));
+        }
+      }
       return;
     }
     if (!vrGrab || vrGrab.handIndex !== handIndex) return;
@@ -2380,6 +2449,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         hover: vrGrab ? vrGrab.itemIndex : near,
         bells: bellHits,
         carryPos,
+        loadRotation,
         loads,
       });
     }
@@ -2592,7 +2662,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
           }
         }
         rig.position.y =
-          jumpY + elevation(maps[island], rig.position.x, rig.position.z);
+          jumpY +
+          elevation(
+            stageFor(island, state.game),
+            rig.position.x,
+            rig.position.z,
+          );
 
         const pos = rig.position;
         const carryingHeavy = state?.game?.carried?.[state?.me] != null;
@@ -2618,15 +2693,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
           .clampLength(0, 1)
           .applyQuaternion(moveQ)
           .multiplyScalar(dt * moveSpeed);
-        if (maps[island].slip && dt > 0) {
+        if (stageFor(island, state.game).slip && dt > 0) {
           iceVelocity.lerp(v.multiplyScalar(1 / dt), 1 - Math.exp(-dt * 2.4));
           v.copy(iceVelocity).multiplyScalar(dt);
         }
-        if (maps[island].wind && Math.abs(pos.z) < 8)
-          v.x += Math.cos(t * 1.3) * maps[island].wind * dt;
+        if (stageFor(island, state.game).wind && Math.abs(pos.z) < 8)
+          v.x += Math.cos(t * 1.3) * stageFor(island, state.game).wind * dt;
         const canStep = (nx, nz) => {
           const outOfIsland = Math.abs(nx) > 12.6 || Math.abs(nz) > 12.6;
-          if (outOfIsland && maps[island].gates) return false;
+          if (outOfIsland && stageFor(island, state.game).gates) return false;
           if (outOfIsland) {
             // Allow jumping or stepping over the perimeter edge into the sky/ocean void!
             return (
@@ -2669,7 +2744,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
             pos.x,
             Math.max(0.08, jumpY),
             pos.z,
-            maps[island].theme,
+            stageFor(island, state.game).theme,
             fellVoid,
           );
           send({
@@ -2731,7 +2806,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         !amGhost;
       if (holdingKey) {
         const ki = Number(slotItem.slice(4));
-        const kc = maps[island]?.items?.[ki]?.color || 0xffd038;
+        const kc = stageFor(island, state.game)?.items?.[ki]?.color || 0xffd038;
         heldKeyPc.userData.mat.color.setHex(kc);
         heldKeyVr.userData.mat.color.setHex(kc);
       }
@@ -2952,6 +3027,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
             state.game.carried[state.me] != null
               ? frame.crate(state.game.carried[state.me]).toArray()
               : null,
+          rotation: anchors.size ? loadRotation.toArray() : null,
           both: xr ? anchors.size === 2 : brace,
           pos: [v.x, v.y, v.z, euler.y, euler.x, ...data].map(
             (n) => +n.toFixed(3),
@@ -2974,7 +3050,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const prevBase =
               vrBaseY.get(i) ??
               T.MathUtils.clamp(
-                py - elevation(maps[island], px, pz),
+                py - elevation(stageFor(island, state.game), px, pz),
                 1.15,
                 1.75,
               );
@@ -3147,7 +3223,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     getNear: () => {
       if (!active || island < 0) return null;
       nearest();
-      return near >= 0 ? { index: near, item: maps[island].items[near] } : null;
+      return near >= 0
+        ? { index: near, item: stageFor(island, state.game).items[near] }
+        : null;
     },
     sendPull: (index, progress) => {
       if (!active || island < 0) return;
@@ -3165,6 +3243,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
       if (m.load) {
         const v = vec().fromArray(m.load);
         v.both = m.both;
+        v.rotation = m.rotation
+          ? new T.Quaternion().fromArray(m.rotation)
+          : null;
         loads.set(m.id, v);
       } else loads.delete(m.id);
     },
