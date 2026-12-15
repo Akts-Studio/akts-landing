@@ -7,6 +7,8 @@ import {
   initial,
   interact,
   dropCrate,
+  returnPlayerItems,
+  deliverKeys,
   walkable,
   inWater,
   updateBridge,
@@ -47,7 +49,8 @@ function broadcast(r, event = "", meta = null) {
       actor: meta?.actor,
       item: meta?.item,
       room: r.room,
-      lives: r.lives ?? 3,
+      lives: r.lives?.[p.id] ?? 3,
+      allLives: r.lives || {},
       ghosts: r.ghosts || [],
       game: r.game,
       players: r.players.map((q) => ({
@@ -82,32 +85,30 @@ function advance(r) {
 function failStage(r, actorId, reason = "water") {
   if (r.game.lost) return;
   if (r.retryAt && Date.now() - r.retryAt < 1400) return;
-  if (!r.ghosts) r.ghosts = [];
-  const a = online(r);
-  // In 3-4 player rooms, fallen players become Ghosts until 0 living players remain!
-  if (a.length > 2) {
-    if (!r.ghosts.includes(actorId)) r.ghosts.push(actorId);
-    delete r.game.carried[actorId];
-    const alive = a.filter((q) => !r.ghosts.includes(q.id));
-    if (alive.length >= 1) {
-      r.rev++;
-      // If all remaining living players already escaped, advance (ghosts stay ghosts!)
-      if (alive.every((q) => r.game.escaped.includes(q.id))) {
-        advance(r);
-        broadcast(r, "clear", { actor: actorId });
-      } else {
-        broadcast(r, "ghost", { actor: actorId });
-      }
-      return;
+  if (!r.lives || typeof r.lives !== "object") r.lives = {};
+  const curLives = (r.lives[actorId] ?? 3) - 1;
+  r.lives[actorId] = Math.max(0, curLives);
+  // Return ONLY this fallen player's carried keys & crate back to the map!
+  returnPlayerItems(r.game, actorId);
+  if (r.lives[actorId] > 0) {
+    // Personal heart lost (still has 1 or 2 hearts): respawn only this player at start, team continues!
+    const victim = r.players.find((q) => q.id === actorId);
+    if (victim) {
+      victim.pos = spawn(victim.id);
+      victim.last = Date.now();
     }
+    r.rev++;
+    broadcast(r, "hurt", { actor: actorId, item: reason === "void" ? -1 : 0 });
+    return;
   }
-  r.lives = Math.max(0, (r.lives ?? 3) - 1);
-  r.game.lost = { actor: actorId, reason, outOfLives: r.lives <= 0 };
+  // This player lost all 3 personal hearts -> entire team must restart the stage!
+  r.game.lost = { actor: actorId, reason, outOfLives: true };
   r.rev++;
   broadcast(r, "fell", { actor: actorId });
 }
 function retryStage(r) {
-  if ((r.lives ?? 3) <= 0) r.lives = 3;
+  r.lives = {};
+  for (const q of r.players) r.lives[q.id] = 3;
   r.ghosts = [];
   r.game = initial();
   r.retryAt = Date.now();
@@ -240,7 +241,7 @@ wss.on("connection", (s) => {
             hints: m.hints !== false,
           },
           game: initial(),
-          lives: 3,
+          lives: {},
           ghosts: [],
           errors: 0,
           rev: 0,
@@ -303,24 +304,29 @@ wss.on("connection", (s) => {
         p.pos = dest;
         if (!isGhost) {
           bridge(r);
-          // Automatic Exit Zone: stepping into the open exit gate area marks the player ready without pressing a button!
+          // Automatic Exit Zone: bringing colored keys unlocks padlocks on the gate; when open, stepping in marks ready!
           const exitIdx = maps[r.level].items.length - 1;
           const exitObj = maps[r.level].items[exitIdx];
           if (
-            r.game.open &&
             !r.game.lost &&
             exitObj?.kind === "exit" &&
-            !r.game.escaped.includes(p.id) &&
-            Math.hypot(dest[0] - exitObj.x, dest[1] - exitObj.z) < 2.45
+            Math.hypot(dest[0] - exitObj.x, dest[1] - exitObj.z) < 2.6
           ) {
-            r.game.escaped.push(p.id);
-            r.rev++;
-            const alive = online(r).filter((q) => !r.ghosts?.includes(q.id));
-            if (alive.length && alive.every((q) => r.game.escaped.includes(q.id))) {
-              advance(r);
-              broadcast(r, "clear", { actor: p.id, item: exitIdx });
-            } else {
-              broadcast(r, "escaped", { actor: p.id, item: exitIdx });
+            const unlockEv = deliverKeys(r.level, r.game, p.id);
+            if (unlockEv) {
+              r.rev++;
+              broadcast(r, unlockEv, { actor: p.id, item: exitIdx });
+            }
+            if (r.game.open && !r.game.escaped.includes(p.id)) {
+              r.game.escaped.push(p.id);
+              r.rev++;
+              const alive = online(r).filter((q) => !r.ghosts?.includes(q.id));
+              if (alive.length && alive.every((q) => r.game.escaped.includes(q.id))) {
+                advance(r);
+                broadcast(r, "clear", { actor: p.id, item: exitIdx });
+              } else {
+                broadcast(r, "escaped", { actor: p.id, item: exitIdx });
+              }
             }
           }
         }

@@ -641,29 +641,31 @@ export async function world(canvas, send, voice, action, platform = {}) {
     return { g, head, badge, animate, limbs, setGhostLook };
   }
 
-  // Gleaming 3D golden key prop for inventory holding (attached to right hand on PC and VR)
+  // Gleaming 3D colored key prop for inventory holding (ring lies flat in the same plane as shaft & teeth!)
   function makeHeldKey() {
     const k = new T.Group();
     const mat = new T.MeshStandardMaterial({
-      color: 0xffc836,
-      emissive: 0x7a4800,
-      emissiveIntensity: 0.3,
-      metalness: 0.55,
+      color: 0xffd038,
+      emissive: 0x6b3f00,
+      emissiveIntensity: 0.28,
+      metalness: 0.52,
       roughness: 0.28,
       flatShading: true,
     });
-    const bow = new T.Mesh(new T.TorusGeometry(0.036, 0.01, 7, 16), mat);
-    bow.position.set(0, 0, -0.02);
+    const bow = new T.Mesh(new T.TorusGeometry(0.032, 0.009, 8, 16), mat);
+    bow.rotation.x = Math.PI / 2;
+    bow.position.set(0, 0, -0.025);
     k.add(bow);
-    const shaft = new T.Mesh(new T.BoxGeometry(0.015, 0.015, 0.13), mat);
-    shaft.position.set(0, 0, -0.105);
+    const shaft = new T.Mesh(new T.BoxGeometry(0.014, 0.012, 0.125), mat);
+    shaft.position.set(0, 0, -0.115);
     k.add(shaft);
-    const t1 = new T.Mesh(new T.BoxGeometry(0.038, 0.014, 0.018), mat);
-    t1.position.set(0.018, 0, -0.15);
+    const t1 = new T.Mesh(new T.BoxGeometry(0.034, 0.012, 0.016), mat);
+    t1.position.set(0.018, 0, -0.162);
     k.add(t1);
-    const t2 = new T.Mesh(new T.BoxGeometry(0.028, 0.014, 0.016), mat);
-    t2.position.set(0.014, 0, -0.12);
+    const t2 = new T.Mesh(new T.BoxGeometry(0.026, 0.012, 0.015), mat);
+    t2.position.set(0.014, 0, -0.136);
     k.add(t2);
+    k.userData.mat = mat;
     k.visible = false;
     return k;
   }
@@ -738,10 +740,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
   vrHudR.m.material.depthTest = false;
 
   const vrAction = panel(camera, 0.78, 0.13, 760, 128);
-  vrAction.m.position.set(0, -0.42, -1.44);
+  vrAction.m.position.set(0, -0.49, -1.44);
   vrAction.m.visible = false;
   vrAction.m.renderOrder = 9;
   vrAction.m.material.depthTest = false;
+
+  // Bottom 4-slot VR Inventory Hotbar (Y = prev, B = next)
+  const vrHotbar = panel(camera, 0.62, 0.14, 620, 140);
+  vrHotbar.m.position.set(0, -0.34, -1.44);
+  vrHotbar.m.visible = false;
+  vrHotbar.m.renderOrder = 9;
+  vrHotbar.m.material.depthTest = false;
 
   // Interactive 3D VR Menu (opened via left X/Y button) & VR Kaybettiniz screen + Laser Pointer
   let vrMenuOpen = false,
@@ -916,6 +925,51 @@ export async function world(canvas, send, voice, action, platform = {}) {
       vrAction.bg("#ffca43f2", "#19354b");
       vrAction.text(actionLine, 64, 38, "#19354b");
     }
+    // Bottom 4-slot VR inventory hotbar
+    const hCtx = vrHotbar.m.material.map.image.getContext("2d");
+    hCtx.clearRect(0, 0, 620, 140);
+    const myInv = state.game?.inv?.[state.me] || [];
+    const carrying = state.game?.carried?.[state.me] != null;
+    for (let i = 0; i < 4; i++) {
+      const sx = 30 + i * 145,
+        sy = 16,
+        sw = 122,
+        sh = 108;
+      const sel = i === activeSlot;
+      hCtx.fillStyle = sel ? "#ffcf49f2" : "#fff4dad9";
+      hCtx.strokeStyle = "#19354b";
+      hCtx.lineWidth = sel ? 7 : 5;
+      hCtx.beginPath();
+      hCtx.roundRect(sx, sy, sw, sh, 22);
+      hCtx.fill();
+      hCtx.stroke();
+      hCtx.fillStyle = "#19354b";
+      hCtx.textAlign = "left";
+      hCtx.textBaseline = "top";
+      hCtx.font = "bold 22px system-ui";
+      hCtx.fillText(String(i + 1), sx + 12, sy + 8);
+      const entry = myInv[i];
+      if (entry?.startsWith("key:")) {
+        const ki = Number(entry.slice(4));
+        const kc = maps[island]?.items?.[ki]?.color || 0xffd038;
+        hCtx.fillStyle = "#" + kc.toString(16).padStart(6, "0");
+        hCtx.beginPath();
+        hCtx.arc(sx + sw / 2, sy + sh / 2 + 6, 22, 0, Math.PI * 2);
+        hCtx.fill();
+        hCtx.stroke();
+        hCtx.fillStyle = "#19354b";
+        hCtx.textAlign = "center";
+        hCtx.textBaseline = "middle";
+        hCtx.font = "bold 28px system-ui";
+        hCtx.fillText("🔑", sx + sw / 2, sy + sh / 2 + 8);
+      } else if (i === 0 && carrying) {
+        hCtx.textAlign = "center";
+        hCtx.textBaseline = "middle";
+        hCtx.font = "bold 40px system-ui";
+        hCtx.fillText("📦", sx + sw / 2, sy + sh / 2 + 6);
+      }
+    }
+    vrHotbar.m.material.map.needsUpdate = true;
     if (vrMenuOpen || state.game?.lost) drawVrModal();
   }
 
@@ -966,6 +1020,26 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (active && prevLost && !s.game.lost) {
       // Immediately snap back to spawn on retry so the next frame never re-triggers water fall!
       center();
+    }
+    if (s && s.event === "hurt" && active) {
+      const actor = s.actor;
+      const isVoid = s.item === -1;
+      const pPos = actor === s.me ? [rig.position.x, jumpY, rig.position.z] : poses.get(actor);
+      const fx = pPos ? pPos[0] : spawn(actor)[0];
+      const fz = pPos ? pPos[2] : spawn(actor)[1];
+      spawnSplash(fx, 0.15, fz, maps[s.level].theme, isVoid);
+      if (actor === s.me && !fallSeq) {
+        fallSeq = {
+          at: Date.now(),
+          actor,
+          x: fx,
+          z: fz,
+          y: jumpY,
+          yaw,
+          isVoid,
+          personal: true,
+        };
+      }
     }
     if (s && s.game?.lost && !prevLost && active) {
       loseUntil = Date.now() + 2800;
@@ -1155,6 +1229,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
   function setSlot(idx) {
     activeSlot = ((idx % 4) + 4) % 4;
     platform.onSlot?.(activeSlot);
+    if (active) drawHud(lastHudMsg);
   }
 
   function use() {
@@ -1410,6 +1485,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const modalActive = xr && active && (vrMenuOpen || !!state?.game?.lost);
     vrHudL.m.visible = xr && active && !modalActive;
     vrHudR.m.visible = xr && active && !modalActive;
+    vrHotbar.m.visible = xr && active && !modalActive;
     vrAction.m.visible = xr && active && !modalActive && !!vrAction.m.userData.hasText;
     vrModal.m.visible = modalActive;
     // Update 3D splash / lava / cloud-void particles
@@ -1598,7 +1674,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
       }
 
-      // Dramatic external-camera fall sequence for EVERYONE (including VR seeing themselves fall!)
+      // Dramatic fall sequence: PC/mobile gets orbiting external camera; VR gets an elevated 360-degree free-look vantage point!
       if (fallSeq) {
         const elapsed = Math.min(2.4, (Date.now() - fallSeq.at) / 1000);
         const victimAv = avatars[fallSeq.actor ?? state.me];
@@ -1607,15 +1683,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           : Math.max(-1.4, fallSeq.y - 3.2 * elapsed * elapsed);
         if (victimAv) {
           victimAv.g.visible = true;
-          if (xr && fallSeq.actor === state.me) {
-            // In VR, place your own falling fox 1.4m ahead of your headset so you clearly see yourself fall!
-            camera.getWorldPosition(ikV1);
-            camera.getWorldQuaternion(q);
-            v.set(0, 0, -1.4).applyQuaternion(q);
-            victimAv.g.position.set(ikV1.x + v.x, dropY, ikV1.z + v.z);
-          } else {
-            victimAv.g.position.set(fallSeq.x, dropY, fallSeq.z);
-          }
+          victimAv.g.position.set(fallSeq.x, dropY, fallSeq.z);
           victimAv.g.rotation.set(
             elapsed * (fallSeq.isVoid ? 1.8 : 0.7),
             fallSeq.yaw + Math.PI + elapsed * (fallSeq.isVoid ? 2.4 : 1.1),
@@ -1623,7 +1691,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
           );
           victimAv.animate(ms * 0.001, 0, dt, null, { falling: true });
         }
-        if (!xr) {
+        if (xr) {
+          // Place VR rig at a steady elevated vantage point so the player can freely look 360°!
+          if (!fallSeq.vrMoved) {
+            fallSeq.vrMoved = true;
+            rig.position.set(
+              fallSeq.x + Math.sin(fallSeq.yaw) * 2.4,
+              2.1,
+              fallSeq.z + Math.cos(fallSeq.yaw) * 2.4,
+            );
+          }
+        } else {
           rig.rotation.set(0, 0, 0);
           rig.position.set(fallSeq.x, 0, fallSeq.z);
           const orbit = fallSeq.yaw + elapsed * 0.45;
@@ -1633,6 +1711,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
             Math.cos(orbit) * 3.1,
           );
           camera.lookAt(fallSeq.x, Math.max(-5.5, dropY + 0.6), fallSeq.z);
+        }
+        // If only 1 personal heart was lost (not full team game over), respawn at start after 1.35s!
+        if (fallSeq.personal && elapsed >= 1.35 && !state?.game?.lost) {
+          center();
         }
       } else if (amGhost && !state?.game?.lost) {
         // Free 3D Ghost Flight! VR flies along 3D look direction; PC/Mobile flies Minecraft-style (Space up, Shift/C down)
@@ -1665,9 +1747,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
         rig.position.y = jumpY;
 
         const pos = rig.position;
+        const carryingHeavy = state?.game?.carried?.[state?.me] != null;
         const baseSpeed = xr ? 2.85 : 4.65;
         const moveSpeed =
-          baseSpeed * (sprinting && crouchAmt < 0.3 ? 1.55 : 1) * (1 - crouchAmt * 0.38);
+          baseSpeed *
+          (sprinting && crouchAmt < 0.3 && !carryingHeavy ? 1.55 : 1) *
+          (1 - crouchAmt * 0.38) *
+          (carryingHeavy ? 0.66 : 1);
         // In VR, move along the HEAD's horizontal facing direction so turning your head steers movement!
         if (xr) {
           camera.getWorldQuaternion(q);
@@ -1750,12 +1836,19 @@ export async function world(canvas, send, voice, action, platform = {}) {
       camera.updateWorldMatrix(true, false);
       inv.copy(camera.matrixWorld).invert();
 
-      // Show 3D gleaming golden key in hand when active inventory slot holds a key!
+      // Show 3D colored key in hand when active inventory slot holds a key!
       const myInv = state?.game?.inv?.[state?.me] || [];
+      const slotItem = myInv[activeSlot];
       const holdingKey =
-        !!myInv[activeSlot]?.startsWith("key:") &&
+        !!slotItem?.startsWith("key:") &&
         state?.game?.carried?.[state?.me] == null &&
         !amGhost;
+      if (holdingKey) {
+        const ki = Number(slotItem.slice(4));
+        const kc = maps[island]?.items?.[ki]?.color || 0xffd038;
+        heldKeyPc.userData.mat.color.setHex(kc);
+        heldKeyVr.userData.mat.color.setHex(kc);
+      }
       heldKeyPc.visible = showFp && holdingKey;
 
       // Animate PEAK-style 2 first-person fox hands: barely peeking when looking ahead, fully visible when looking down!

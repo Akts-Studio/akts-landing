@@ -453,6 +453,15 @@ function render(m) {
       : objective(s);
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
     if (m.event === "open") notice("Geçit açıldı!");
+    if (m.event === "unlock") notice("Anahtar kilidi açtı!");
+    if (m.event === "hurt") {
+      const who = m.players.find((p) => p.id === m.actor);
+      notice(
+        m.actor === m.me
+          ? `1 can kaybettin! Eşyaların yerine döndü (Kalan: ${m.lives}/3)`
+          : `${who?.name || "Bir oyuncu"} düştü ve 1 can kaybetti.`,
+      );
+    }
     if (m.event === "ghost") {
       const who = m.players.find((p) => p.id === m.actor);
       notice(
@@ -522,8 +531,15 @@ function renderHotbar(m) {
     b.type = "button";
     b.className = "slot" + (i === currentSlot ? " active" : "");
     const item = inv[i];
-    const icon = item?.startsWith("key:") ? "🔑" : i === 0 && carrying ? "📦" : "";
-    b.innerHTML = `<small>${i + 1}</small><span>${icon}</span>`;
+    if (item?.startsWith("key:")) {
+      const ki = Number(item.slice(4));
+      const kc = maps[m.level]?.items?.[ki]?.color || 0xffd038;
+      const hex = "#" + kc.toString(16).padStart(6, "0");
+      b.innerHTML = `<small>${i + 1}</small><span style="background:${hex};border:2px solid #19354b;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-size:1.05rem">🔑</span>`;
+    } else {
+      const icon = i === 0 && carrying ? "📦" : "";
+      b.innerHTML = `<small>${i + 1}</small><span>${icon}</span>`;
+    }
     b.onclick = () => view?.setSlot(i);
     bar.append(b);
   }
@@ -558,8 +574,9 @@ function objective(m) {
   if (m.players.filter((p) => p.on).length < 2)
     return "Bir arkadaşının yeniden bağlanması bekleniyor.";
   if (g.escaped.includes(m.me)) return "Takımının geçide gelmesini bekle.";
-  if (g.open) return "Yeşil geçide gidip çıkışı kullanın.";
-  if (g.carried[m.me] != null) return "Sandığı boş bir bakır plakaya götür.";
+  if (g.open) return "Yeşil geçit halkasına girip bekleyin.";
+  if (g.inv?.[m.me]?.length) return "Elindeki anahtarı geçit kapısındaki kilide götür.";
+  if (g.carried[m.me] != null) return "Sandığı bakır plakaya götür (Bırak: G / Tetiği bırak).";
   if (g.keeper === m.me && g.bridge && !g.locked)
     return "Halkada kal. Arkadaşın karşıdaki kolu indirsin.";
   if (g.bridge && !g.locked) return "Köprü açık! Karşıya geç ve kolu indir.";

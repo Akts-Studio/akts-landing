@@ -171,34 +171,28 @@ for (const size of [2, 3, 4])
       // Verify live lever pull sync works before completing map 0
       host.send({ act: "pull", level: 0, index: 0, progress: 0.65 });
       await until(() => team[1].pull?.progress === 0.65);
-      // Verify falling into water: 2-player triggers lost immediately; 3-4 player turns fallen into ghost until 0 alive
+      // Verify per-player 3 hearts: 1st & 2nd falls hurt only that player and return their items; 3rd fall resets team
       const revBeforeFall = host.state.rev;
       host.send({ act: "pose", level: 0, pos: [maps[0].items[0].x, 1.6, maps[0].items[0].z, 0, 0] });
       host.send({ act: "use", level: 0, index: 0 });
       await until(() => host.state.rev > revBeforeFall && host.state.game.bridge);
-      if (size > 2) {
-        const revG = host.state.rev;
+      for (const expectedLives of [2, 1]) {
+        const rPrev = host.state.rev;
         team[1].send({ act: "fall", level: 0 });
-        await until(() => host.state.rev > revG && host.state.event === "ghost");
-        assert.ok(host.state.ghosts.includes(1));
+        await until(() => host.state.rev > rPrev && host.state.event === "hurt");
+        assert.equal(team[1].state.lives, expectedLives);
+        assert.equal(host.state.lives, 3);
         assert.equal(host.state.game.lost, null);
-        for (let k = 0; k < size; k++) {
-          if (k === 1) continue;
-          const rPrev = host.state.rev;
-          team[k].send({ act: "fall", level: 0 });
-          await until(() => host.state.rev > rPrev);
-        }
-        assert.ok(host.state.game.lost);
-      } else {
-        const revAfterBridge = host.state.rev;
-        team[1].send({ act: "fall", level: 0 });
-        await until(() => host.state.rev > revAfterBridge && host.state.event === "fell");
-        assert.ok(host.state.game.lost);
       }
+      const rThird = host.state.rev;
+      team[1].send({ act: "fall", level: 0 });
+      await until(() => host.state.rev > rThird && host.state.event === "fell");
+      assert.ok(host.state.game.lost);
+      assert.equal(team[1].state.lives, 0);
       const revAfterLost = host.state.rev;
       host.send({ act: "retry" });
       await until(() => host.state.rev > revAfterLost && !host.state.game.lost);
-      assert.equal(host.state.ghosts.length, 0);
+      assert.equal(team[1].state.lives, 3);
       assert.equal(host.state.game.bridge, false);
       assert.equal(host.state.game.done.length, 0);
       for (const [level, sequence] of steps.entries()) {
@@ -211,10 +205,28 @@ for (const size of [2, 3, 4])
           await until(() => host.state.rev > prev);
           await sleep(25);
         }
-        for (const [id, index] of sequence) await use(id, index);
+        const exitIdx = maps[level].items.length - 1;
+        for (const [id, index] of sequence) {
+          await use(id, index);
+          // Colored keys must be delivered to the exit gate locks to unlock them!
+          if (maps[level].items[index].kind === "key") {
+            const exitObj = maps[level].items[exitIdx];
+            const prev = host.state.rev;
+            team[id].send({ act: "pose", level, pos: [exitObj.x, 1.6, exitObj.z, 0, 0] });
+            await until(() => host.state.rev > prev);
+            await sleep(20);
+          }
+        }
         assert.ok(host.state.game.open, "Map " + level + " should open");
-        for (let i = 0; i < size; i++)
-          await use(i, maps[level].items.length - 1);
+        for (let i = 0; i < size; i++) {
+          if (host.state.level !== level) break;
+          if (host.state.game.escaped.includes(i)) continue;
+          const exitObj = maps[level].items[exitIdx];
+          const prev = host.state.rev;
+          team[i].send({ act: "pose", level, pos: [exitObj.x, 1.6, exitObj.z, 0, 0] });
+          await until(() => host.state.rev > prev);
+          await sleep(25);
+        }
       }
       assert.equal(host.state.level, maps.length);
     },

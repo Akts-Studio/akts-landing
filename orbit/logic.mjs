@@ -12,7 +12,20 @@ const crate = (x, z) => thing("crate", x, z, "Sandığı taşı");
 const pad = (x, z) => thing("pad", x, z, "Sandığı bırak");
 const mirror = (x, z, target) =>
   thing("mirror", x, z, "Aynayı çevir", { target });
-const key = (x, z) => thing("key", x, z, "Anahtarı al");
+const keyPalette = [
+  { color: 0xffd038, name: "Altın" },
+  { color: 0xff4d4d, name: "Yakut" },
+  { color: 0x3da8ff, name: "Safir" },
+  { color: 0x34e87e, name: "Zümrüt" },
+];
+let keySeq = 0;
+const key = (x, z, ci) => {
+  const k = keyPalette[(ci ?? keySeq++) % keyPalette.length];
+  return thing("key", x, z, `${k.name} anahtarı al`, {
+    color: k.color,
+    keyName: k.name,
+  });
+};
 const lever = (x, z) => thing("lever", x, z, "Vinci çalıştır");
 const bell = (x, z, color) => thing("bell", x, z, "Çanı çal", { color });
 const split = [
@@ -348,6 +361,7 @@ export const distance = (pos, obj) =>
 export function initial() {
   return {
     done: [],
+    pickedKeys: [],
     carried: {},
     cratePos: {},
     inv: {},
@@ -410,8 +424,12 @@ export function canReach(level, state, pos, o, i = -1) {
   return true;
 }
 export function usable(s, o, i, id) {
-  if (o.kind === "exit") return s.open && !s.escaped.includes(id);
+  if (o.kind === "exit") {
+    if (s.inv?.[id]?.length) return true; // Bring keys to unlock colored padlocks on the gate!
+    return s.open && !s.escaped.includes(id);
+  }
   if (s.done.includes(i)) return false;
+  if (o.kind === "key" && s.pickedKeys?.includes(i)) return false;
   if (o.kind === "crate")
     return s.carried[id] == null && !Object.values(s.carried).includes(i);
   if (o.kind === "pad") return s.carried[id] != null;
@@ -427,6 +445,47 @@ export function updateBridge(level, s, players) {
   if (keeper && distance(keeper.pos, leverObj) < 2.7) return false;
   s.bridge = false;
   return true;
+}
+export function returnPlayerItems(s, playerId) {
+  // Return any carried crate back to its original spawn
+  const ci = s.carried[playerId];
+  if (ci != null) {
+    delete s.carried[playerId];
+    delete s.cratePos[ci];
+  }
+  // Return any undelivered keys in this player's inventory back to the map!
+  const inv = s.inv?.[playerId];
+  if (inv?.length) {
+    for (const entry of inv) {
+      if (entry.startsWith("key:")) {
+        const ki = Number(entry.slice(4));
+        s.pickedKeys = (s.pickedKeys || []).filter((x) => x !== ki);
+      }
+    }
+    s.inv[playerId] = [];
+  }
+}
+export function deliverKeys(level, s, playerId) {
+  const inv = s.inv?.[playerId];
+  if (!inv?.length) return null;
+  const map = maps[level];
+  let unlocked = false;
+  for (const entry of inv) {
+    if (entry.startsWith("key:")) {
+      const ki = Number(entry.slice(4));
+      if (!s.done.includes(ki)) {
+        s.done.push(ki);
+        unlocked = true;
+      }
+    }
+  }
+  s.inv[playerId] = [];
+  if (!unlocked) return null;
+  if (!s.open && s.done.length === map.items.length - 1) {
+    s.open = true;
+    return "open";
+  }
+  return "unlock";
 }
 export function dropCrate(level, s, p, dest) {
   const ci = s.carried[p.id];
@@ -477,7 +536,8 @@ export function interact(level, s, p, i, now = Date.now()) {
       addDone(i);
       break;
     case "key":
-      addDone(i);
+      if (!s.pickedKeys) s.pickedKeys = [];
+      if (!s.pickedKeys.includes(i)) s.pickedKeys.push(i);
       if (!s.inv[p.id]) s.inv[p.id] = [];
       if (!s.inv[p.id].includes("key:" + i)) s.inv[p.id].push("key:" + i);
       break;
@@ -513,7 +573,10 @@ export function interact(level, s, p, i, now = Date.now()) {
     case "fire": {
       const prereqMissing = map.items.some(
         (x, idx) =>
-          x.kind !== "fire" && x.kind !== "exit" && !s.done.includes(idx),
+          x.kind !== "fire" &&
+          x.kind !== "exit" &&
+          !s.done.includes(idx) &&
+          !(x.kind === "key" && s.pickedKeys?.includes(idx)),
       );
       if (prereqMissing) return "prepare";
       const fires = map.items
@@ -529,9 +592,13 @@ export function interact(level, s, p, i, now = Date.now()) {
         fires.forEach(addDone);
       break;
     }
-    case "exit":
-      s.escaped.push(p.id);
+    case "exit": {
+      const uEv = deliverKeys(level, s, p.id);
+      if (uEv) return uEv;
+      if (!s.open) return null;
+      if (!s.escaped.includes(p.id)) s.escaped.push(p.id);
       return "escaped";
+    }
   }
   if (!s.open && s.done.length === map.items.length - 1) {
     s.open = true;

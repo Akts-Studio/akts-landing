@@ -618,6 +618,28 @@ export function boardwalk(root, index, gate) {
           );
           gem.name = "note" + j;
         }
+      // Colored padlocks on the exit gate matching each key on the map!
+      const keyItems = data.items
+        .map((it, idx) => (it.kind === "key" ? { it, idx } : null))
+        .filter(Boolean);
+      keyItems.forEach(({ it, idx }, kIdx) => {
+        const lx = (kIdx - (keyItems.length - 1) * 0.5) * 0.72;
+        const lockMesh = new T.Mesh(
+          shape.box,
+          new T.MeshStandardMaterial({
+            color: it.color || gold,
+            emissive: it.color || gold,
+            emissiveIntensity: 0.25,
+            flatShading: true,
+            roughness: 0.4,
+          }),
+        );
+        lockMesh.position.set(lx, 2.35, 0.42);
+        lockMesh.scale.set(0.36, 0.42, 0.16);
+        lockMesh.name = "keylock" + idx;
+        lockMesh.userData.private = true;
+        g.add(lockMesh);
+      });
     } else if (o.kind === "lever" || o.kind === "lock") {
       put(model, "box", cedar, 0, 0.61, 0, 0.76, 1.22, 0.76);
       for (const y of [0.12, 1.15])
@@ -689,10 +711,11 @@ export function boardwalk(root, index, gate) {
       put(model, "ring", gold, 0, 0.12, 0, 0.86, 0.86, 0.45, 0, Math.PI / 2);
       chest(mobile);
     } else if (o.kind === "key") {
-      put(mobile, "ring", gold, 0, 1.61, 0, 0.32, 0.32, 0.75);
-      put(mobile, "box", gold, 0, 1.02, 0, 0.13, 0.79, 0.14);
-      put(mobile, "box", gold, 0.13, 0.65, 0, 0.33, 0.14, 0.14);
-      put(mobile, "box", gold, 0.1, 0.9, 0, 0.29, 0.1, 0.14);
+      const kc = o.color || gold;
+      put(mobile, "ring", kc, 0, 1.61, 0, 0.32, 0.32, 0.75);
+      put(mobile, "box", kc, 0, 1.02, 0, 0.13, 0.79, 0.14);
+      put(mobile, "box", kc, 0.13, 0.65, 0, 0.33, 0.14, 0.14);
+      put(mobile, "box", kc, 0.1, 0.9, 0, 0.29, 0.1, 0.14);
     } else if (o.kind === "mirror") {
       put(model, "pole", rock, 0, 0.52, 0, 0.44, 1.04, 0.44);
       put(mobile, "box", 0x7dfaff, 0, 1.52, 0, 1.21, 1.01, 0.15);
@@ -739,44 +762,23 @@ export function boardwalk(root, index, gate) {
       exitRing,
       wasCarried: false,
       dropAt: 0,
+      dropStartY: 1.0,
     });
   }
   function bakeMarker(g, m) {
     m.material = new T.MeshBasicMaterial({ color: m.userData.color });
     m.userData.private = true;
   }
-  for (let i = 0; i < 4; i++) {
-    const c = group(root);
-    chest(c);
-    bake(c);
-    c.scale.setScalar(0.52);
-    crates.push(c);
-  }
-  const carried = group(root);
-  chest(carried);
-  bake(carried);
-  carried.scale.setScalar(0.31);
   const offset = new T.Vector3();
   const cRed = new T.Color(0xf24a32),
     cGold = new T.Color(0xffbb24),
     cGreen = new T.Color(0x34e87e),
     cCyan = new T.Color(0x63f5ff),
     cTmp = new T.Color();
+  const carryTarget = new T.Vector3(),
+    carryQuatTmp = new T.Quaternion();
   function frame(s, t, poses, camera, fx = {}) {
     foam.position.x = 0.48 * Math.sin(t * 1.35);
-    carried.visible = s.game.carried[s.me] != null;
-    if (carried.visible) {
-      if (fx.carryPos) {
-        carried.position.copy(fx.carryPos);
-        if (fx.carryQuat) carried.quaternion.copy(fx.carryQuat);
-      } else {
-        camera.getWorldQuaternion(carried.quaternion);
-        camera.getWorldPosition(carried.position);
-        carried.position.add(
-          offset.set(0, -0.57, -0.68).applyQuaternion(carried.quaternion),
-        );
-      }
-    }
     bridge.visible = s.game.bridge;
     for (const r of rotors) r.rotation.z = t * 0.6;
     const d = s.game;
@@ -794,42 +796,88 @@ export function boardwalk(root, index, gate) {
         marker.position.y = 2;
         marker.material.color.set(0x4eff99);
         if (exitRing) {
-          exitRing.visible = d.open;
+          exitRing.visible = d.open || (d.inv?.[s.me]?.length > 0);
           const pulse = 2.15 + 0.1 * Math.sin(t * 4);
           exitRing.scale.set(pulse, pulse, 0.25);
+          exitRing.material.color.set(d.open ? 0x34e87e : 0xffcf49);
         }
         if (data.song)
           for (let j = 0; j < data.song.length; j++)
             g.getObjectByName("note" + j).position.y = j < d.song ? 5.35 : 4.8;
+        data.items.forEach((it, idx) => {
+          if (it.kind !== "key") return;
+          const lm = g.getObjectByName("keylock" + idx);
+          if (lm) lm.visible = !d.done.includes(idx);
+        });
       }
       if (o.kind === "crate") {
-        const isHeld = Object.values(d.carried).includes(i);
-        if (entry.wasCarried && !isHeld && !done) entry.dropAt = now;
+        const carrierEntry = Object.entries(d.carried).find(([, ci]) => ci === i);
+        const carrierId = carrierEntry ? Number(carrierEntry[0]) : -1;
+        const isHeld = carrierId >= 0;
+        if (entry.wasCarried && !isHeld && !done) {
+          entry.dropAt = now;
+          entry.dropStartY = Math.max(0.25, g.position.y);
+        }
         entry.wasCarried = isHeld;
-        const cp = d.cratePos?.[i];
-        g.position.x = cp ? cp[0] : o.x;
-        g.position.z = cp ? cp[1] : o.z;
-        // Gravity fall + realistic bounce when dropped!
-        if (entry.dropAt && !isHeld && !done) {
-          const age = (now - entry.dropAt) / 1000;
-          if (age < 0.34) {
-            const u = age / 0.34;
-            g.position.y = 1.05 * (1 - u * u);
-          } else if (age < 0.56) {
-            const u = (age - 0.34) / 0.22;
-            g.position.y = Math.sin(u * Math.PI) * 0.22;
+        if (isHeld && !done) {
+          // Move the ACTUAL 1:1 full-size crate with heavy inertial lag — no shrinking miniature!
+          if (carrierId === s.me) {
+            if (fx.carryPos) {
+              carryTarget.copy(fx.carryPos);
+              carryTarget.y = Math.max(0.05, carryTarget.y - 0.5);
+              g.position.lerp(carryTarget, 0.18);
+              if (fx.carryQuat) g.quaternion.slerp(fx.carryQuat, 0.16);
+            } else {
+              camera.getWorldQuaternion(carryQuatTmp);
+              camera.getWorldPosition(carryTarget);
+              carryTarget.add(offset.set(0, -0.78, -1.28).applyQuaternion(carryQuatTmp));
+              carryTarget.y = Math.max(0.12, carryTarget.y);
+              g.position.lerp(carryTarget, 0.22);
+              g.rotation.set(0, 0, 0);
+            }
+          } else {
+            const p = poses.get(carrierId);
+            if (p) {
+              carryTarget.set(
+                p[0] - 0.72 * Math.sin(p[3]),
+                Math.max(0.35, (p[1] || 1.58) - 1.05),
+                p[2] - 0.72 * Math.cos(p[3]),
+              );
+              g.position.lerp(carryTarget, 0.2);
+              g.rotation.set(0, p[3] + Math.PI, 0);
+            }
+          }
+          model.visible = true;
+          marker.visible = false;
+        } else {
+          const cp = d.cratePos?.[i];
+          g.position.x = cp ? cp[0] : o.x;
+          g.position.z = cp ? cp[1] : o.z;
+          g.rotation.set(0, 0, 0);
+          // Weighty gravity drop from exact release height + bounce!
+          if (entry.dropAt && !done) {
+            const age = (now - entry.dropAt) / 1000;
+            const fallT = Math.sqrt((2 * entry.dropStartY) / 14);
+            if (age < fallT) {
+              g.position.y = Math.max(0, entry.dropStartY - 7 * age * age);
+            } else if (age < fallT + 0.22) {
+              const u = (age - fallT) / 0.22;
+              g.position.y = Math.sin(u * Math.PI) * 0.18;
+            } else {
+              g.position.y = 0;
+              entry.dropAt = 0;
+            }
           } else {
             g.position.y = 0;
-            entry.dropAt = 0;
           }
-        } else {
-          g.position.y = 0;
+          model.visible = !done;
+          marker.visible = marker.visible && model.visible;
         }
-        model.visible = !done && !isHeld;
-        marker.visible = marker.visible && model.visible;
       }
       if (o.kind === "key") {
-        mobile.visible = !done;
+        const gone = done || d.pickedKeys?.includes(i);
+        mobile.visible = !gone;
+        marker.visible = marker.visible && !gone;
         mobile.rotation.y = t;
       }
       if (o.kind === "pad") mobile.visible = done;
@@ -879,16 +927,6 @@ export function boardwalk(root, index, gate) {
           pullCue.material.color.copy(livePull > 0.02 ? cGreen : hovered ? cCyan : cGold);
         }
       }
-    });
-    crates.forEach((c, i) => {
-      const p = poses.get(i);
-      c.visible = i !== s.me && d.carried[i] != null && !!p;
-      if (c.visible)
-        c.position.set(
-          p[0] - 0.48 * Math.sin(p[3]),
-          0.73 + Math.max(0, (p[1] || 1.58) - 1.58),
-          p[2] - 0.48 * Math.cos(p[3]),
-        );
     });
   }
   frame.handlePos = (i, out = new T.Vector3()) => {
