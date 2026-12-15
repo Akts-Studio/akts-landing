@@ -224,11 +224,28 @@ export function boardwalk(root, index, gate) {
     land = group(root),
     dynamic = [],
     rotors = [];
-  const ground = [
-    0x92c74e, 0x669d48, 0xc1905e, 0x8183a8, 0xc6a77d, 0xc5e8f3, 0xe38b54,
-    0xecc669,
-  ][index];
-  const castle = [3, 4, 6, 7].includes(index);
+  const themeGround = {
+    wind: 0x92c74e,
+    woods: 0x669d48,
+    port: 0xc1905e,
+    moon: 0x8183a8,
+    tower: 0xc6a77d,
+    ice: 0xc5e8f3,
+    red: 0xe38b54,
+    sun: 0xecc669,
+    coral: 0x7fd2b0,
+    garden: 0x5fb865,
+    storm: 0x7f8fa4,
+    observatory: 0x6f7aa8,
+    echo: 0xb7a078,
+    volcano: 0x8e5648,
+    glacier: 0xb8dff0,
+    summit: 0xe6cb7a,
+  };
+  const ground = themeGround[data.theme] ?? 0x92c74e;
+  const castle = ["moon", "tower", "red", "sun", "observatory", "volcano", "glacier", "summit"].includes(data.theme);
+  const icy = data.theme === "ice" || data.theme === "glacier";
+  const warmWall = data.theme === "red" || data.theme === "volcano";
   const bridge = group(root),
     foam = group(root);
   const floor = (w, d, z) => {
@@ -238,17 +255,17 @@ export function boardwalk(root, index, gate) {
   if (data.water) {
     floor(26, 11, -7.5);
     floor(26, 11, 7.5);
-    put(
-      land,
-      "box",
-      index === 5 ? 0x458dd9 : 0x17bdda,
-      0,
-      -0.48,
-      0,
-      26,
-      0.28,
-      4.2,
-    );
+      put(
+        land,
+        "box",
+        icy ? 0x458dd9 : data.theme === "volcano" ? 0xe05a2b : data.theme === "coral" ? 0x1dd6c0 : 0x17bdda,
+        0,
+        -0.48,
+        0,
+        26,
+        0.28,
+        4.2,
+      );
     for (let i = 0; i < 45; i++)
       put(
         foam,
@@ -286,7 +303,7 @@ export function boardwalk(root, index, gate) {
         put(
           land,
           "pole",
-          index === 5 ? 0xe3fbff : 0xe2b875,
+          icy ? 0xe3fbff : 0xe2b875,
           0.35 * Math.sin(j * 0.8),
           0.014,
           side * z,
@@ -324,7 +341,7 @@ export function boardwalk(root, index, gate) {
         put(
           side,
           "box",
-          index === 6 ? 0xb54f38 : 0x778298,
+          warmWall ? 0xb54f38 : 0x778298,
           x,
           1.37,
           -13.24,
@@ -335,7 +352,7 @@ export function boardwalk(root, index, gate) {
         put(
           side,
           "box",
-          index === 6 ? 0xe1905c : 0xacb8c3,
+          warmWall ? 0xe1905c : 0xacb8c3,
           x,
           2.96,
           -13.24,
@@ -358,8 +375,8 @@ export function boardwalk(root, index, gate) {
       }
     }
   }
-  if (index === 0) mill(group(land, -8, 0, -10), rotors);
-  if (index === 2) {
+  if (data.theme === "wind" || data.theme === "garden") mill(group(land, -8, 0, -10), rotors);
+  if (data.theme === "port" || data.theme === "storm") {
     for (let j = -25; j <= 25; j++)
       put(
         land,
@@ -377,13 +394,13 @@ export function boardwalk(root, index, gate) {
       put(land, "box", cream, x + 1.22, 4.25, -12, 2.45, 2.7, 0.15);
     }
   }
-  if (index === 4 || index === 7)
+  if (data.theme === "tower" || data.theme === "sun" || data.theme === "summit" || data.theme === "observatory")
     for (const x of [-10, 10]) {
       put(land, "pole", 0x718295, x, 3, -13, 1.72, 6, 1.72);
       put(
         land,
         "cone",
-        index === 7 ? gold : 0xbc4558,
+        data.theme === "sun" || data.theme === "summit" ? gold : 0xbc4558,
         x,
         7.55,
         -13,
@@ -439,7 +456,7 @@ export function boardwalk(root, index, gate) {
         put(
           land,
           "round",
-          index === 5 ? cream : j % 2 ? leaf : teal,
+          icy ? cream : j % 2 ? leaf : teal,
           x + (w > d ? j - w / 2 + 0.5 : 0),
           1.94,
           z + (d > w ? j - d / 2 + 0.5 : 0),
@@ -451,8 +468,8 @@ export function boardwalk(root, index, gate) {
   for (let i = 0; i < 125; i++) {
     const x = Math.sin(i * 7.43) * 12,
       z = Math.cos(i * 5.813) * 12;
-    if ((data.water && Math.abs(z) < 2.4) || index === 2) continue;
-    if (i % 3 === 0 && !castle && index !== 5)
+    if ((data.water && Math.abs(z) < 2.4) || data.theme === "port" || data.theme === "storm") continue;
+    if (i % 3 === 0 && !castle && !icy)
       flower(land, x, z, 0.23, i % 2 ? cream : 0xff9764);
     else
       put(
@@ -483,6 +500,10 @@ export function boardwalk(root, index, gate) {
       model = group(g),
       mobile = group(g);
     const marker = put(g, "gem", gold, 0, 2.4, 0, 0.15, 0.26, 0.15);
+    let knob = null,
+      ring = null,
+      lamp = null,
+      pullCue = null;
     if (o.kind === "exit") {
       const door = gate.clone();
       door.position.y = 1.88;
@@ -587,10 +608,49 @@ export function boardwalk(root, index, gate) {
           );
       }
       put(model, "box", 0x173849, 0, 1.26, 0, 0.72, 0.08, 0.31);
-      put(mobile, "pole", 0x24364d, 0, 0.36, 0, 0.083, 0.8, 0.083);
-      put(mobile, "round", 0xed4129, 0, 0.81, 0, 0.24);
+      put(mobile, "pole", 0x24364d, 0, 0.38, 0, 0.088, 0.84, 0.088);
       mobile.position.y = 1.25;
-      put(model, "ring", gold, 0, 0.05, 0, 1.24, 1.24, 0.23, 0, Math.PI / 2);
+      mobile.rotation.z = -0.58;
+      knob = new T.Mesh(
+        shape.round,
+        new T.MeshStandardMaterial({
+          color: 0xf24a32,
+          emissive: 0x551208,
+          emissiveIntensity: 0.45,
+          flatShading: true,
+          roughness: 0.42,
+        }),
+      );
+      knob.position.set(0, 0.84, 0);
+      knob.scale.setScalar(0.26);
+      knob.userData.private = true;
+      mobile.add(knob);
+      ring = new T.Mesh(
+        shape.ring,
+        new T.MeshBasicMaterial({ color: gold }),
+      );
+      ring.position.set(0, 0.06, 0);
+      ring.scale.set(1.26, 1.26, 0.25);
+      ring.rotation.x = Math.PI / 2;
+      ring.userData.private = true;
+      g.add(ring);
+      lamp = new T.Mesh(
+        shape.round,
+        new T.MeshBasicMaterial({ color: 0xf24a32 }),
+      );
+      lamp.position.set(0, 1.02, 0.44);
+      lamp.scale.setScalar(0.11);
+      lamp.userData.private = true;
+      g.add(lamp);
+      pullCue = new T.Mesh(
+        shape.cone,
+        new T.MeshBasicMaterial({ color: 0xffe46b }),
+      );
+      pullCue.position.set(0.36, 2.24, 0);
+      pullCue.scale.set(0.18, 0.32, 0.18);
+      pullCue.rotation.z = Math.PI;
+      pullCue.userData.private = true;
+      g.add(pullCue);
     } else if (o.kind === "crate") chest(model);
     else if (o.kind === "pad") {
       put(model, "pole", cedar, 0, 0.053, 0, 1.05, 0.12, 1.05);
@@ -620,9 +680,10 @@ export function boardwalk(root, index, gate) {
     } else {
       put(model, "pole", wood, 0, 0.61, 0, 0.18, 1.22, 0.18);
       if (o.kind === "bell") {
-        put(model, "cone", o.color, 0, 1.61, 0, 0.73, 1.22, 0.73);
-        put(model, "pole", o.color, 0, 1.1, 0, 0.76, 0.13, 0.76);
-        put(model, "round", gold, 0, 1, 0, 0.22);
+        mobile.position.y = 2.05;
+        put(mobile, "cone", o.color, 0, -0.44, 0, 0.73, 1.22, 0.73);
+        put(mobile, "pole", o.color, 0, -0.95, 0, 0.76, 0.13, 0.76);
+        put(mobile, "round", gold, 0, -1.05, 0, 0.22);
       } else {
         put(model, "pole", rock, 0, 1.1, 0, 0.48, 0.35, 0.48);
         put(mobile, "gem", 0xff932c, 0, 1.76, 0, 0.37, 0.72, 0.37);
@@ -634,7 +695,7 @@ export function boardwalk(root, index, gate) {
     g.children
       .filter((n) => n.name.startsWith("note"))
       .forEach((n) => bakeMarker(g, n));
-    dynamic.push({ model, mobile, marker, g });
+    dynamic.push({ model, mobile, marker, g, knob, ring, lamp, pullCue });
   }
   function bakeMarker(g, m) {
     m.material = new T.MeshBasicMaterial({ color: m.userData.color });
@@ -652,7 +713,12 @@ export function boardwalk(root, index, gate) {
   bake(carried);
   carried.scale.setScalar(0.31);
   const offset = new T.Vector3();
-  function frame(s, t, poses, camera) {
+  const cRed = new T.Color(0xf24a32),
+    cGold = new T.Color(0xffbb24),
+    cGreen = new T.Color(0x34e87e),
+    cCyan = new T.Color(0x63f5ff),
+    cTmp = new T.Color();
+  function frame(s, t, poses, camera, fx = {}) {
     foam.position.x = 0.48 * Math.sin(t * 1.35);
     carried.visible = s.game.carried[s.me] != null;
     if (carried.visible) {
@@ -665,7 +731,8 @@ export function boardwalk(root, index, gate) {
     bridge.visible = s.game.bridge;
     for (const r of rotors) r.rotation.z = t * 0.6;
     const d = s.game;
-    dynamic.forEach(({ model, mobile, marker, g }, i) => {
+    const now = Date.now();
+    dynamic.forEach(({ model, mobile, marker, g, knob, ring, lamp, pullCue }, i) => {
       const o = data.items[i],
         done = d.done.includes(i);
       marker.visible = s.room.hints && !done && o.kind !== "exit";
@@ -690,11 +757,51 @@ export function boardwalk(root, index, gate) {
       }
       if (o.kind === "pad") mobile.visible = done;
       if (o.kind === "fire")
-        mobile.visible = done || d.fires[i]?.until > Date.now();
-      if (o.kind === "mirror")
-        mobile.rotation.y = ((d.angles[i] || 0) * Math.PI) / 2;
-      if (o.kind === "lever" || o.kind === "lock")
-        mobile.rotation.z = done || (o.kind === "lever" && d.bridge) ? 0.42 : 0;
+        mobile.visible = done || d.fires[i]?.until > now;
+      if (o.kind === "mirror") {
+        const targetRot = ((d.angles[i] || 0) * Math.PI) / 2;
+        mobile.rotation.y += (targetRot - mobile.rotation.y) * 0.22;
+      }
+      if (o.kind === "bell") {
+        const hitAt = fx.bells?.get(i) || 0;
+        const age = (now - hitAt) / 1000;
+        mobile.rotation.z =
+          age >= 0 && age < 1.2 ? Math.sin(age * 18) * 0.34 * Math.exp(-age * 3) : 0;
+      }
+      if (o.kind === "lever" || o.kind === "lock") {
+        const engaged = done || (o.kind === "lever" && d.bridge);
+        const livePull = fx.pulls?.get(i) ?? 0;
+        const p = engaged ? 1 : T.MathUtils.clamp(livePull, 0, 1);
+        const targetZ = T.MathUtils.lerp(-0.58, 0.62, p);
+        mobile.rotation.z += (targetZ - mobile.rotation.z) * 0.3;
+        const hovered = fx.hover === i && !engaged;
+        if (knob) {
+          cTmp.copy(p > 0.5 ? cGold : cRed).lerp(
+            p > 0.5 ? cGreen : cGold,
+            p > 0.5 ? (p - 0.5) * 2 : p * 2,
+          );
+          knob.material.color.copy(cTmp);
+          knob.material.emissive.copy(cTmp);
+          knob.material.emissiveIntensity = engaged ? 0.55 : hovered || livePull > 0 ? 0.72 : 0.25;
+          knob.scale.setScalar(hovered || livePull > 0 ? 0.31 : 0.26);
+        }
+        if (ring) {
+          ring.material.color.copy(
+            engaged ? cGreen : livePull > 0.02 ? cCyan : hovered ? cCyan : cGold,
+          );
+          ring.scale.set(
+            1.26 + (hovered ? 0.06 * Math.sin(t * 7) : 0),
+            1.26 + (hovered ? 0.06 * Math.sin(t * 7) : 0),
+            0.25,
+          );
+        }
+        if (lamp) lamp.material.color.copy(engaged ? cGreen : cRed);
+        if (pullCue) {
+          pullCue.visible = !engaged && (s.room.hints || hovered);
+          pullCue.position.y = 2.15 + 0.14 * Math.sin(t * 4.5);
+          pullCue.material.color.copy(livePull > 0.02 ? cGreen : hovered ? cCyan : cGold);
+        }
+      }
     });
     crates.forEach((c, i) => {
       const p = poses.get(i);
@@ -702,10 +809,20 @@ export function boardwalk(root, index, gate) {
       if (c.visible)
         c.position.set(
           p[0] - 0.48 * Math.sin(p[3]),
-          0.73,
+          0.73 + Math.max(0, (p[1] || 1.58) - 1.58),
           p[2] - 0.48 * Math.cos(p[3]),
         );
     });
   }
+  frame.handlePos = (i, out = new T.Vector3()) => {
+    const entry = dynamic[i];
+    const o = data.items[i];
+    if (!entry || !o) return null;
+    if (entry.knob) {
+      entry.knob.updateWorldMatrix(true, false);
+      return entry.knob.getWorldPosition(out);
+    }
+    return out.set(o.x, o.kind === "pad" ? 0.4 : 1.45, o.z);
+  };
   return frame;
 }

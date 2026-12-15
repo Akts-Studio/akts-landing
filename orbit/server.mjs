@@ -31,7 +31,7 @@ function online(r) {
   return r.players.filter((p) => p.s);
 }
 
-function broadcast(r, event = "") {
+function broadcast(r, event = "", meta = null) {
   const a = online(r);
   for (const p of a)
     send(p.s, {
@@ -42,6 +42,8 @@ function broadcast(r, event = "") {
       level: r.level,
       rev: r.rev,
       event,
+      actor: meta?.actor,
+      item: meta?.item,
       room: r.room,
       game: r.game,
       players: r.players.map((q) => ({
@@ -240,7 +242,7 @@ wss.on("connection", (s) => {
     if (m.act === "pose") {
       if (
         Array.isArray(m.pos) &&
-        [5, 21].includes(m.pos.length) &&
+        [5, 21, 25].includes(m.pos.length) &&
         m.pos.every((x) => Number.isFinite(x) && Math.abs(x) < 20)
       ) {
         if (m.level !== r.level || !maps[r.level]) return;
@@ -250,6 +252,29 @@ wss.on("connection", (s) => {
         bridge(r);
         for (const q of online(r))
           if (q !== p) send(q.s, { kind: "pose", id: p.id, pos: m.pos });
+      }
+      return;
+    }
+    if (m.act === "pull") {
+      if (
+        m.level === r.level &&
+        maps[r.level] &&
+        Number.isInteger(m.index) &&
+        m.index >= 0 &&
+        m.index < maps[r.level].items.length &&
+        Number.isFinite(m.progress) &&
+        m.progress >= 0 &&
+        m.progress <= 1
+      ) {
+        for (const q of online(r))
+          if (q !== p)
+            send(q.s, {
+              kind: "pull",
+              id: p.id,
+              level: m.level,
+              index: m.index,
+              progress: +m.progress.toFixed(3),
+            });
       }
       return;
     }
@@ -290,8 +315,8 @@ wss.on("connection", (s) => {
     r.rev++;
     if (a.every((q) => r.game.escaped.includes(q.id))) {
       advance(r);
-      broadcast(r, "clear");
-    } else broadcast(r, event);
+      broadcast(r, "clear", { actor: p.id, item: m.index });
+    } else broadcast(r, event, { actor: p.id, item: m.index });
   });
   s.on("close", () => {
     if (!p) return;

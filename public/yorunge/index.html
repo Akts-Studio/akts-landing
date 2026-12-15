@@ -103,11 +103,20 @@
       <button id="start" class="primary">Maceraya başla</button>
     </section>
     <section id="game" hidden>
+      <div id="crosshair" aria-hidden="true"></div>
       <button id="goal">
         <i data-lucide="map"></i><span id="chapter"></span>
       </button>
       <div id="mission" hidden></div>
       <div id="stick"><div></div></div>
+      <div id="touchPads">
+        <button id="sprint" type="button" aria-label="Koş" title="Koş">
+          <i data-lucide="zap"></i>
+        </button>
+        <button id="jump" type="button" aria-label="Zıpla" title="Zıpla">
+          <i data-lucide="arrow-up"></i>
+        </button>
+      </div>
       <button id="use" class="primary" hidden>
         <i data-lucide="hand"></i><span></span>
       </button>
@@ -275,18 +284,20 @@
         </p>
         <h3>Bilgisayar</h3>
         <p>
-          WASD ile yürü, sürükleyerek bak. Nesneye yaklaşınca E’ye veya
-          ekrandaki düğmeye bas.
+          Oyuna tıkla, fare imleci gizlenince etrafa serbestçe bak (Esc ile çık).
+          WASD ile yürü, Shift ile koş, Boşluk ile zıpla. Nesnelere yaklaşınca
+          E’ye bas veya tıkla.
         </p>
         <h3>Telefon</h3>
         <p>
-          Sol çubukla yürü, sağda kaydırarak bak. Nesnenin yanına geldiğinde
-          işlem düğmesine dokun.
+          Sol çubukla yürü, sağda kaydırarak bak. Sağdaki düğmelerle koş, zıpla
+          ve nesnelerle etkileşime gir.
         </p>
         <h3>Quest</h3>
         <p>
-          Oyun başlayınca VR’a gir. Sol çubukla yürü, sağla dön. Yakındayken
-          tetikle etkileşime gir. B ile başlangıca dön.
+          Oyun başlayınca VR’a gir. Sol çubukla yürü (basılı tutup koş), sağla
+          dön, A ile zıpla, B ile başlangıca dön. Kavra veya tetikle parmaklarını
+          kapatıp kolu tut ve aşağı çek; çıplak el takibi de desteklenir.
         </p>
       </section>
       <section id="leave" hidden>

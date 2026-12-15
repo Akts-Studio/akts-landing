@@ -19,6 +19,8 @@ import {
   RefreshCw,
   UserRound,
   Star,
+  ArrowUp,
+  Zap,
 } from "lucide";
 import { world } from "./world.js";
 import { voice } from "./voice.js";
@@ -42,6 +44,8 @@ createIcons({
     RotateCcw,
     X,
     RefreshCw,
+    ArrowUp,
+    Zap,
   },
 });
 let view,
@@ -193,6 +197,7 @@ function connect() {
     if (m.kind === "state") render(m);
     if (m.kind === "reset") view.center();
     if (m.kind === "pose") view.pose(m);
+    if (m.kind === "pull") view.pull(m);
     if (m.kind === "rtc") audio.signal(m);
   };
   ws.onclose = () => {
@@ -294,7 +299,7 @@ function join(c) {
     hints: $("hints").checked,
   });
 }
-maps.forEach((m, i) => $("map").add(new Option(m.name, i)));
+maps.forEach((m, i) => $("map").add(new Option(`${i + 1}. ${m.name}`, i)));
 $("setup").onsubmit = (e) => {
   e.preventDefault();
   join("");
@@ -384,7 +389,7 @@ function render(m) {
       (m.elapsed % 60) +
       " sn";
   } else {
-    $("chapter").textContent = maps[m.level].name;
+    $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name}`;
     if (previous?.level !== s.level) $("mission").hidden = !prefs.tips;
     $("mission").textContent = objective(s);
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
@@ -398,7 +403,8 @@ function render(m) {
   if (m.room.voice && window.RTCPeerConnection) audio.sync(m);
 }
 function objective(m) {
-  const g = m.game;
+  const g = m.game,
+    map = maps[m.level];
   if (m.players.filter((p) => p.on).length < 2)
     return "Bir arkadaşının yeniden bağlanması bekleniyor.";
   if (g.escaped.includes(m.me)) return "Takımının geçide gelmesini bekle.";
@@ -407,10 +413,15 @@ function objective(m) {
   if (g.keeper === m.me && g.bridge && !g.locked)
     return "Halkada kal. Arkadaşın karşıdaki kolu indirsin.";
   if (g.bridge && !g.locked) return "Köprü açık! Karşıya geç ve kolu indir.";
-  if (g.locked) return "Sandığı karşıdaki plakaya taşı.";
-  if (m.level === 1) return "Altın anahtarlar · " + g.done.length + "/3";
-  if (m.level === 4) return "Çanları kapıdaki sırayla çalın · " + g.song + "/5";
-  return maps[m.level].task;
+  const keysTotal = map.items.filter((x) => x.kind === "key").length;
+  const keysDone = map.items.filter(
+    (x, i) => x.kind === "key" && g.done.includes(i),
+  ).length;
+  if (map.song && g.song < map.song.length)
+    return `Çanları kapıdaki sırayla çalın · ${g.song}/${map.song.length}`;
+  if (keysTotal > 1 && keysDone < keysTotal && !map.water)
+    return `Altın anahtarlar · ${keysDone}/${keysTotal}`;
+  return map.task;
 }
 $("goal").onclick = () => ($("mission").hidden = !$("mission").hidden);
 $("mic").onclick = async () => {
@@ -442,6 +453,22 @@ $("confirmExit").onclick = $("again").onclick = () => {
   location.replace(location.pathname);
 };
 $("center").onclick = () => view.center();
+$("jump").onpointerdown = (e) => {
+  e.preventDefault();
+  view?.jump();
+};
+let sprintOn = false;
+$("sprint").onclick = () => {
+  sprintOn = !sprintOn;
+  $("sprint").classList.toggle("live", sprintOn);
+  view?.setSprint(sprintOn);
+};
+document.addEventListener("pointerlockchange", () => {
+  document.body.classList.toggle(
+    "locked",
+    document.pointerLockElement === $("world"),
+  );
+});
 $("vr").onclick = () =>
   view.enter().catch(() => notice("Quest tarayıcısında VR iznini kontrol et."));
 $("use").onclick = () => view.use();

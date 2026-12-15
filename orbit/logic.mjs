@@ -113,6 +113,221 @@ export const maps = [
       exit,
     ],
   },
+  {
+    name: "Mercan Geçidi",
+    theme: "coral",
+    water: true,
+    task: "Köprü kolunu çekip karşıyı sabitleyin ve iki mercan anahtarını toplayın.",
+    walls: [[-8, 6, 4, 1], [8, 6, 4, 1], pillar(-5, -6), pillar(5, -6)],
+    items: [
+      lever(-5, 5),
+      thing("lock", 5, -5, "Köprüyü sabitle"),
+      key(-10, -9),
+      key(10, -9),
+      exit,
+    ],
+  },
+  {
+    name: "Zümrüt Bahçe",
+    theme: "garden",
+    task: "Çitlerin arasındaki dört anahtarı toplayın ve bahçe aynasını kristale çevirin.",
+    walls: [
+      [-6, 6, 1, 6],
+      [6, 6, 1, 6],
+      [-6, -5, 6, 1],
+      [6, -5, 6, 1],
+      pillar(0, 2),
+    ],
+    items: [
+      key(-10, 8),
+      key(10, 8),
+      key(-10, -9),
+      key(10, -9),
+      mirror(0, -1, 2),
+      exit,
+    ],
+  },
+  {
+    name: "Fırtına İskelesi",
+    theme: "storm",
+    water: true,
+    task: "Köprüyü açıp sabitleyin, ardından iki fırtına sandığını karşı plakalara taşıyın.",
+    walls: [[-8, -7, 1, 5], [8, -7, 1, 5], pillar(-7, 7), pillar(7, 7)],
+    items: [
+      lever(-4, 6),
+      thing("lock", 4, -5, "Köprüyü sabitle"),
+      crate(-10, 8),
+      crate(10, 8),
+      pad(-10, -9),
+      pad(10, -9),
+      exit,
+    ],
+  },
+  {
+    name: "Kristal Gözlemevi",
+    theme: "observatory",
+    task: "Dört gözlemevi aynasını hizalayarak altın kristalleri uyandırın.",
+    walls: [
+      [-5, 0, 1, 7],
+      [5, 0, 1, 7],
+      pillar(0, 5),
+      pillar(0, -5),
+    ],
+    items: [
+      mirror(-9, 6, 1),
+      mirror(9, 6, 3),
+      mirror(-9, -6, 2),
+      mirror(9, -6, 1),
+      exit,
+    ],
+  },
+  {
+    name: "Yankı Vadisi",
+    theme: "echo",
+    task: "İki anahtarı bulun ve kapıdaki altı notalık çan dizisini sırayla çalın.",
+    walls: [[-7, 2, 6, 1], [7, 2, 6, 1], pillar(-6, -7), pillar(6, -7)],
+    items: [
+      bell(-9, 7, 0xff5858),
+      bell(0, -4, 0xffce36),
+      bell(9, 7, 0x429dff),
+      key(-10, -9),
+      key(10, -9),
+      exit,
+    ],
+    song: [0, 1, 2, 0, 2, 1],
+  },
+  {
+    name: "Volkan Köprüsü",
+    theme: "volcano",
+    water: true,
+    task: "Köprüyü açıp sabitleyin ve karşıdaki iki volkan meşalesini aynı anda yakın.",
+    walls: [
+      [-7, 6, 1, 5],
+      [7, 6, 1, 5],
+      [-5, -6, 4, 1],
+      [5, -6, 4, 1],
+    ],
+    items: [
+      lever(4, 5),
+      thing("lock", -4, -4, "Köprüyü sabitle"),
+      thing("fire", -9, -9, "Meşaleyi yak"),
+      thing("fire", 9, -9, "Meşaleyi yak"),
+      exit,
+    ],
+  },
+  {
+    name: "Buzul Kalesi",
+    theme: "glacier",
+    task: "İki sandığı buz plakalara yerleştirin ve iki aynayı kristallere doğrultun.",
+    walls: [...split, [-6, -7, 1, 5], [6, -7, 1, 5]],
+    items: [
+      crate(-10, 8),
+      crate(10, 8),
+      pad(-9, -9),
+      pad(9, -9),
+      mirror(-4, 6, 1),
+      mirror(4, -5, 3),
+      exit,
+    ],
+  },
+  {
+    name: "Gökyüzü Zirvesi",
+    theme: "summit",
+    water: true,
+    task: "Köprüyü sabitleyin, anahtarı alın, aynayı hizalayın ve zirve meşalelerini birlikte yakın.",
+    walls: [
+      [-8, 6, 4, 1],
+      [8, 6, 4, 1],
+      pillar(-6, -6),
+      pillar(6, -6),
+    ],
+    items: [
+      lever(-5, 5),
+      thing("lock", 5, -4, "Köprüyü sabitle"),
+      key(-10, 9),
+      mirror(0, -6, 2),
+      thing("fire", -9, -9, "Meşaleyi yak"),
+      thing("fire", 9, -9, "Meşaleyi yak"),
+      exit,
+    ],
+  },
+  {
+    name: "Sisli Liman",
+    theme: "port",
+    water: true,
+    task: "Liman vincini çekip köprüyü sabitleyin, sandığı karşıya geçirin ve iki aynayı hizalayın.",
+    walls: [[-9, 6, 4, 1], [9, 6, 4, 1], [-7, -6, 1, 5], [7, -6, 1, 5]],
+    items: [
+      lever(-4, 5),
+      thing("lock", 4, -5, "Köprüyü sabitle"),
+      crate(9, 9),
+      pad(-10, -9),
+      mirror(10, -8, 2),
+      exit,
+    ],
+  },
+  {
+    name: "Kehribar Avlu",
+    theme: "sun",
+    task: "Üç sandığı bakır plakalara yerleştirin ve iki altın anahtarı toplayın.",
+    walls: [
+      [-6, 0, 1, 8],
+      [6, 0, 1, 8],
+      pillar(0, 4.5),
+      pillar(0, -6),
+    ],
+    items: [
+      crate(-10, 9),
+      crate(0, 7.5),
+      crate(10, 9),
+      pad(-10, -9),
+      pad(0, -9),
+      pad(10, -9),
+      key(-9, 0),
+      key(9, 0),
+      exit,
+    ],
+  },
+  {
+    name: "Yıldız Kulesi",
+    theme: "moon",
+    task: "Üç aynayı hizalayın ve kapıdaki beş notalık çan melodisini sırayla çalın.",
+    walls: [[-5, 2, 1, 6], [5, 2, 1, 6], pillar(-8, -7), pillar(8, -7)],
+    items: [
+      bell(-9, 6, 0xff5858),
+      bell(0, -4, 0xffce36),
+      bell(9, 6, 0x429dff),
+      mirror(-9, -2, 1),
+      mirror(9, -2, 3),
+      mirror(0, 6, 2),
+      exit,
+    ],
+    song: [2, 1, 0, 1, 2],
+  },
+  {
+    name: "Bulut Hisarı",
+    theme: "summit",
+    water: true,
+    task: "Büyük final: köprüyü sabitleyin, iki sandığı yerleştirin, anahtarı alın ve iki meşaleyi birlikte yakın.",
+    walls: [
+      [-7, 6, 5, 1],
+      [7, 6, 5, 1],
+      [-6, -5, 1, 5],
+      [6, -5, 1, 5],
+    ],
+    items: [
+      lever(-4, 5),
+      thing("lock", 4, -4, "Köprüyü sabitle"),
+      crate(-10, 9),
+      crate(10, 9),
+      pad(-9, -8),
+      pad(9, -8),
+      key(0, 6),
+      thing("fire", -3, -9, "Meşaleyi yak"),
+      thing("fire", 3, -9, "Meşaleyi yak"),
+      exit,
+    ],
+  },
 ];
 export const stages = maps.length;
 export const spawn = (id) => [(id - 1.5) * 1.25, 11];
@@ -168,8 +383,10 @@ export function usable(s, o, i, id) {
 }
 export function updateBridge(level, s, players) {
   if (!maps[level]?.water || s.locked || !s.bridge) return false;
+  const leverObj = maps[level].items.find((x) => x.kind === "lever");
+  if (!leverObj) return false;
   const keeper = players.find((p) => p.id === s.keeper);
-  if (keeper && distance(keeper.pos, maps[level].items[0]) < 2.7) return false;
+  if (keeper && distance(keeper.pos, leverObj) < 2.7) return false;
   s.bridge = false;
   return true;
 }
@@ -178,6 +395,9 @@ export function interact(level, s, p, i, now = Date.now()) {
     o = map.items[i];
   if (!o || !usable(s, o, i, p.id) || !canReach(level, s, p.pos, o))
     return null;
+  const addDone = (idx) => {
+    if (idx >= 0 && !s.done.includes(idx)) s.done.push(idx);
+  };
   let event = "hit";
   switch (o.kind) {
     case "lever":
@@ -186,21 +406,23 @@ export function interact(level, s, p, i, now = Date.now()) {
       break;
     case "lock":
       s.locked = true;
-      s.done.push(0, i);
+      addDone(map.items.findIndex((x) => x.kind === "lever"));
+      addDone(i);
       break;
     case "key":
-      s.done.push(i);
+      addDone(i);
       break;
     case "crate":
       s.carried[p.id] = i;
       break;
     case "pad":
-      s.done.push(s.carried[p.id], i);
+      addDone(s.carried[p.id]);
+      addDone(i);
       delete s.carried[p.id];
       break;
     case "mirror":
       s.angles[i] = ((s.angles[i] || 0) + 1) % 4;
-      if (s.angles[i] === o.target) s.done.push(i);
+      if (s.angles[i] === o.target) addDone(i);
       break;
     case "bell":
       if (s.last === p.id) return "alternate";
@@ -211,15 +433,29 @@ export function interact(level, s, p, i, now = Date.now()) {
       } else {
         s.last = p.id;
         s.song++;
-        if (s.song === map.song.length) s.done.push(0, 1, 2);
+        if (s.song === map.song.length)
+          map.items.forEach((x, idx) => {
+            if (x.kind === "bell") addDone(idx);
+          });
       }
       break;
     case "fire": {
-      if (!s.done.includes(0) || !s.done.includes(2)) return "prepare";
-      const other = i === 3 ? 4 : 3;
+      const prereqMissing = map.items.some(
+        (x, idx) =>
+          x.kind !== "fire" && x.kind !== "exit" && !s.done.includes(idx),
+      );
+      if (prereqMissing) return "prepare";
+      const fires = map.items
+        .map((x, idx) => (x.kind === "fire" ? idx : -1))
+        .filter((idx) => idx >= 0);
+      const other = fires.find((idx) => idx !== i);
       s.fires[i] = { id: p.id, until: now + 10000 };
-      if (s.fires[other]?.until > now && s.fires[other].id !== p.id)
-        s.done.push(3, 4);
+      if (
+        other != null &&
+        s.fires[other]?.until > now &&
+        s.fires[other].id !== p.id
+      )
+        fires.forEach(addDone);
       break;
     }
     case "exit":

@@ -101,22 +101,27 @@ test("GLB animation, controller poses and object interaction across all stages",
       type: "connected",
       data: {
         handedness: i ? "right" : "left",
-        gamepad: { buttons: [{ value: 0.8 }] },
+        gamepad: { buttons: [{ value: 0.8 }, { value: 0.9 }, { value: 0 }, { touched: true }] },
       },
     });
-  loop(2500);
-  assert.equal(packet.pos.length, 21);
+  loop(4500);
+  assert.equal(packet.pos.length, 25);
   assert.equal(packet.pos[12], 0.8);
+  assert.equal(packet.pos[13], 0.9);
   view.pose({ id: 0, pos: packet.pos });
-  loop(2600);
+  view.pull({ id: 0, level: maps.length - 1, index: 0, progress: 0.7 });
+  loop(4600);
   const fingers = [];
   scene.traverseVisible((o) => {
     if (o.name === "finger0L" && o.parent.rotation.x > 0.5) fingers.push(o);
   });
   assert.equal(fingers.length, 2);
+  view.jump();
+  loop(4640);
+  assert.ok(cam.parent.position.y > 0);
   scene.traverseVisible((o) =>
     assert.ok(o.matrixWorld.elements.every(Number.isFinite)),
   );
-  view.update({ level: 32, players, me: 0 });
-  loop(2700);
+  view.update({ level: maps.length, players, me: 0 });
+  loop(4700);
 });

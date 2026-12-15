@@ -102,8 +102,8 @@ test("All targets reachable via collision-free paths, bridge needs second player
 });
 for (const size of [2, 3, 4])
   test(
-    size + " explorers escape all eight maps",
-    { timeout: 90000 },
+    size + " explorers escape all twenty maps",
+    { timeout: 120000 },
     async (t) => {
       const host = await join("", null, { limit: size });
       const team = [host],
@@ -127,58 +127,50 @@ for (const size of [2, 3, 4])
       await until(() => team[1].rtc);
       assert.equal(team[1].rtc.from, 0);
       const steps = [
-        [
-          [0, 0],
-          [1, 1],
-        ],
-        [
-          [0, 0],
-          [1, 1],
-          [0, 2],
-        ],
-        [
-          [0, 0],
-          [1, 1],
-          [0, 2],
-          [1, 3],
-        ],
-        [
-          [0, 0],
-          [1, 1],
-          [1, 1],
-          [1, 1],
-          [0, 2],
-          [0, 2],
-        ],
-        [
-          [0, 0],
-          [1, 2],
-          [0, 1],
-          [1, 2],
-          [0, 0],
-        ],
-        [
-          [0, 0],
-          [1, 1],
-          [0, 2],
-          [0, 3],
-        ],
-        [
-          [0, 0],
-          [1, 1],
-          [0, 2],
-          [0, 2],
-          [0, 2],
-          [1, 3],
-        ],
-        [
-          [0, 0],
-          [1, 1],
-          [1, 2],
-          [0, 3],
-          [1, 4],
-        ],
+        // 0 Yel Değirmeni
+        [[0, 0], [1, 1]],
+        // 1 Kayıp Koru
+        [[0, 0], [1, 1], [0, 2]],
+        // 2 Korsan Rıhtımı
+        [[0, 0], [1, 1], [0, 2], [1, 3]],
+        // 3 Ay Tapınağı
+        [[0, 0], [1, 1], [1, 1], [1, 1], [0, 2], [0, 2]],
+        // 4 Çan Kulesi
+        [[0, 0], [1, 2], [0, 1], [1, 2], [0, 0]],
+        // 5 Donmuş Boğaz
+        [[0, 0], [1, 1], [0, 2], [0, 3]],
+        // 6 Kızıl Labirent
+        [[0, 0], [1, 1], [0, 2], [0, 2], [0, 2], [1, 3]],
+        // 7 Güneş Kalesi
+        [[0, 0], [1, 1], [1, 2], [0, 3], [1, 4]],
+        // 8 Mercan Geçidi
+        [[0, 0], [1, 1], [0, 2], [1, 3]],
+        // 9 Zümrüt Bahçe
+        [[0, 0], [1, 1], [0, 2], [1, 3], [0, 4], [0, 4]],
+        // 10 Fırtına İskelesi
+        [[0, 0], [1, 1], [0, 2], [0, 4], [1, 3], [1, 5]],
+        // 11 Kristal Gözlemevi
+        [[0, 0], [1, 1], [1, 1], [1, 1], [0, 2], [0, 2], [1, 3]],
+        // 12 Yankı Vadisi
+        [[0, 3], [1, 4], [0, 0], [1, 1], [0, 2], [1, 0], [0, 2], [1, 1]],
+        // 13 Volkan Köprüsü
+        [[0, 0], [1, 1], [0, 2], [1, 3]],
+        // 14 Buzul Kalesi
+        [[0, 0], [0, 2], [1, 1], [1, 3], [0, 4], [1, 5], [1, 5], [1, 5]],
+        // 15 Gökyüzü Zirvesi
+        [[0, 0], [1, 1], [0, 2], [1, 3], [1, 3], [0, 4], [1, 5]],
+        // 16 Sisli Liman
+        [[0, 0], [1, 1], [0, 2], [0, 3], [1, 4], [1, 4]],
+        // 17 Kehribar Avlu
+        [[0, 0], [0, 3], [1, 1], [1, 4], [0, 2], [0, 5], [0, 6], [1, 7]],
+        // 18 Yıldız Kulesi
+        [[0, 3], [1, 4], [1, 4], [1, 4], [0, 5], [0, 5], [0, 2], [1, 1], [0, 0], [1, 1], [0, 2]],
+        // 19 Bulut Hisarı
+        [[0, 0], [1, 1], [0, 2], [0, 4], [1, 3], [1, 5], [0, 6], [0, 7], [1, 8]],
       ];
+      // Verify live lever pull sync works before completing map 0
+      host.send({ act: "pull", level: 0, index: 0, progress: 0.65 });
+      await until(() => team[1].pull?.progress === 0.65);
       for (const [level, sequence] of steps.entries()) {
         assert.equal(host.state.level, level);
         async function use(id, index) {
@@ -187,14 +179,14 @@ for (const size of [2, 3, 4])
           team[id].send({ act: "pose", level, pos: [obj.x, 1.6, obj.z, 0, 0] });
           team[id].send({ act: "use", level, index });
           await until(() => host.state.rev > prev);
-          await sleep(65);
+          await sleep(25);
         }
         for (const [id, index] of sequence) await use(id, index);
-        assert.ok(host.state.game.open);
+        assert.ok(host.state.game.open, "Map " + level + " should open");
         for (let i = 0; i < size; i++)
           await use(i, maps[level].items.length - 1);
       }
-      assert.equal(host.state.level, 8);
+      assert.equal(host.state.level, maps.length);
     },
   );
 test("Private single map, voice disabled, wrong bell and solo activation rules", async (t) => {
