@@ -1053,10 +1053,11 @@ body.wardrobe #wardrobeBtn {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 10px 6px;
-  min-height: 92px;
-  font-size: 0.78rem;
+  gap: 3px;
+  padding: 8px 6px 12px;
+  min-height: 112px;
+  font-size: 0.76rem;
+  line-height: 1.15;
   text-align: center;
   background: #fff9ec;
   box-shadow: inset 0 -4px #dec9a4, 0 3px var(--ink);
@@ -1077,16 +1078,16 @@ body.wardrobe #wardrobeBtn {
   box-shadow: inset 0 -5px #0003, 0 3px #19354b22;
 }
 .thumb3d {
-  width: 58px;
-  height: 58px;
+  width: 50px;
+  height: 50px;
   object-fit: contain;
   display: block;
   filter: drop-shadow(0 3px 3px #19354b38);
   pointer-events: none;
 }
 .none-icon {
-  width: 58px;
-  height: 58px;
+  width: 50px;
+  height: 50px;
   display: grid;
   place-items: center;
   opacity: 0.65;

@@ -387,7 +387,7 @@ function connect() {
   );
   ws.onopen = () => {
     if (s) {
-      send({ act: "join", code, token });
+      send({ act: "join", code, token, style: currentStyle() });
       return;
     }
     const session = sessionStorage.getItem("account");
