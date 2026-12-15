@@ -520,8 +520,23 @@ export function boardwalk(root, index, gate) {
     let knob = null,
       ring = null,
       lamp = null,
-      pullCue = null;
+      pullCue = null,
+      exitRing = null;
     if (o.kind === "exit") {
+      exitRing = new T.Mesh(
+        shape.ring,
+        new T.MeshBasicMaterial({
+          color: 0x34e87e,
+          transparent: true,
+          opacity: 0.85,
+        }),
+      );
+      exitRing.position.set(0, 0.08, 1.35);
+      exitRing.scale.set(2.15, 2.15, 0.25);
+      exitRing.rotation.x = Math.PI / 2;
+      exitRing.visible = false;
+      exitRing.userData.private = true;
+      g.add(exitRing);
       const door = gate.clone();
       door.position.y = 1.88;
       model.add(door);
@@ -712,7 +727,19 @@ export function boardwalk(root, index, gate) {
     g.children
       .filter((n) => n.name.startsWith("note"))
       .forEach((n) => bakeMarker(g, n));
-    dynamic.push({ model, mobile, marker, g, knob, ring, lamp, pullCue });
+    dynamic.push({
+      model,
+      mobile,
+      marker,
+      g,
+      knob,
+      ring,
+      lamp,
+      pullCue,
+      exitRing,
+      wasCarried: false,
+      dropAt: 0,
+    });
   }
   function bakeMarker(g, m) {
     m.material = new T.MeshBasicMaterial({ color: m.userData.color });
@@ -739,17 +766,23 @@ export function boardwalk(root, index, gate) {
     foam.position.x = 0.48 * Math.sin(t * 1.35);
     carried.visible = s.game.carried[s.me] != null;
     if (carried.visible) {
-      camera.getWorldQuaternion(carried.quaternion);
-      camera.getWorldPosition(carried.position);
-      carried.position.add(
-        offset.set(0, -0.57, -0.68).applyQuaternion(carried.quaternion),
-      );
+      if (fx.carryPos) {
+        carried.position.copy(fx.carryPos);
+        if (fx.carryQuat) carried.quaternion.copy(fx.carryQuat);
+      } else {
+        camera.getWorldQuaternion(carried.quaternion);
+        camera.getWorldPosition(carried.position);
+        carried.position.add(
+          offset.set(0, -0.57, -0.68).applyQuaternion(carried.quaternion),
+        );
+      }
     }
     bridge.visible = s.game.bridge;
     for (const r of rotors) r.rotation.z = t * 0.6;
     const d = s.game;
     const now = Date.now();
-    dynamic.forEach(({ model, mobile, marker, g, knob, ring, lamp, pullCue }, i) => {
+    dynamic.forEach((entry, i) => {
+      const { model, mobile, marker, g, knob, ring, lamp, pullCue, exitRing } = entry;
       const o = data.items[i],
         done = d.done.includes(i);
       marker.visible = s.room.hints && !done && o.kind !== "exit";
@@ -760,12 +793,39 @@ export function boardwalk(root, index, gate) {
         marker.visible = d.open;
         marker.position.y = 2;
         marker.material.color.set(0x4eff99);
+        if (exitRing) {
+          exitRing.visible = d.open;
+          const pulse = 2.15 + 0.1 * Math.sin(t * 4);
+          exitRing.scale.set(pulse, pulse, 0.25);
+        }
         if (data.song)
           for (let j = 0; j < data.song.length; j++)
             g.getObjectByName("note" + j).position.y = j < d.song ? 5.35 : 4.8;
       }
       if (o.kind === "crate") {
-        model.visible = !done && !Object.values(d.carried).includes(i);
+        const isHeld = Object.values(d.carried).includes(i);
+        if (entry.wasCarried && !isHeld && !done) entry.dropAt = now;
+        entry.wasCarried = isHeld;
+        const cp = d.cratePos?.[i];
+        g.position.x = cp ? cp[0] : o.x;
+        g.position.z = cp ? cp[1] : o.z;
+        // Gravity fall + realistic bounce when dropped!
+        if (entry.dropAt && !isHeld && !done) {
+          const age = (now - entry.dropAt) / 1000;
+          if (age < 0.34) {
+            const u = age / 0.34;
+            g.position.y = 1.05 * (1 - u * u);
+          } else if (age < 0.56) {
+            const u = (age - 0.34) / 0.22;
+            g.position.y = Math.sin(u * Math.PI) * 0.22;
+          } else {
+            g.position.y = 0;
+            entry.dropAt = 0;
+          }
+        } else {
+          g.position.y = 0;
+        }
+        model.visible = !done && !isHeld;
         marker.visible = marker.visible && model.visible;
       }
       if (o.kind === "key") {

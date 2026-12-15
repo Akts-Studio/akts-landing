@@ -435,6 +435,7 @@ function render(m) {
     const amGhost = !!m.ghosts?.includes(m.me);
     document.body.classList.toggle("ghost", amGhost);
     $("ghostBadge").hidden = !amGhost;
+    renderHotbar(m);
     $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name}`;
     renderHearts($("livesHud"), m.lives);
     const loot = lootSummary(m);
@@ -503,6 +504,24 @@ function renderHearts(container, lives) {
       (i < count ? "0.85" : "0.25") +
       '"/></svg>';
     container.append(span);
+  }
+}
+let currentSlot = 0;
+function renderHotbar(m) {
+  const bar = $("hotbar");
+  const inv = m?.game?.inv?.[m?.me] || [];
+  const carrying = m?.game?.carried?.[m?.me] != null;
+  $("dropBtn").hidden = !carrying;
+  bar.replaceChildren();
+  for (let i = 0; i < 4; i++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "slot" + (i === currentSlot ? " active" : "");
+    const item = inv[i];
+    const icon = item?.startsWith("key:") ? "🔑" : i === 0 && carrying ? "📦" : "";
+    b.innerHTML = `<small>${i + 1}</small><span>${icon}</span>`;
+    b.onclick = () => view?.setSlot(i);
+    bar.append(b);
   }
 }
 function lootSummary(m) {
@@ -592,6 +611,7 @@ addEventListener("popstate", () => {
   }
 });
 $("center").onclick = () => view.center();
+$("dropBtn").onclick = () => view?.drop();
 $("retry").onclick = () => send({ act: "retry" });
 $("jump").onpointerdown = (e) => {
   e.preventDefault();
@@ -645,6 +665,10 @@ world($("world"), send, audio, promptAction, {
   stick: $("stick"),
   savePrefs: () => apply(),
   toggleMic: () => $("mic").onclick(),
+  onSlot: (idx) => {
+    currentSlot = idx;
+    if (s) renderHotbar(s);
+  },
 })
   .then((w) => {
     view = w;

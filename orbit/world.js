@@ -8,6 +8,7 @@ import {
   walkable,
   inWater,
   inVoid,
+  itemPos,
   canReach,
   usable,
   distance,
@@ -73,6 +74,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
     mobileSprint = false,
     mobileFlyUp = false,
     mobilePtt = false,
+    crouchAmt = 0,
+    myStandingY = 1.62,
+    activeSlot = 0,
+    vrCarryHand = -1,
+    slotPrevHeld = false,
+    slotNextHeld = false,
     jumpY = 0,
     jumpVy = 0,
     fallSeq = null,
@@ -540,7 +547,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
           vrHand.root.visible = showHand;
           vrHand.posTmp.fromArray(pos, off);
           vrHand.qTmp.fromArray(pos, off + 3).normalize();
-          if (extra?.localVr || !vrHand.hasInit) {
+          if (extra?.localVr && extra.snapHand && extra.snapHand.handIndex === j) {
+            // Magnetically lock the grabbing VR hand directly onto the moving lever knob!
+            vrHand.root.position.copy(extra.snapHand.target);
+            vrHand.root.quaternion.copy(vrHand.qTmp);
+            vrHand.hasInit = true;
+          } else if (extra?.localVr || !vrHand.hasInit) {
             vrHand.root.position.copy(vrHand.posTmp);
             vrHand.root.quaternion.copy(vrHand.qTmp);
             vrHand.hasInit = true;
@@ -628,6 +640,37 @@ export async function world(canvas, send, voice, action, platform = {}) {
     return { g, head, badge, animate, limbs, setGhostLook };
   }
 
+  // Gleaming 3D golden key prop for inventory holding (attached to right hand on PC and VR)
+  function makeHeldKey() {
+    const k = new T.Group();
+    const mat = new T.MeshStandardMaterial({
+      color: 0xffc836,
+      emissive: 0x7a4800,
+      emissiveIntensity: 0.3,
+      metalness: 0.55,
+      roughness: 0.28,
+      flatShading: true,
+    });
+    const bow = new T.Mesh(new T.TorusGeometry(0.036, 0.01, 7, 16), mat);
+    bow.position.set(0, 0, -0.02);
+    k.add(bow);
+    const shaft = new T.Mesh(new T.BoxGeometry(0.015, 0.015, 0.13), mat);
+    shaft.position.set(0, 0, -0.105);
+    k.add(shaft);
+    const t1 = new T.Mesh(new T.BoxGeometry(0.038, 0.014, 0.018), mat);
+    t1.position.set(0.018, 0, -0.15);
+    k.add(t1);
+    const t2 = new T.Mesh(new T.BoxGeometry(0.028, 0.014, 0.016), mat);
+    t2.position.set(0.014, 0, -0.12);
+    k.add(t2);
+    k.visible = false;
+    return k;
+  }
+  const heldKeyPc = makeHeldKey();
+  const heldKeyVr = makeHeldKey();
+  const snapTmp = vec(),
+    carryMid = vec(),
+    carryQ = new T.Quaternion();
   // PEAK-style 2 first-person sculpted fox-explorer hands (paw.glb) for PC & mobile
   const fpHands = [-1, 1].map((side) => {
     const paw = buildSculptedPaw(side, "#6ef5ed");
@@ -636,6 +679,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     h.position.set(side * 0.28, -0.34, -0.47);
     h.visible = false;
     camera.add(h);
+    if (side > 0) {
+      heldKeyPc.position.set(-0.02, 0.01, -0.06);
+      h.add(heldKeyPc);
+    }
     return { h, fingers: paw.fingers, sleeveMat: paw.sleeveMat, side };
   });
 
@@ -752,7 +799,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           (prefs.turnMode === "snap" ? "Adımlı (Anlık)" : "Akıcı (Basılı Tut)"),
         y: 385,
       },
-      { id: "reset", label: "Başlangıca dön", y: 470 },
+      { id: "calibrateHeight", label: "Boy sıfırla (Ayakta)", y: 470 },
       { id: "resume", label: "Devam et", y: 555, primary: true },
       { id: "exitVr", label: "VR’dan çık", y: 638 },
     ];
@@ -836,9 +883,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       prefs.turnMode = prefs.turnMode === "snap" ? "smooth" : "snap";
       platform.savePrefs?.();
       drawVrModal();
-    } else if (b.id === "reset") {
+    } else if (b.id === "calibrateHeight") {
+      camera.getWorldPosition(ikV1);
+      myStandingY = T.MathUtils.clamp(ikV1.y - rig.position.y, 1.05, 2.05);
       vrMenuOpen = false;
-      center();
     } else if (b.id === "resume") {
       vrMenuOpen = false;
     } else if (b.id === "exitVr") {
@@ -1049,9 +1097,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const amGhost = !!s?.ghosts?.includes(s?.me);
     if (!amGhost && s.players.filter((p) => p.on).length >= 2)
       maps[island].items.forEach((o, i) => {
-        if (!usable(s.game, o, i, s.me) || !canReach(island, s.game, pos, o))
+        if (o.kind === "exit") return; // Exit gate is now automatic zone — no need to press!
+        if (!usable(s.game, o, i, s.me) || !canReach(island, s.game, pos, o, i))
           return;
-        const d = distance(pos, o);
+        const d = distance(pos, itemPos(s.game, o, i));
         if (d < best) {
           near = i;
           best = d;
@@ -1060,16 +1109,19 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const obj = maps[island].items[near];
     let text = obj?.label || "";
     if (obj?.kind === "lever" && s.game.keeper === s.me && s.game.bridge) text = "";
+    const carrying = s.game.carried[s.me] != null;
     const hudLine =
       Date.now() < loseUntil
-        ? "Suya düştün! Kaybettin — Bölüm yeniden başlıyor"
+        ? "Kaybettin!"
         : vrGrab
           ? `Kolu aşağı çek · %${Math.round(vrGrab.progress * 100)}`
-          : text
-            ? obj?.kind === "lever" || obj?.kind === "lock"
-              ? "Kavra ve aşağı çek · " + text
-              : "Kavra / Tetik · " + text
-            : "";
+          : carrying
+            ? "Bırakmak için tetiği bırak (veya plakaya koy)"
+            : text
+              ? obj?.kind === "lever" || obj?.kind === "lock"
+                ? "Tetikle tut ve aşağı çek · " + text
+                : "Tetik · " + text
+              : "";
     if (force || text !== label || hudLine !== lastHudMsg) {
       label = text;
       lastHudMsg = hudLine;
@@ -1090,6 +1142,18 @@ export async function world(canvas, send, voice, action, platform = {}) {
       pos: [rig.position.x, 1.58 + jumpY, rig.position.z, yaw, pitch],
     });
     send({ act: "use", level: island, index });
+  }
+
+  function drop() {
+    if (!active || platform.paused?.() || state?.game?.carried?.[state?.me] == null)
+      return;
+    const dx = rig.position.x - Math.sin(yaw) * 0.85;
+    const dz = rig.position.z - Math.cos(yaw) * 0.85;
+    send({ act: "drop", level: island, pos: [+dx.toFixed(2), +dz.toFixed(2)] });
+  }
+  function setSlot(idx) {
+    activeSlot = ((idx % 4) + 4) % 4;
+    platform.onSlot?.(activeSlot);
   }
 
   function use() {
@@ -1172,7 +1236,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === "KeyE") use();
+    if (e.code === "KeyG" || e.code === "KeyQ") drop();
     if (e.code === "KeyR") center();
+    if (e.code === "Digit1") setSlot(0);
+    if (e.code === "Digit2") setSlot(1);
+    if (e.code === "Digit3") setSlot(2);
+    if (e.code === "Digit4") setSlot(3);
     if (e.code === "Space") {
       e.preventDefault();
       jump();
@@ -1230,12 +1299,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
       bestDist = Infinity;
     if (state.players.filter((p) => p.on).length >= 2) {
       maps[island].items.forEach((o, i) => {
-        if (!usable(state.game, o, i, state.me) || !canReach(island, state.game, pos, o))
+        if (o.kind === "exit") return;
+        if (!usable(state.game, o, i, state.me) || !canReach(island, state.game, pos, o, i))
           return;
         if (o.kind === "lever" && state.game.keeper === state.me && state.game.bridge)
           return;
         const hp = frame.handlePos(i, handleTmp);
-        const d = hasPos && hp ? handPosTmp.distanceTo(hp) : distance(pos, o);
+        const d = hasPos && hp ? handPosTmp.distanceTo(hp) : distance(pos, itemPos(state.game, o, i));
         if (d < bestDist) {
           bestDist = d;
           best = i;
@@ -1270,6 +1340,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       };
       haptic(src, 0.45, 40);
       nearest(true);
+    } else if (o.kind === "crate") {
+      vrCarryHand = handIndex;
+      haptic(src, 0.55, 50);
+      commitUse(idx);
     } else {
       haptic(src, 0.5, 45);
       commitUse(idx);
@@ -1277,6 +1351,14 @@ export async function world(canvas, send, voice, action, platform = {}) {
   }
 
   function onVrGrabEnd(handIndex) {
+    if (vrCarryHand === handIndex) {
+      vrCarryHand = -1;
+      if (state?.game?.carried?.[state?.me] != null) {
+        haptic(grips[handIndex]?.userData?.src, 0.35, 35);
+        drop();
+      }
+      return;
+    }
     if (!vrGrab || vrGrab.handIndex !== handIndex) return;
     const g = vrGrab;
     vrGrab = null;
@@ -1395,10 +1477,32 @@ export async function world(canvas, send, voice, action, platform = {}) {
         if (Date.now() - info.at > 1500) remotePulls.delete(idx);
         else if (!vrGrab || vrGrab.itemIndex !== idx) livePulls.set(idx, info.progress);
       }
+      let carryPos = null,
+        carryQuat = null;
+      if (xr && state.game.carried[state.me] != null) {
+        const gL = grips.find((h) => h.userData.src?.handedness === "left" && h.visible);
+        const gR = grips.find((h) => h.userData.src?.handedness === "right" && h.visible);
+        if (gL && gR) {
+          gL.getWorldPosition(ikV1);
+          gR.getWorldPosition(ikV2);
+          carryPos = carryMid.addVectors(ikV1, ikV2).multiplyScalar(0.5);
+          carryPos.y -= 0.06;
+          camera.getWorldQuaternion(carryQ);
+          carryQuat = carryQ;
+        } else if (gR || gL) {
+          (gR || gL).getWorldPosition(carryMid);
+          carryMid.y -= 0.08;
+          carryPos = carryMid;
+          (gR || gL).getWorldQuaternion(carryQ);
+          carryQuat = carryQ;
+        }
+      }
       frame(state, t, poses, camera, {
         pulls: livePulls,
         hover: vrGrab ? vrGrab.itemIndex : near,
         bells: bellHits,
+        carryPos,
+        carryQuat,
       });
     }
 
@@ -1424,14 +1528,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
             z = Math.abs(a[3]) > 0.18 ? a[3] : 0;
             if (b?.[3]?.pressed) sprinting = true;
             if (b?.[1]?.pressed) vrPtt = true;
-            // Left controller X / Y (menu) toggles the VR menu panel
-            const mHeld = !!(b?.[4]?.pressed || b?.[5]?.pressed);
+            // Left controller X (buttons[4]) toggles VR Menu; Y (buttons[5]) = previous inventory slot
+            const mHeld = !!b?.[4]?.pressed;
             if (mHeld && !leftMenuHeld) {
               vrMenuOpen = !vrMenuOpen;
               vrHoverBtn = -1;
               if (vrMenuOpen) drawVrModal();
             }
             leftMenuHeld = mHeld;
+            const prevS = !!b?.[5]?.pressed;
+            if (prevS && !slotPrevHeld) setSlot(activeSlot - 1);
+            slotPrevHeld = prevS;
           } else {
             const turnAxis = Math.abs(a[2]) > 0.18 ? a[2] : 0;
             if (prefs.turnMode === "snap") {
@@ -1450,6 +1557,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const jHeld = !!b?.[4]?.pressed;
             if (jHeld && !jumpHeld && !amGhost) jump();
             jumpHeld = jHeld;
+            // Right controller B (buttons[5]) = next inventory slot
+            const nextS = !!b?.[5]?.pressed;
+            if (nextS && !slotNextHeld) setSlot(activeSlot + 1);
+            slotNextHeld = nextS;
           }
         }
       }
@@ -1463,10 +1574,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
       if (keys.has("ArrowLeft")) yaw += dt * 2.2;
       if (keys.has("ArrowRight")) yaw -= dt * 2.2;
+      const pcCrouchTarget =
+        !xr && !amGhost && (keys.has("ControlLeft") || keys.has("KeyC")) ? 1 : 0;
+      crouchAmt = T.MathUtils.damp(crouchAmt, pcCrouchTarget, 14, dt);
       rig.rotation.set(0, yaw, 0);
       if (!xr && !fallSeq) {
         camera.rotation.order = "YXZ";
-        camera.position.set(0, 1.58, 0);
+        camera.position.set(0, 1.58 - crouchAmt * 0.58, 0);
         camera.rotation.set(pitch, 0, 0);
         const moving = Math.hypot(x, z) > 0.1;
         const targetFov = sprinting && moving ? 77 : 72;
@@ -1544,7 +1658,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
 
         const pos = rig.position;
         const baseSpeed = xr ? 2.85 : 4.65;
-        const moveSpeed = baseSpeed * (sprinting ? 1.55 : 1);
+        const moveSpeed =
+          baseSpeed * (sprinting && crouchAmt < 0.3 ? 1.55 : 1) * (1 - crouchAmt * 0.38);
         // In VR, move along the HEAD's horizontal facing direction so turning your head steers movement!
         if (xr) {
           camera.getWorldQuaternion(q);
@@ -1626,6 +1741,14 @@ export async function world(canvas, send, voice, action, platform = {}) {
       nearest();
       camera.updateWorldMatrix(true, false);
       inv.copy(camera.matrixWorld).invert();
+
+      // Show 3D gleaming golden key in hand when active inventory slot holds a key!
+      const myInv = state?.game?.inv?.[state?.me] || [];
+      const holdingKey =
+        !!myInv[activeSlot]?.startsWith("key:") &&
+        state?.game?.carried?.[state?.me] == null &&
+        !amGhost;
+      heldKeyPc.visible = showFp && holdingKey;
 
       // Animate PEAK-style 2 first-person fox hands: barely peeking when looking ahead, fully visible when looking down!
       if (showFp) {
@@ -1737,16 +1860,36 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
         // Compute local VR shoulder anchors in camera horizontal frame (left=-X, right=+X, back=+Z)
         camera.getWorldPosition(ikV1);
+        const curEyeH = ikV1.y - rig.position.y;
+        if (jumpY < 0.05 && curEyeH > myStandingY && curEyeH < 2.05) {
+          myStandingY = T.MathUtils.lerp(myStandingY, curEyeH, 0.05);
+        }
         camera.getWorldQuaternion(bodyQTmp);
         euler.setFromQuaternion(bodyQTmp, "YXZ");
         bodyQTmp.setFromAxisAngle(ikUp, euler.y);
         const shL = shTmp.set(-0.21, -0.27, 0.1).applyQuaternion(bodyQTmp).add(ikV1);
         const shR = wrTmp.set(0.21, -0.27, 0.1).applyQuaternion(bodyQTmp).add(ikV1);
         const a = avatars[state.me];
+        const vrRightPaw = a?.limbs?.[1]?.vrHand?.root;
+        if (vrRightPaw) {
+          if (heldKeyVr.parent !== vrRightPaw) {
+            heldKeyVr.position.set(-0.015, 0.01, -0.055);
+            vrRightPaw.add(heldKeyVr);
+          }
+          heldKeyVr.visible = holdingKey && vrRightPaw.visible;
+        }
+        let snapHand = null;
+        if (vrGrab && frame) {
+          const hp = frame.handlePos(vrGrab.itemIndex, snapTmp);
+          const gripSrc = grips[vrGrab.handIndex]?.userData?.src;
+          const handSlot = gripSrc?.handedness === "left" ? 0 : 1;
+          if (hp) snapHand = { handIndex: handSlot, target: hp };
+        }
         a.animate(ms * 0.001, 0, dt, [0, 0, 0, 0, 0, ...data], {
           localVr: true,
           shoulders: [shL, shR],
           bodyQuat: bodyQTmp,
+          snapHand,
         });
       } else {
         avatars[state.me]?.limbs.forEach((l) => {
@@ -1777,18 +1920,24 @@ export async function world(canvas, send, voice, action, platform = {}) {
           const [px, py, pz, ry, rx] = pos;
           const isVrRemote = pos.length > 5;
           let jumpOff = 0;
+          let remoteCrouch = 0;
           let vrScale = null;
           if (isVrRemote) {
             const prevBase = vrBaseY.get(i) ?? T.MathUtils.clamp(py, 1.15, 1.75);
-            const nextBase = py < prevBase + 0.08 ? T.MathUtils.lerp(prevBase, T.MathUtils.clamp(py, 1.15, 1.75), 0.12) : prevBase;
+            const nextBase =
+              py > prevBase && py < 2.0
+                ? T.MathUtils.lerp(prevBase, py, 0.05)
+                : prevBase;
             vrBaseY.set(i, nextBase);
-            jumpOff = Math.max(0, py - nextBase - 0.05);
+            jumpOff = Math.max(0, py - nextBase - 0.06);
+            remoteCrouch = T.MathUtils.clamp((nextBase - py - 0.18) / 0.45, 0, 1);
             vrScale = {
               headPos: [px, py, pz],
               armScale: T.MathUtils.clamp(1.58 / nextBase, 0.85, 1.15),
             };
           } else {
             jumpOff = Math.max(0, py - 1.58);
+            remoteCrouch = T.MathUtils.clamp((1.55 - py) / 0.55, 0, 1);
           }
           // Offset VR avatar torso 0.08m behind headset eyes so waist/chest hands stay outside the coat
           const backX = isVrRemote ? Math.sin(ry) * 0.08 : 0;
@@ -1801,7 +1950,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           head.rotation.y = 0;
           head.rotation.x = -rx;
           head.position.y = 1.61;
-          g.scale.setScalar(0.98);
+          g.scale.set(0.98, 0.98 - remoteCrouch * 0.28, 0.98);
           const anim = actorAnims.get(i);
           const animAge = anim ? (now - anim.at) / 1000 : 99;
           let pullProg = null;
@@ -1828,6 +1977,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     update,
     center,
     jump,
+    drop,
+    setSlot,
     setSprint: (on) => (mobileSprint = !!on),
     setFlyUp: (on) => (mobileFlyUp = !!on),
     setPtt: (on) => (mobilePtt = !!on),

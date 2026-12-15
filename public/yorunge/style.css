@@ -344,12 +344,64 @@ input[type="checkbox"] {
 }
 #hudLeft,
 #livesHud,
+#hotbar,
+#dropBtn,
 #center,
 #stick,
 #touchPads,
 #use,
 #msg {
   position: fixed;
+}
+#hotbar {
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 4;
+}
+.slot {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border-radius: 16px;
+  background: #fff4dad9;
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 0 -4px #dfbc8c,
+    0 4px var(--ink);
+  font-size: 1.45rem;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.slot.active {
+  background: #ffcf49;
+  box-shadow:
+    inset 0 -4px #e58e26,
+    0 0 0 3px #fffdf4,
+    0 5px var(--ink);
+  transform: translateY(-3px);
+}
+.slot small {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  font: 800 0.7rem/1 baloo-2;
+  color: var(--ink);
+  opacity: 0.75;
+}
+#dropBtn {
+  bottom: calc(max(6vh, env(safe-area-inset-bottom)) + 64px);
+  right: 5vw;
+  background: #ff9a64;
+  color: var(--ink);
+  box-shadow:
+    inset 0 -4px #d96741,
+    0 4px var(--ink);
+  z-index: 4;
 }
 #hudLeft {
   top: max(18px, env(safe-area-inset-top));

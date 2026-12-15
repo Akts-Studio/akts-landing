@@ -6,6 +6,7 @@ import {
   spawn,
   initial,
   interact,
+  dropCrate,
   walkable,
   inWater,
   updateBridge,
@@ -300,9 +301,47 @@ wss.on("connection", (s) => {
           return;
         }
         p.pos = dest;
-        if (!isGhost) bridge(r);
+        if (!isGhost) {
+          bridge(r);
+          // Automatic Exit Zone: stepping into the open exit gate area marks the player ready without pressing a button!
+          const exitIdx = maps[r.level].items.length - 1;
+          const exitObj = maps[r.level].items[exitIdx];
+          if (
+            r.game.open &&
+            !r.game.lost &&
+            exitObj?.kind === "exit" &&
+            !r.game.escaped.includes(p.id) &&
+            Math.hypot(dest[0] - exitObj.x, dest[1] - exitObj.z) < 2.45
+          ) {
+            r.game.escaped.push(p.id);
+            r.rev++;
+            const alive = online(r).filter((q) => !r.ghosts?.includes(q.id));
+            if (alive.length && alive.every((q) => r.game.escaped.includes(q.id))) {
+              advance(r);
+              broadcast(r, "clear", { actor: p.id, item: exitIdx });
+            } else {
+              broadcast(r, "escaped", { actor: p.id, item: exitIdx });
+            }
+          }
+        }
         for (const q of online(r))
           if (q !== p) send(q.s, { kind: "pose", id: p.id, pos: m.pos });
+      }
+      return;
+    }
+    if (m.act === "drop") {
+      if (m.level === r.level && maps[r.level] && !r.ghosts?.includes(p.id)) {
+        const dest =
+          Array.isArray(m.pos) &&
+          m.pos.length === 2 &&
+          m.pos.every((n) => Number.isFinite(n) && Math.abs(n) < 14)
+            ? m.pos
+            : p.pos;
+        const ev = dropCrate(r.level, r.game, p, dest);
+        if (ev) {
+          r.rev++;
+          broadcast(r, ev, { actor: p.id });
+        }
       }
       return;
     }

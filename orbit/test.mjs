@@ -258,4 +258,16 @@ test("Private single map, voice disabled, wrong bell and solo activation rules",
     interact(4, g, { id: 0, pos: [bell.x, bell.z] }, 2),
     "alternate",
   );
+  // Verify crate drop on ground and drop-snap onto copper pad (map 2: Korsan Rıhtımı)
+  const g2 = initial();
+  const c0 = maps[2].items[0],
+    p0 = maps[2].items[2];
+  assert.equal(interact(2, g2, { id: 0, pos: [c0.x, c0.z] }, 0), "hit");
+  assert.equal(g2.carried[0], 0);
+  const { dropCrate } = await import("./logic.mjs");
+  assert.equal(dropCrate(2, g2, { id: 0, pos: [-4, 4] }, [-4, 4]), "drop");
+  assert.deepEqual(g2.cratePos[0], [-4, 4]);
+  assert.equal(interact(2, g2, { id: 0, pos: [-4, 4] }, 0), "hit");
+  assert.equal(dropCrate(2, g2, { id: 0, pos: [p0.x, p0.z] }, [p0.x, p0.z]), "hit");
+  assert.ok(g2.done.includes(0) && g2.done.includes(2));
 });

@@ -349,6 +349,8 @@ export function initial() {
   return {
     done: [],
     carried: {},
+    cratePos: {},
+    inv: {},
     angles: {},
     bridge: false,
     locked: false,
@@ -386,15 +388,22 @@ export function walkable(level, state, x, z) {
       Math.abs(x - cx) < w / 2 + 0.31 && Math.abs(z - cz) < d / 2 + 0.31,
   );
 }
-export function canReach(level, state, pos, o) {
-  if (distance(pos, o) > 2.55) return false;
+export function itemPos(s, o, i) {
+  if (o.kind === "crate" && s?.cratePos?.[i]) {
+    return { x: s.cratePos[i][0], z: s.cratePos[i][1] };
+  }
+  return o;
+}
+export function canReach(level, state, pos, o, i = -1) {
+  const target = i >= 0 ? itemPos(state, o, i) : o;
+  if (distance(pos, target) > 2.65) return false;
   for (let k = 1; k < 9; k++)
     if (
       !walkable(
         level,
         state,
-        pos[0] + ((o.x - pos[0]) * k) / 9,
-        pos[1] + ((o.z - pos[1]) * k) / 9,
+        pos[0] + ((target.x - pos[0]) * k) / 9,
+        pos[1] + ((target.z - pos[1]) * k) / 9,
       )
     )
       return false;
@@ -419,10 +428,39 @@ export function updateBridge(level, s, players) {
   s.bridge = false;
   return true;
 }
+export function dropCrate(level, s, p, dest) {
+  const ci = s.carried[p.id];
+  if (ci == null) return null;
+  const map = maps[level];
+  const [dx, dz] = dest || p.pos;
+  // Check if dropped onto/near an open copper pad -> snap onto pad!
+  const padIdx = map.items.findIndex(
+    (o, idx) =>
+      o.kind === "pad" &&
+      !s.done.includes(idx) &&
+      Math.hypot(dx - o.x, dz - o.z) < 2.25,
+  );
+  delete s.carried[p.id];
+  if (padIdx >= 0) {
+    if (!s.done.includes(ci)) s.done.push(ci);
+    if (!s.done.includes(padIdx)) s.done.push(padIdx);
+    delete s.cratePos[ci];
+    if (!s.open && s.done.length === map.items.length - 1) {
+      s.open = true;
+      return "open";
+    }
+    return "hit";
+  }
+  // Drop onto walkable ground (fallback to player pos if dest is blocked)
+  const fx = walkable(level, s, dx, dz) ? dx : p.pos[0];
+  const fz = walkable(level, s, dx, dz) ? dz : p.pos[1];
+  s.cratePos[ci] = [+fx.toFixed(2), +fz.toFixed(2)];
+  return "drop";
+}
 export function interact(level, s, p, i, now = Date.now()) {
   const map = maps[level],
     o = map.items[i];
-  if (!o || !usable(s, o, i, p.id) || !canReach(level, s, p.pos, o))
+  if (!o || !usable(s, o, i, p.id) || !canReach(level, s, p.pos, o, i))
     return null;
   const addDone = (idx) => {
     if (idx >= 0 && !s.done.includes(idx)) s.done.push(idx);
@@ -440,13 +478,17 @@ export function interact(level, s, p, i, now = Date.now()) {
       break;
     case "key":
       addDone(i);
+      if (!s.inv[p.id]) s.inv[p.id] = [];
+      if (!s.inv[p.id].includes("key:" + i)) s.inv[p.id].push("key:" + i);
       break;
     case "crate":
       s.carried[p.id] = i;
+      delete s.cratePos[i];
       break;
     case "pad":
       addDone(s.carried[p.id]);
       addDone(i);
+      delete s.cratePos[s.carried[p.id]];
       delete s.carried[p.id];
       break;
     case "mirror":
