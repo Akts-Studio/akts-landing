@@ -59,7 +59,7 @@ function broadcast(r, event = "", meta = null) {
         name: q.name,
         on: !!q.s,
         member: !!q.uid,
-        style: q.style || { color: null, hat: "none" },
+        style: q.style || { color: null, hat: "none", back: "none" },
       })),
       reward: meta?.reward || 0,
       elapsed: r.start

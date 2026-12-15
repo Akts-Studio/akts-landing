@@ -89,7 +89,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
     loseUntil = 0,
     vrGrab = null,
     lastHudMsg = "",
-    localPreviewStyle = { color: "aqua", hat: "none" };
+    localPreviewStyle = { color: "aqua", hat: "none", back: "none" },
+    wardrobeOpen = false,
+    wardrobeMix = 0,
+    wardrobeSpin = 0,
+    wardrobeDrag = null;
   const prefs = platform.prefs || {
     quality: 1,
     sense: 50,
@@ -561,14 +565,169 @@ export async function world(canvas, send, voice, action, platform = {}) {
       hatCrystal.add(gem);
     });
 
+    const hatExplorer = group(head);
+    hatExplorer.position.set(0, 0.185, 0.02);
+    const expMat = new T.MeshStandardMaterial({
+      color: 0xc9894c,
+      roughness: 0.78,
+      flatShading: true,
+    });
+    const expDome = new T.Mesh(new T.SphereGeometry(0.155, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.52), expMat);
+    const expVisor = new T.Mesh(new T.BoxGeometry(0.24, 0.022, 0.14), new T.MeshStandardMaterial({ color: 0x7c4824, roughness: 0.8, flatShading: true }));
+    expVisor.position.set(0, 0.012, 0.145);
+    expVisor.rotation.x = 0.12;
+    const expBadge = new T.Mesh(new T.CylinderGeometry(0.032, 0.032, 0.015, 8), hatGoldMat);
+    expBadge.rotation.x = Math.PI / 2;
+    expBadge.position.set(0, 0.07, 0.145);
+    hatExplorer.add(expDome, expVisor, expBadge);
+
+    const hatFlower = group(head);
+    hatFlower.position.set(0, 0.175, 0.01);
+    const vineMat = new T.MeshStandardMaterial({ color: 0x4bbf6b, roughness: 0.75, flatShading: true });
+    const vine = new T.Mesh(new T.TorusGeometry(0.155, 0.018, 6, 16), vineMat);
+    vine.rotation.x = Math.PI / 2;
+    hatFlower.add(vine);
+    const flowerColors = [0xff7eb6, 0xffe066, 0xff9f68, 0xc5a0ff, 0x7ef2ff, 0xff7eb6];
+    for (let fi = 0; fi < 6; fi++) {
+      const a = (fi / 6) * Math.PI * 2;
+      const fl = new T.Mesh(
+        new T.DodecahedronGeometry(0.036, 0),
+        new T.MeshStandardMaterial({ color: flowerColors[fi], roughness: 0.6, flatShading: true }),
+      );
+      fl.position.set(Math.sin(a) * 0.16, 0.022, Math.cos(a) * 0.16);
+      hatFlower.add(fl);
+    }
+
+    const hatViking = group(head);
+    hatViking.position.set(0, 0.18, 0);
+    const ironMat = new T.MeshStandardMaterial({ color: 0x78889a, metalness: 0.5, roughness: 0.42, flatShading: true });
+    const hornMat = new T.MeshStandardMaterial({ color: 0xfff0d4, roughness: 0.6, flatShading: true });
+    const vikDome = new T.Mesh(new T.SphereGeometry(0.16, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.56), ironMat);
+    const vikBand = new T.Mesh(new T.CylinderGeometry(0.165, 0.165, 0.035, 10), hatGoldMat);
+    vikBand.position.y = 0.015;
+    hatViking.add(vikDome, vikBand);
+    for (const hs of [-1, 1]) {
+      const h1 = new T.Mesh(new T.ConeGeometry(0.036, 0.18, 7), hornMat);
+      h1.position.set(hs * 0.19, 0.085, 0.02);
+      h1.rotation.z = -hs * 0.85;
+      hatViking.add(h1);
+    }
+
+    const hatAstro = group(head);
+    hatAstro.position.set(0, 0.04, 0.02);
+    const astroBubble = new T.Mesh(
+      new T.SphereGeometry(0.275, 16, 12),
+      new T.MeshStandardMaterial({
+        color: 0x9ef4ff,
+        emissive: 0x1b6b85,
+        emissiveIntensity: 0.18,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.1,
+        metalness: 0.2,
+      }),
+    );
+    const astroCollar = new T.Mesh(new T.TorusGeometry(0.185, 0.024, 8, 16), hatGoldMat);
+    astroCollar.rotation.x = Math.PI / 2;
+    astroCollar.position.y = -0.175;
+    hatAstro.add(astroBubble, astroCollar);
+
     const hats = {
+      explorer: hatExplorer,
       crown: hatCrown,
+      flower: hatFlower,
       wizard: hatWizard,
       pirate: hatPirate,
+      viking: hatViking,
       halo: hatHalo,
       crystal: hatCrystal,
+      astro: hatAstro,
     };
     Object.values(hats).forEach((h) => (h.visible = false));
+
+    // 3D Cartoon Back Accessories (attached to body on back -Z side)
+    const backPack = group(body);
+    backPack.position.set(0, 1.06, -0.22);
+    const packMat = new T.MeshStandardMaterial({ color: 0x8f5633, roughness: 0.82, flatShading: true });
+    const packMain = new T.Mesh(new T.BoxGeometry(0.28, 0.34, 0.16), packMat);
+    const packFlap = new T.Mesh(new T.BoxGeometry(0.3, 0.11, 0.175), new T.MeshStandardMaterial({ color: 0xb87544, roughness: 0.78, flatShading: true }));
+    packFlap.position.set(0, 0.13, -0.005);
+    const packBuckle = new T.Mesh(new T.BoxGeometry(0.06, 0.055, 0.03), hatGoldMat);
+    packBuckle.position.set(0, 0.075, -0.092);
+    const packRoll = new T.Mesh(new T.CylinderGeometry(0.055, 0.055, 0.32, 8), new T.MeshStandardMaterial({ color: 0x4ca87b, roughness: 0.8, flatShading: true }));
+    packRoll.rotation.z = Math.PI / 2;
+    packRoll.position.set(0, 0.21, 0);
+    backPack.add(packMain, packFlap, packBuckle, packRoll);
+
+    const backLantern = group(body);
+    backLantern.position.set(0.18, 1.12, -0.22);
+    const lanRod = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.36, 6), hatGoldMat);
+    lanRod.position.set(-0.04, 0.1, 0);
+    lanRod.rotation.z = -0.25;
+    const lanGlow = new T.Mesh(
+      new T.OctahedronGeometry(0.085, 0),
+      new T.MeshBasicMaterial({ color: 0xffe478 }),
+    );
+    lanGlow.position.set(0.03, 0.26, -0.03);
+    const lanCap = new T.Mesh(new T.ConeGeometry(0.09, 0.07, 6), hatGoldMat);
+    lanCap.position.set(0.03, 0.35, -0.03);
+    backLantern.add(lanRod, lanGlow, lanCap);
+
+    const backStar = group(body);
+    backStar.position.set(0, 1.12, -0.23);
+    const starCore = new T.Mesh(new T.OctahedronGeometry(0.14, 0), hatGoldMat);
+    starCore.scale.set(1.15, 1.15, 0.45);
+    const starRing = new T.Mesh(new T.TorusGeometry(0.19, 0.022, 6, 16), crysMat);
+    backStar.add(starCore, starRing);
+
+    const backWings = group(body);
+    backWings.position.set(0, 1.16, -0.19);
+    const wingMat = new T.MeshStandardMaterial({
+      color: 0xffe07d,
+      emissive: 0x805400,
+      emissiveIntensity: 0.24,
+      roughness: 0.36,
+      flatShading: true,
+    });
+    const wingParts = [-1, 1].map((ws) => {
+      const wg = group(backWings);
+      wg.position.set(ws * 0.08, 0.02, 0);
+      const f1 = new T.Mesh(new T.BoxGeometry(0.36, 0.13, 0.03), wingMat);
+      f1.position.set(ws * 0.18, 0.08, -0.02);
+      f1.rotation.z = ws * 0.34;
+      const f2 = new T.Mesh(new T.BoxGeometry(0.3, 0.11, 0.028), wingMat);
+      f2.position.set(ws * 0.15, -0.03, -0.01);
+      f2.rotation.z = ws * 0.12;
+      const f3 = new T.Mesh(new T.BoxGeometry(0.22, 0.09, 0.026), wingMat);
+      f3.position.set(ws * 0.11, -0.13, 0);
+      f3.rotation.z = -ws * 0.12;
+      wg.add(f1, f2, f3);
+      return { wg, ws };
+    });
+
+    const backJetpack = group(body);
+    backJetpack.position.set(0, 1.08, -0.22);
+    const jetMat = new T.MeshStandardMaterial({ color: 0xe35449, roughness: 0.45, metalness: 0.35, flatShading: true });
+    const jetFlameMat = new T.MeshBasicMaterial({ color: 0x56f0ff });
+    for (const js of [-1, 1]) {
+      const tank = new T.Mesh(new T.CylinderGeometry(0.068, 0.072, 0.34, 9), jetMat);
+      tank.position.set(js * 0.095, 0, 0);
+      const cap = new T.Mesh(new T.ConeGeometry(0.068, 0.09, 9), hatGoldMat);
+      cap.position.set(js * 0.095, 0.21, 0);
+      const flame = new T.Mesh(new T.ConeGeometry(0.052, 0.16, 7), jetFlameMat);
+      flame.rotation.x = Math.PI;
+      flame.position.set(js * 0.095, -0.24, 0);
+      backJetpack.add(tank, cap, flame);
+    }
+
+    const backs = {
+      pack: backPack,
+      lantern: backLantern,
+      star: backStar,
+      wings: backWings,
+      jetpack: backJetpack,
+    };
+    Object.values(backs).forEach((b) => (b.visible = false));
 
     function setStyle(style) {
       const hex = colorHex(style?.color, id);
@@ -584,6 +743,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const hatId = style?.hat || "none";
       for (const [k, mesh] of Object.entries(hats)) {
         mesh.visible = k === hatId;
+      }
+      const backId = style?.back || "none";
+      for (const [k, mesh] of Object.entries(backs)) {
+        mesh.visible = k === backId;
       }
     }
     function animate(t, speed, dt, pos, extra = null) {
@@ -604,7 +767,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
         corner.rotation.z = T.MathUtils.damp(corner.rotation.z, -side * amp * 0.22, 22, dt);
       }
       if (!active) {
-        head.rotation.y = 0.15 * Math.sin(t * 1.4 + id);
+        const targetHeadY =
+          wardrobeMix > 0.05
+            ? T.MathUtils.lerp(0.15 * Math.sin(t * 1.4 + id), 0.14 * Math.sin(t * 0.9), wardrobeMix)
+            : 0.15 * Math.sin(t * 1.4 + id);
+        head.rotation.y = T.MathUtils.damp(head.rotation.y, targetHeadY, 8, dt);
         head.position.y = 1.61 + 0.009 * Math.sin(t * 2 + id);
       }
       for (const c of cloak)
@@ -615,6 +782,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
       if (hatCrystal.visible) {
         hatCrystal.position.y = 0.21 + 0.012 * Math.sin(t * 2.7 + id);
+      }
+      if (backWings.visible) {
+        for (const { wg, ws } of wingParts) {
+          wg.rotation.y = -ws * (0.28 + 0.14 * Math.sin(t * 3.4 + id));
+        }
+      }
+      if (backStar.visible) {
+        starRing.rotation.z = t * 1.1;
+      }
+      if (backLantern.visible) {
+        lanGlow.position.y = 0.26 + 0.016 * Math.sin(t * 2.8 + id);
       }
       const stride = pos?.length === 25 ? 10 : 8;
       const hasHands = pos?.length === 21 || pos?.length === 25;
@@ -1254,14 +1432,25 @@ export async function world(canvas, send, voice, action, platform = {}) {
     }
     avatars.forEach(({ g, head, badge, animate, setGhostLook, setStyle }, i) => {
       const p = s?.players.find((x) => x.id === i && x.on);
-      setStyle(s ? p?.style : i === 0 ? localPreviewStyle : null);
+      const focusIdx = s ? s.me : 0;
+      setStyle(
+        wardrobeOpen && i === focusIdx
+          ? localPreviewStyle
+          : s
+            ? p?.style
+            : i === 0
+              ? localPreviewStyle
+              : null,
+      );
       const targetGhost = !!s?.ghosts?.includes(i);
       // Living players CANNOT see ghosts; ghosts see other ghosts as translucent hollow spirits!
       const canSee = active
         ? !!p && i !== s.me && (!targetGhost || amGhost)
-        : s
-          ? !!p
-          : i === 0;
+        : wardrobeOpen
+          ? i === focusIdx
+          : s
+            ? !!p
+            : i === 0;
       g.visible = canSee;
       setGhostLook(active && targetGhost);
       if (!g.visible) {
@@ -1277,9 +1466,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
         const slots = s?.players.filter((q) => q.on) || [];
         const at =
           slots.findIndex((q) => q.id === i) - (slots.length - 1) * 0.5;
-        g.scale.setScalar(s ? (slots.length > 3 ? 0.57 : 0.73) : 1);
-        g.position.set(s ? at * (slots.length > 3 ? 0.69 : 0.87) : 0, 0, 0);
-        g.rotation.y = s ? 0 : -0.23;
+        g.scale.setScalar(wardrobeOpen ? 1.04 : s ? (slots.length > 3 ? 0.57 : 0.73) : 1);
+        g.position.set(wardrobeOpen ? 0 : s ? at * (slots.length > 3 ? 0.69 : 0.87) : 0, 0, 0);
+        g.rotation.y = wardrobeOpen ? -0.34 + wardrobeSpin : s ? 0 : -0.23;
       } else {
         scene.add(g);
         g.getObjectByName("contact").rotation.x = -Math.PI / 2;
@@ -1289,7 +1478,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           g.position.set(x, 0, z);
         }
       }
-      badge.m.visible = !!p;
+      badge.m.visible = !!p && !wardrobeOpen;
       if (p) {
         // Cartoon cream explorer nametag with dark ink border & colored team dot
         const bCtx = badge.m.material.map.image.getContext("2d");
@@ -1406,6 +1595,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
   // PC Pointer Lock (hide cursor and look freely) with drag fallback for touch/unlocked.
   const isTouch = () => matchMedia("(pointer:coarse)").matches;
   canvas.onpointerdown = (e) => {
+    if (!active && wardrobeOpen) {
+      wardrobeDrag = { x: e.clientX, id: e.pointerId };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if (!active || platform.paused?.()) return;
     if (!isTouch() && !r.xr.isPresenting && document.pointerLockElement !== canvas) {
       try {
@@ -1423,6 +1617,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
   };
   canvas.onpointermove = (e) => {
+    if (!active && wardrobeOpen && wardrobeDrag && e.pointerId === wardrobeDrag.id) {
+      wardrobeSpin += (e.clientX - wardrobeDrag.x) * 0.011;
+      wardrobeDrag.x = e.clientX;
+      return;
+    }
     if (!active || platform.paused?.()) return;
     const f = prefs.sense * 0.00011;
     if (document.pointerLockElement === canvas) {
@@ -1444,7 +1643,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     drag.x = e.clientX;
     drag.y = e.clientY;
   };
-  canvas.onlostpointercapture = () => (drag = null);
+  canvas.onlostpointercapture = () => {
+    drag = null;
+    wardrobeDrag = null;
+  };
 
   const stick = platform.stick;
   if (stick) {
@@ -1752,6 +1954,29 @@ export async function world(canvas, send, voice, action, platform = {}) {
     for (const a of avatars)
       if (!active || (!a.g.visible && !xr))
         a.animate(reduced ? 0 : ms * 0.001, 0, dt, null);
+
+    // Smooth camera pan to left & fox turn-to-camera when Wardrobe showcase is active
+    if (!active && !xr) {
+      wardrobeMix = T.MathUtils.damp(wardrobeMix, wardrobeOpen ? 1 : 0, 7.5, dt);
+      const tall = camera.aspect <= 1;
+      rig.position.set(
+        tall ? 0 : -1.45 * wardrobeMix,
+        tall ? -0.32 * wardrobeMix : 0.1 * wardrobeMix,
+        -1.18 * wardrobeMix,
+      );
+      rig.rotation.set(0, 0, 0);
+      camera.rotation.set(0, tall ? 0 : -0.18 * wardrobeMix, 0);
+      const focusIdx = state ? state.me : 0;
+      const focusAv = avatars[focusIdx];
+      if (focusAv && focusAv.g.visible) {
+        const targetRot = wardrobeOpen
+          ? (tall ? 0 : -0.44) + wardrobeSpin
+          : state
+            ? 0
+            : -0.23;
+        focusAv.g.rotation.y = T.MathUtils.damp(focusAv.g.rotation.y, targetRot, 8.5, dt);
+      }
+    }
 
     if (active) {
       let x = stickX + +keys.has("KeyD") - +keys.has("KeyA"),
@@ -2265,8 +2490,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
     setFlyUp: (on) => (mobileFlyUp = !!on),
     setPtt: (on) => (mobilePtt = !!on),
     setPreviewStyle: (style) => {
-      localPreviewStyle = style || { color: "aqua", hat: "none" };
-      if (!state) avatars[0]?.setStyle(localPreviewStyle);
+      localPreviewStyle = style || { color: "aqua", hat: "none", back: "none" };
+      const focusIdx = state ? state.me : 0;
+      if (!active) avatars[focusIdx]?.setStyle(localPreviewStyle);
+    },
+    setWardrobe: (open) => {
+      wardrobeOpen = !!open;
+      if (!wardrobeOpen) {
+        wardrobeSpin = 0;
+        wardrobeDrag = null;
+      }
+      if (!active) update(state);
     },
     getNear: () => {
       if (!active || island < 0) return null;

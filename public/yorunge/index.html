@@ -16,7 +16,7 @@
         ><span id="profileName">Giriş yap</span>
       </button>
       <nav>
-        <button id="wardrobeBtn" data-page="wardrobe" aria-label="Kozmetik ve renkler" title="Kozmetik ve renkler">
+        <button id="wardrobeBtn" aria-label="Gardırop ve kozmetikler" title="Gardırop ve kozmetikler">
           <i data-lucide="sparkles"></i><span id="pointsBadge">0</span>
         </button>
         <button id="mic" hidden aria-label="Mikrofonu aç" title="Mikrofonu aç">
@@ -95,8 +95,42 @@
         <button data-page="rooms">
           <i data-lucide="compass"></i>Açık odalar
         </button>
+        <button id="homeWardrobe" type="button">
+          <i data-lucide="sparkles"></i>Gardırop
+        </button>
       </div>
     </main>
+    <section id="wardrobePage" hidden>
+      <aside id="wardrobePanel" class="paper">
+        <div class="wardrobe-head">
+          <h2>Gardırop</h2>
+          <div class="points-pill">⭐ <strong id="pointsTotal">0</strong></div>
+        </div>
+        <p class="wardrobe-sub">Her bölüm +100 ⭐ · Denemek için tıkla, çıkmadan satın al</p>
+        <div class="tabs wardrobe-tabs">
+          <button type="button" data-wtab="color" class="active">Renkler</button>
+          <button type="button" data-wtab="hat">Şapkalar</button>
+          <button type="button" data-wtab="back">Sırt</button>
+        </div>
+        <div id="wardrobeGrid" class="wardrobe-grid"></div>
+        <button type="button" id="closeWardrobe" class="wardrobe-exit">
+          Kaydet ve Çık
+        </button>
+      </aside>
+      <div id="wardrobeStage">
+        <div class="spin-hint">↔ Tilkiyi çevirmek için sürükle</div>
+        <div id="wardrobeBar" class="paper">
+          <div id="wardrobePreviewInfo">
+            <strong id="previewName">Kıyafetini seç</strong>
+            <small id="previewNote">Satın almadığın önizlemeler çıkınca geri alınır</small>
+          </div>
+          <div class="wardrobe-bar-actions">
+            <button type="button" id="buyBtn" class="primary" hidden>Satın Al</button>
+            <button type="button" id="wardrobeDone">Kaydet</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <section id="lobby" class="paper window" hidden>
       <h2>Takımın</h2>
       <button id="copy" title="Davet bağlantısını kopyala">
@@ -104,8 +138,8 @@
       </button>
       <p id="roomInfo"></p>
       <div id="people"></div>
-      <button type="button" data-page="wardrobe" id="lobbyWardrobe">
-        <i data-lucide="sparkles"></i>Kıyafet &amp; Renk
+      <button type="button" id="lobbyWardrobe">
+        <i data-lucide="sparkles"></i>Gardırop
       </button>
       <button id="start" class="primary">Maceraya başla</button>
     </section>
@@ -345,17 +379,6 @@
           dön, A ile zıpla, B ile başlangıca dön. Kavra veya tetikle parmaklarını
           kapatıp kolu tut ve aşağı çek; çıplak el takibi de desteklenir.
         </p>
-      </section>
-      <section id="wardrobe" hidden>
-        <h2>Gardırop</h2>
-        <div class="points-banner">
-          <span>⭐ <strong id="pointsTotal">0</strong> Puan</span>
-          <small>Her bölüm tamamlanınca +100 puan</small>
-        </div>
-        <h3>Kıyafet Rengi</h3>
-        <div id="colorGrid" class="swatch-grid"></div>
-        <h3>Şapka &amp; Aksesuar</h3>
-        <div id="hatGrid" class="hat-grid"></div>
       </section>
       <section id="leave" hidden>
         <h2>Odadan ayrıl?</h2>
