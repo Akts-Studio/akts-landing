@@ -1,3 +1,13 @@
+import {
+  dial,
+  highTide,
+  barrier,
+  locationOf,
+  pulse,
+  startFoe,
+  strike,
+  ward,
+} from "./expedition.mjs";
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { spawn as startProcess } from "node:child_process";
@@ -135,8 +145,8 @@ test("All targets reachable via collision-free paths, bridge needs second player
 });
 for (const size of [2, 3, 4])
   test(
-    size + " explorers escape all twenty maps",
-    { timeout: 120000 },
+    size + " explorers escape all 32 islands",
+    { timeout: 240000 },
     async (t) => {
       const host = await join("", null, { limit: size });
       const team = [host],
@@ -167,6 +177,30 @@ for (const size of [2, 3, 4])
             i,
           ]);
         const n = m.items.length - 1;
+        if (m.trial) {
+          if (["sum", "delivery", "pairs"].includes(m.trial))
+            return Array.from({ length: n / 2 }, (_, i) => [
+              [i % size, i],
+              [m.trial === "delivery" ? i % size : (i + 1) % size, n - 1 - i],
+            ]).flat();
+          if (["compass", "gears"].includes(m.trial)) {
+            const g = initial(size),
+              steps = [];
+            for (let i = 0; i < n; i++) {
+              const o = m.items[i];
+              for (let j = 0; dial(g, i) && j < 4; j++) {
+                const id = steps.length % size;
+                steps.push([id, i]);
+                interact(l, g, { id, pos: [o.x, o.z] }, i);
+              }
+            }
+            return steps;
+          }
+          return m.route.map((i, j) => [
+            m.trial === "secret" ? 1 + (j % (size - 1)) : j % size,
+            i,
+          ]);
+        }
         if (m.light) {
           for (let code = 0; code < 4 ** n; code++) {
             const angles = Array.from(
@@ -310,8 +344,33 @@ for (const size of [2, 3, 4])
           await until(() => host.state.rev > prev);
           await sleep(25);
         }
+        const stage = layouts[level];
+        let fighter = 0;
+        async function duel() {
+          while (host.state.game.foe?.hp > barrier(stage, host.state.game)) {
+            const f = host.state.game.foe,
+              player = team[fighter++ % size],
+              hp = f.hp;
+            await sleep(410);
+            const point = locationOf(stage, f, Date.now());
+            player.send({
+              act: "pose",
+              level,
+              pos: [point[0], 1.58, point[2] + 1.25, 0, 0],
+            });
+            player.send({ act: "strike", level, point });
+            await until(() => host.state.game.foe.hp < hp);
+          }
+        }
         const exitIdx = layouts[level].items.length - 1;
         for (const [id, index] of sequence) {
+          if (stage.foe?.boss && host.state.game.done.length) await duel();
+          if (stage.trial === "tide")
+            while (
+              !highTide(index, Date.now()) ||
+              !highTide(index, Date.now() + 350)
+            )
+              await sleep(65);
           await use(id, index);
           // Colored keys must be delivered to the exit gate locks to unlock them!
           if (layouts[level].items[index].kind === "key") {
@@ -326,6 +385,7 @@ for (const size of [2, 3, 4])
             await sleep(20);
           }
         }
+        if (stage.foe) await duel();
         assert.ok(host.state.game.open, "Map " + level + " should open");
         for (let i = 0; i < size; i++) {
           if (host.state.level !== level) break;
@@ -482,4 +542,47 @@ test("Every stage scales on both additional teammates", () => {
     });
     assert.ok(scores[2] > scores[1] && scores[1] > scores[0], maps[level].name);
   }
+});
+
+test("Boss shields require puzzle progress, pulses can be escaped and hits have a cooldown", () => {
+  const g = initial(3),
+    m = stageFor(31, g),
+    t = 10000;
+  startFoe(m, g, t);
+  const p = { id: 0, pos: [0, 1] },
+    q = { id: 1, pos: [4, 1] };
+  assert.equal(strike(m, g, p, [9, 0, 1], t), null);
+  assert.equal(strike(m, g, p, locationOf(m, g.foe, t), t), "impact");
+  assert.equal(strike(m, g, p, locationOf(m, g.foe, t + 10), t + 10), null);
+  g.foe.hp = barrier(m, g);
+  assert.equal(
+    strike(m, g, p, locationOf(m, g.foe, t + 1000), t + 1000),
+    "shield",
+  );
+  assert.deepEqual(pulse(m, g, [p, q], t + 7000), []);
+  p.pos = [-5, 3];
+  assert.deepEqual(pulse(m, g, [p, q], g.foe.next), [q]);
+});
+
+test("Light arrows have range and recovery, ward protects one player for one pulse", () => {
+  const g = initial(2),
+    m = stageFor(31, g),
+    t = 10000;
+  startFoe(m, g, t);
+  const p = { id: 0, pos: [0, 15] },
+    q = { id: 1, pos: [4, 1] },
+    f = g.foe;
+  assert.equal(strike(m, g, p, locationOf(m, f, t), t, true), null);
+  p.pos[1] = 9;
+  assert.equal(strike(m, g, p, locationOf(m, f, t), t), null);
+  assert.equal(strike(m, g, p, locationOf(m, f, t), t, true), "impact");
+  assert.equal(f.shot.actor, p.id);
+  assert.equal(strike(m, g, p, locationOf(m, f, t + 900), t + 900, true), null);
+  assert.equal(ward(g, p, t + 900), null);
+  pulse(m, g, [p, q], f.next);
+  assert.equal(ward(g, p, f.next - 400), "ward");
+  assert.equal(ward(g, p, f.next - 100), null);
+  assert.deepEqual(pulse(m, g, [p, q], f.next), [q]);
+  pulse(m, g, [p, q], f.next);
+  assert.deepEqual(pulse(m, g, [p, q], f.next), [p, q]);
 });

@@ -144,8 +144,6 @@
       <button id="start" class="primary">Maceraya başla</button>
     </section>
     <section id="game" hidden>
-      <div id="blinkTop" aria-hidden="true"></div>
-      <div id="blinkBot" aria-hidden="true"></div>
       <div id="splash" aria-hidden="true"></div>
       <div id="loseScreen" class="paper window" hidden>
         <h2>Kaybettiniz!</h2>
@@ -172,6 +170,7 @@
         <p id="actionHint">Tut ve aşağı sürükle</p>
         <div id="actionBody"></div>
       </div>
+      <div id="combat" hidden><button id="swap" aria-label="Ekipman değiştir">Yay</button><button id="ward" aria-label="Kalkan kaldır">Kalkan</button><button id="strike" aria-label="Işık kılıcı"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M9 19 23 4l6-1-1 6-15 14ZM5 16l11 11M4 28l7-7"/></svg><span>Kılıç</span></button></div>
       <div id="touchPads">
         <button id="crouch" type="button" aria-label="Eğil" title="Eğil">
           <i data-lucide="arrow-down"></i><span>Eğil</span>
@@ -363,6 +362,8 @@
           Bir oda kurup kodunu arkadaşlarına gönder. Her haritada birlikte yolu
           açın. Geçitten herkes çıktığında ilerlersiniz.
         </p>
+        <h3>Muhafız adaları</h3>
+        <p>Görev ilerledikçe muhafızın kalkanı çözülür. Kırmızı halkadan çık. Işık çekirdeğine yaklaşınca PC’de F veya sol tık, telefonda Kılıç düğmesini kullan. VR’da ışık kılıcı sağ kumandayı izler. Küçük bir el hareketi yeterli. Görevler için tetik çalışmaya devam eder.</p>
         <h3>Bilgisayar</h3>
         <p>
           Oyuna tıkla, fare imleci gizlenince etrafa serbestçe bak (Esc ile çık).

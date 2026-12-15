@@ -1,3 +1,4 @@
+import { locationOf } from "./expedition.mjs";
 import { skyline, boardwalk } from "./archipelago.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -370,6 +371,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     ik.fore.scale.set(1, 1, Math.max(0.05, ikElbow.distanceTo(wristW)));
   }
   const avatars = [],
+    modes = new Map(),
     poses = new Map();
   const shTmp = vec(),
     wrTmp = vec(),
@@ -1379,7 +1381,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       heldKeyPc.position.set(-0.02, 0.01, -0.06);
       h.add(heldKeyPc);
     }
-    return { h, fingers: paw.fingers, sleeveMat: paw.sleeveMat, side };
+    const fore = new T.Mesh(ikForeGeo, paw.sleeveMat);
+    fore.visible = false;
+    camera.add(fore);
+    return { h, fore, fingers: paw.fingers, sleeveMat: paw.sleeveMat, side };
   });
 
   function panel(parent, w, h, W, H) {
@@ -1524,19 +1529,23 @@ export async function world(canvas, send, voice, action, platform = {}) {
         stageFor(island, state.game).theme === "volcano" &&
         lost.reason !== "void";
       const cause =
-        lost.reason === "void"
-          ? "boşluğa düştü!"
-          : isLava
-            ? "lava düştü!"
-            : "suya düştü!";
-      const line =
-        lost.actor === state.me
-          ? lost.reason === "void"
-            ? "Boşluğa düştün!"
+        lost.reason === "pulse"
+          ? "dalgaya yakalandı!"
+          : lost.reason === "void"
+            ? "boşluğa düştü!"
             : isLava
-              ? "Lava düştün!"
-              : "Suya düştün!"
-          : `${who?.name || "Bir oyuncu"} ${cause}`;
+              ? "lava düştü!"
+              : "suya düştü!";
+      const line =
+        lost.reason === "pulse" && lost.actor === state.me
+          ? "Dalgaya yakalandın!"
+          : lost.actor === state.me
+            ? lost.reason === "void"
+              ? "Boşluğa düştün!"
+              : isLava
+                ? "Lava düştün!"
+                : "Suya düştün!"
+            : `${who?.name || "Bir oyuncu"} ${cause}`;
       vrModal.text("KAYBETTİNİZ!", 110, 64, "#c92d20");
       vrModal.text(line, 210, 40, "#19354b");
       const hearts =
@@ -1624,7 +1633,16 @@ export async function world(canvas, send, voice, action, platform = {}) {
       "#19354b",
     );
     const loot = platform.lootSummary?.(state) || "";
-    vrHudL.text(loot || "Hazır", 112, 32, "#c76818");
+    vrHudL.text(
+      state.game.foe?.hp
+        ? bow
+          ? "B · Kılıç   /   Sağ kavra, çek, bırak"
+          : "B · Yay   /   Sol eli kaldır · Kalkan"
+        : loot || "Hazır",
+      112,
+      32,
+      "#c76818",
+    );
     vrHudL.text(
       platform.objective?.(state) || stageFor(island, state.game).task,
       182,
@@ -1779,7 +1797,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
       }
     }
-    if (s && s.game?.lost && !prevLost && active) {
+    if (
+      s &&
+      s.game?.lost &&
+      s.game.lost.reason !== "pulse" &&
+      !prevLost &&
+      active
+    ) {
       loseUntil = Date.now() + 2800;
       const actor = s.game.lost.actor;
       const isVoid = s.game.lost.reason === "void";
@@ -1822,8 +1846,14 @@ export async function world(canvas, send, voice, action, platform = {}) {
         if (o.kind === "bell") bellHits.set(s.item, Date.now());
       }
     }
+    if (prevLost && !s?.game?.lost) {
+      wardRound = -1;
+      drawn = false;
+      swung = -2000;
+    }
     if (active && (island !== s.level || oldSize !== s.game.size)) {
       island = s.level;
+      modes.clear();
       poses.clear();
       loads.clear();
       resetLoad();
@@ -1833,6 +1863,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       actorAnims.clear();
       bellHits.clear();
       vrGrab = null;
+      swung = -2000;
+      bow = false;
+      drawn = false;
+      wardRound = -1;
       if (terrain) {
         terrain.traverse((m) => {
           if (m.isReflector) {
@@ -2045,6 +2079,84 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (active) drawHud(lastHudMsg);
   }
 
+  let swung = -2000,
+    bow = false,
+    drawn = false,
+    wardRound = -1;
+  function drawHudGear() {
+    if (r.xr.isPresenting) drawHud();
+  }
+  function toggleBow() {
+    if (!state?.game?.foe?.hp || vrMenuOpen || platform.paused?.()) return;
+    bow = !bow;
+    drawn = false;
+    drawHudGear();
+    platform.message?.(bow ? "Işık yayı · Çekirdeğe yönel" : "Kılıç ve kalkan");
+    return bow;
+  }
+  function protect() {
+    const f = state?.game?.foe;
+    if (
+      !active ||
+      !f?.hp ||
+      state.game.lost ||
+      platform.paused?.() ||
+      vrMenuOpen ||
+      fallSeq
+    )
+      return;
+    if (!f.targets.length) {
+      platform.message?.("Kırmızı uyarıda kalkanı kaldır.");
+      return;
+    }
+    if (wardRound === f.round) return;
+    bow = false;
+    drawn = false;
+    wardRound = f.round;
+    send({ act: "ward", level: island });
+  }
+  function strike(point) {
+    if (
+      !active ||
+      !state.game.foe?.hp ||
+      state.game.lost ||
+      platform.paused?.() ||
+      vrMenuOpen ||
+      fallSeq ||
+      prev - swung < (bow ? 1450 : 410)
+    )
+      return;
+    swung = prev;
+    const at = locationOf(
+      stageFor(island, state.game),
+      state.game.foe,
+      Date.now() + (state.clockOffset || 0),
+    );
+    const origin = camera.getWorldPosition(vec());
+    if (!point) {
+      const dir = vec().fromArray(at).sub(origin);
+      if (
+        Math.hypot(dir.x, dir.z) > (bow ? 12 : 2.55) ||
+        camera.getWorldDirection(vec()).dot(dir.normalize()) <
+          (bow ? 0.88 : 0.25)
+      ) {
+        platform.message?.("Parlayan çekirdeğe dön ve yaklaş.");
+        return;
+      }
+    }
+    if (!r.xr.isPresenting)
+      send({
+        act: "pose",
+        bow,
+        level: island,
+        pos: [origin.x, origin.y, origin.z, yaw, pitch],
+      });
+    send({
+      act: bow ? "star" : "strike",
+      level: island,
+      point: point ? point.toArray() : at,
+    });
+  }
   function use() {
     if (!active || platform.paused?.()) return;
     nearest();
@@ -2074,7 +2186,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
     }
     if (document.pointerLockElement === canvas) {
-      if (e.button === 0) use();
+      if (e.button === 0) state.game.foe?.hp ? strike() : use();
       return;
     }
     if (drag) return;
@@ -2154,7 +2266,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
       if (platform.onInteractKey) platform.onInteractKey();
       else use();
     }
-    if (e.code === "KeyF") toggleBrace();
+    if (e.code === "KeyB") toggleBow();
+    if (e.code === "KeyH") protect();
+    if (e.code === "KeyF") state.game.foe?.hp ? strike() : toggleBrace();
     if (e.code === "KeyG" || e.code === "KeyQ") drop();
     if (e.code === "KeyR") {
       drop();
@@ -2204,6 +2318,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
     h.addEventListener("disconnected", () => (h.userData.src = null));
     for (const key of ["select", "squeeze"]) {
       h.addEventListener(key + "start", () => {
+        if (
+          key === "squeeze" &&
+          bow &&
+          state.game.foe?.hp &&
+          h.userData.src?.handedness === "right"
+        )
+          return;
         buttons[i].add(key);
         if (buttons[i].size === 1) onVrGrabStart(i);
       });
@@ -2540,7 +2661,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
             jumpHeld = jHeld;
             // Right controller B (buttons[5]) = next inventory slot
             const nextS = !!b?.[5]?.pressed;
-            if (nextS && !slotNextHeld) setSlot(activeSlot + 1);
+            if (nextS && !slotNextHeld)
+              state.game.foe?.hp ? toggleBow() : setSlot(activeSlot + 1);
             slotNextHeld = nextS;
           }
         }
@@ -2834,7 +2956,33 @@ export async function world(canvas, send, voice, action, platform = {}) {
             rx = carrying ? 0.18 : T.MathUtils.lerp(-0.18, 0.16, lookDown),
             rz = -side * (carrying ? 0.24 : 0.14),
             gripAmt = carrying ? 0.85 : 0.18;
-          if (side > 0 && fpAnim) {
+          if (state.game.foe?.hp && !carrying) {
+            const swing = Math.sin(Math.min(1, (ms - swung) / 400) * Math.PI);
+            const block =
+              state.game.foe.targets.length &&
+              wardRound === state.game.foe.round;
+            px = side * (bow ? 0.18 : 0.295);
+            py = -0.24 + bobY;
+            pz = -0.61 + bobZ;
+            gripAmt = 1;
+            if (bow) {
+              pz = side < 0 ? -0.61 : -0.32 - 0.11 * swing;
+              py = side < 0 ? -0.11 : -0.16;
+            } else if (side > 0) {
+              px -= 0.43 * swing;
+              py += 0.09 * swing;
+              rz = -0.81 + 1.7 * swing;
+              rx = -0.49 + 0.37 * swing;
+            } else if (block) {
+              px = -0.09;
+              py = -0.09;
+              pz = -0.54;
+            } else {
+              py = -0.33;
+              px = -0.42;
+            }
+            px *= Math.min(1, camera.aspect * 1.2);
+          } else if (side > 0 && fpAnim) {
             const age = (Date.now() - fpAnim.at) / 1000;
             if (age > 0.52) fpAnim = null;
             else {
@@ -2911,9 +3059,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
             data.push(
               ...grip.getWorldPosition(v).toArray(),
               ...grip.getWorldQuaternion(q).toArray(),
-              indexCurl,
-              gripCurl,
-              thumbCurl,
+              state.game.foe?.hp ? Math.max(0.8, indexCurl) : indexCurl,
+              state.game.foe?.hp ? Math.max(0.9, gripCurl) : gripCurl,
+              state.game.foe?.hp ? Math.max(0.65, thumbCurl) : thumbCurl,
             );
             // Glow the hand's own wrist cuff (no floating rings left behind!)
             const vrCuff = avatars[state.me]?.limbs[si]?.vrHand;
@@ -2947,9 +3095,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
             data.push(
               ...v.toArray(),
               ...q.toArray(),
-              indexCurl,
-              gripCurl,
-              thumbCurl,
+              state.game.foe?.hp ? Math.max(0.8, indexCurl) : indexCurl,
+              state.game.foe?.hp ? Math.max(0.9, gripCurl) : gripCurl,
+              state.game.foe?.hp ? Math.max(0.65, thumbCurl) : thumbCurl,
             );
           } else {
             data.push(0, 0, 0, 0, 0, 0, 1, -1, 0, 0);
@@ -3022,6 +3170,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         send({
           act: "pose",
           level: island,
+          bow: bow && !!state.game.foe?.hp,
           airborne: jumpY > 0.22,
           load:
             state.game.carried[state.me] != null
@@ -3113,6 +3262,65 @@ export async function world(canvas, send, voice, action, platform = {}) {
           .multiply(camera.getWorldQuaternion(q));
         voice.position(i, v.copy(g.position).setY(1.55).applyMatrix4(inv));
       });
+    }
+    if (active && frame.blade) {
+      const right = grips.find(
+        (g) => g.visible && g.userData.src?.handedness === "right",
+      );
+      const paws = xr
+        ? avatars[state.me]?.limbs.map((l) => l.vrHand.root)
+        : fpHands.map((p) => p.h);
+      const held = !!right?.userData.src.gamepad?.buttons?.[1]?.pressed;
+      const valid =
+        !modalActive &&
+        !fallSeq &&
+        !state.game.lost &&
+        state.game.foe?.hp &&
+        state.game.carried[state.me] == null;
+      frame.blade(
+        state,
+        camera,
+        paws,
+        Date.now() + (state.clockOffset || 0),
+        ms,
+        {
+          avatars,
+          modes,
+          xr,
+          bow,
+          held,
+          release: drawn && !held && !!right,
+          valid,
+          protect,
+          fire: (point) => {
+            if (ms - swung >= (bow ? 1450 : 410)) {
+              strike(point);
+              haptic(right?.userData.src, 0.45, 45);
+            }
+          },
+        },
+      );
+      drawn = !!(valid && bow && held);
+    }
+    for (const { h, fore, side } of fpHands) {
+      fore.visible = !!(
+        active &&
+        h.visible &&
+        state.game.foe?.hp &&
+        !state.game.lost &&
+        !modalActive
+      );
+      if (!fore.visible) continue;
+      fore.position
+        .set(0, 0, 0.104)
+        .applyQuaternion(h.quaternion)
+        .add(h.position);
+      const direction = ikV1.set(side * 0.29, -0.39, 0.04).sub(fore.position);
+      fore.scale.z = direction.length();
+      fore.quaternion.setFromUnitVectors(
+        ikV2.set(0, 0, 1),
+        direction.normalize(),
+      );
     }
     r.render(scene, camera);
   });
@@ -3237,8 +3445,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
     refreshHud: () => {
       if (active) drawHud(lastHudMsg);
     },
+    strike,
+    toggleBow,
+    protect,
+    usingBow: () => bow,
     toggleBrace,
     pose: (m) => {
+      modes.set(m.id, m.bow);
       poses.set(m.id, m.pos);
       if (m.load) {
         const v = vec().fromArray(m.load);

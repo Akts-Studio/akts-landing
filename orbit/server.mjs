@@ -1,3 +1,4 @@
+import { startFoe, strike, pulse, ward } from "./expedition.mjs";
 import { WebSocketServer } from "ws";
 import { randomInt, randomBytes } from "node:crypto";
 import {
@@ -83,6 +84,8 @@ function advance(r) {
         }
   r.level = r.level === -1 ? r.room.start : r.room.tour ? r.level + 1 : stages;
   r.game = initial(Math.max(2, online(r).length));
+  r.game.reader = online(r)[0]?.id;
+  startFoe(stageFor(r.level, r.game), r.game, Date.now());
   r.rev++;
   for (const p of r.players) {
     p.pos = spawn(p.id);
@@ -121,6 +124,8 @@ function retryStage(r) {
   for (const q of r.players) r.lives[q.id] = 3;
   r.ghosts = [];
   r.game = initial(Math.max(2, online(r).length));
+  r.game.reader = online(r)[0]?.id;
+  startFoe(stageFor(r.level, r.game), r.game, Date.now());
   r.retryAt = Date.now();
   r.rev++;
   for (const q of r.players) {
@@ -283,6 +288,7 @@ wss.on("connection", (s) => {
         r.players.push(p);
       }
       p.s = s;
+      if (r.game.reader == null) r.game.reader = p.id;
       if (
         stageFor(r.level, r.game) &&
         online(r).length >= 2 &&
@@ -302,6 +308,36 @@ wss.on("connection", (s) => {
       const peer = online(r).find((q) => q.id === m.to && q !== p);
       if (peer)
         send(peer.s, { kind: "rtc", from: p.id, desc: m.desc, ice: m.ice });
+      return;
+    }
+    if (["strike", "star", "ward"].includes(m.act)) {
+      if (
+        m.level !== r.level ||
+        !r.game.foe ||
+        r.ghosts?.includes(p.id) ||
+        online(r).length < 2
+      )
+        return;
+      const result =
+        m.act === "ward"
+          ? ward(r.game, p, now)
+          : strike(
+              stageFor(r.level, r.game),
+              r.game,
+              p,
+              m.point,
+              now,
+              m.act === "star",
+            );
+      if (result === "shield")
+        return send(s, {
+          kind: "warning",
+          error: "Kalkan kapalı. Önce ada görevinde ilerleyin.",
+        });
+      if (result) {
+        r.rev++;
+        broadcast(r, result, { actor: p.id });
+      }
       return;
     }
     if (m.act === "pose") {
@@ -366,6 +402,7 @@ wss.on("connection", (s) => {
           if (q !== p)
             send(q.s, {
               kind: "pose",
+              bow: !!r.game.foe?.hp && m.bow === true,
               id: p.id,
               pos: m.pos,
               load,
@@ -502,6 +539,13 @@ wss.on("connection", (s) => {
     }
     const event = interact(r.level, r.game, p, m.index);
     if (!event) return;
+    if (event === "duel")
+      return send(s, { kind: "warning", error: "Önce açık çekirdeğe dokun." });
+    if (event === "source")
+      return send(s, {
+        kind: "warning",
+        error: "Önce sol kıyıdaki feneri al.",
+      });
     if (event === "alternate" || event === "prepare") {
       send(s, {
         kind: "warning",
@@ -523,6 +567,7 @@ wss.on("connection", (s) => {
   s.on("close", () => {
     if (!p) return;
     p.s = null;
+    if (r.game.reader === p.id) r.game.reader = online(r)[0]?.id;
     r.rev++;
     returnPlayerItems(r.game, p.id);
     bridge(r);
@@ -574,6 +619,25 @@ setInterval(() => {
   for (const r of rooms.values()) {
     const g = r.game;
     if (!stageFor(r.level, r.game) || !g || g.lost || g.open) continue;
+    if (g.foe?.hp) {
+      const victims = pulse(stageFor(r.level, g), g, online(r), Date.now());
+      if (victims) {
+        r.rev++;
+        for (const p of victims) {
+          const left = Math.max(0, (r.lives[p.id] ?? 3) - 1);
+          r.lives[p.id] = left;
+          if (!left) {
+            g.lost = { actor: p.id, reason: "pulse", outOfLives: true };
+            break;
+          }
+        }
+        g.pulsed = victims.map((p) => p.id);
+        broadcast(
+          r,
+          g.lost ? "fell" : g.foe.targets.length ? "warningRing" : "shock",
+        );
+      }
+    }
     const event = settle(r.level, g);
     if (event) {
       r.rev++;

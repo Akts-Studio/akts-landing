@@ -1,3 +1,4 @@
+import { trialHint, barrier } from "./expedition.mjs";
 import {
   createIcons,
   createElement,
@@ -595,7 +596,14 @@ function join(c) {
     style: currentStyle(),
   });
 }
-maps.forEach((m, i) => $("map").add(new Option(`${i + 1}. ${m.name}`, i)));
+maps.forEach((m, i) =>
+  $("map").add(
+    new Option(
+      `${i + 1}. ${m.name}${m.foe ? (m.foe.boss ? " · Boss" : " · Muhafız") : ""}`,
+      i,
+    ),
+  ),
+);
 $("setup").onsubmit = (e) => {
   e.preventDefault();
   join("");
@@ -654,6 +662,8 @@ function render(m) {
   $("profile").hidden = $("home").hidden = true;
   $("lobby").hidden = !lobby || wardrobeActive;
   $("game").hidden = !active;
+  $("combat").hidden = !active || !m.game?.foe?.hp || !!m.game.lost;
+  $("ward").classList.toggle("ready", !!m.game?.foe?.targets.length);
   $("end").hidden = !done;
   $("mic").hidden = !m.room.voice;
   $("exit").hidden = done;
@@ -726,6 +736,10 @@ function render(m) {
       );
     if (m.event === "timeout")
       notice("Süre doldu. İlk ışıktan tekrar başlayın.");
+    if (m.event === "miss") notice("Mühür eşleşmedi. Yeniden dene.");
+    if (m.event === "shock" && m.game.pulsed.includes(m.me))
+      notice("Darbe aldın · " + m.lives + " can kaldı");
+    if (m.event === "impact") audio.tone(320);
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
     if (m.event === "open") notice("Geçit açıldı!");
     if (m.event === "unlock") notice("Anahtar kilidi açtı!");
@@ -755,17 +769,21 @@ function render(m) {
       const isLava =
         stageFor(m.level, m.game).theme === "volcano" && lost.reason !== "void";
       const selfCause =
-        lost.reason === "void"
-          ? "Boşluğa düştün!"
-          : isLava
-            ? "Lava düştün!"
-            : "Suya düştün!";
+        lost.reason === "pulse"
+          ? "Muhafızın dalgasına yakalandın!"
+          : lost.reason === "void"
+            ? "Boşluğa düştün!"
+            : isLava
+              ? "Lava düştün!"
+              : "Suya düştün!";
       const otherCause =
-        lost.reason === "void"
-          ? "boşluğa düştü!"
-          : isLava
-            ? "lava düştü!"
-            : "suya düştü!";
+        lost.reason === "pulse"
+          ? "dalgaya yakalandı!"
+          : lost.reason === "void"
+            ? "boşluğa düştü!"
+            : isLava
+              ? "lava düştü!"
+              : "suya düştü!";
       $("loseText").textContent =
         (lost.actor === m.me
           ? selfCause
@@ -785,6 +803,7 @@ function render(m) {
         620,
     );
   view.update(m);
+  gearLabels();
   if (m.room.voice && window.RTCPeerConnection) audio.sync(m);
 }
 function renderHearts(container, lives) {
@@ -854,6 +873,17 @@ function lootSummary(m) {
   const map = stageFor(m.level, m.game),
     g = m.game;
   const parts = [];
+  if (g.foe?.hp)
+    parts.push(
+      map.foe.name +
+        " " +
+        g.foe.hp +
+        "/" +
+        g.foe.max +
+        (g.foe.hp <= barrier(map, g) ? " · Kalkan" : ""),
+    );
+  if (map.trial)
+    parts.push("Mühür " + g.done.length + "/" + (map.items.length - 1));
   const countKind = (kind) => {
     const total = map.items.filter((x) => x.kind === kind).length;
     if (!total) return null;
@@ -908,6 +938,17 @@ function objective(m) {
     return "Bir arkadaşının yeniden bağlanması bekleniyor.";
   if (g.escaped.includes(m.me)) return "Takımının geçide gelmesini bekle.";
   if (g.open) return "Yeşil geçit halkasına girip bekleyin.";
+  if (g.foe?.hp) {
+    if (g.foe.targets.length && g.foe.wards?.[m.me] === g.foe.round)
+      return "Kalkan etkin. Bu dalgada güvendesin.";
+    if (g.foe.targets.length)
+      return g.foe.axis
+        ? "Kırmızı şeritlerden çık!"
+        : "Kırmızı halkalardan çık!";
+    if (g.done.length === map.items.length - 1)
+      return "Kalkan düştü. Kılıç veya ışık okuyla çekirdeği vur.";
+  }
+  if (map.trial) return trialHint(map, g, m.me);
   if (g.inv?.[m.me]?.length)
     return "Elindeki anahtarı geçit kapısındaki kilide götür.";
   if (g.carried[m.me] != null)
@@ -1137,21 +1178,33 @@ document.addEventListener("pointerlockchange", () => {
     document.pointerLockElement === $("world"),
   );
 });
-// Subtle natural eyelid blink on mobile while playing (disabled if reduced motion).
-(function scheduleBlink() {
-  const delay = 4200 + Math.random() * 3400;
-  setTimeout(() => {
-    if (
-      document.body.classList.contains("play") &&
-      !prefs.reduced &&
-      !dialog.open
-    ) {
-      document.body.classList.add("blinking");
-      setTimeout(() => document.body.classList.remove("blinking"), 135);
-    }
-    scheduleBlink();
-  }, delay);
-})();
+function gearLabels() {
+  const bow = view?.usingBow(),
+    touch = matchMedia("(pointer:coarse)").matches;
+  $("swap").textContent = (bow ? "Kılıç" : "Yay") + (touch ? "" : " · B");
+  $("ward").textContent = "Kalkan" + (touch ? "" : " · H");
+  $("strike").querySelector("span").textContent =
+    (bow ? "Ok" : "Kılıç") + (touch ? "" : " · F");
+  $("strike").setAttribute("aria-label", bow ? "Işık oku" : "Işık kılıcı");
+  $("strike")
+    .querySelector("path")
+    .setAttribute(
+      "d",
+      bow
+        ? "M5 27 27 5M18 5h9v9M3 20l6 3 3 6M7 4Q28 4 28 25L7 4Z"
+        : "M9 19 23 4l6-1-1 6-15 14ZM5 16l11 11M4 28l7-7",
+    );
+}
+$("swap").onclick = () => {
+  view?.toggleBow();
+  gearLabels();
+};
+$("ward").onclick = () => {
+  view?.protect();
+  gearLabels();
+};
+addEventListener("keyup", gearLabels);
+$("strike").onclick = () => view?.strike();
 $("vr").onclick = () =>
   view.enter().catch(() => notice("Quest tarayıcısında VR iznini kontrol et."));
 $("use").onclick = () => triggerInteract();
@@ -1170,6 +1223,7 @@ world($("world"), send, audio, promptAction, {
   brace: (on) => {
     $("braceBtn").textContent = on ? "Tek el (F)" : "İkinci el (F)";
   },
+  message: notice,
   onInteractKey: () => triggerInteract(),
   stick: $("stick"),
   savePrefs: () => apply(),

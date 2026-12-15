@@ -1,3 +1,4 @@
+import { newIslands, expedition, foes, rune } from "./expedition.mjs";
 // Ground coordinates are shared by rendering, collision and server-side interaction checks.
 const thing = (kind, x, z, label, extra = {}) => ({
   kind,
@@ -295,12 +296,15 @@ export const maps = [
   },
   lookout("Bulut Hisarı", "summit", [-4, 9, -3, 7], true),
 ];
+maps.push(...newIslands);
+for (const [i, foe] of Object.entries(foes)) maps[i].foe = foe;
 export const stages = maps.length;
 export const spawn = (id) => [(id - 1.5) * 1.25, 11];
 export const distance = (pos, obj) =>
   Math.hypot(pos[0] - obj.x, pos[1] - obj.z);
 // Keep the layout fixed for each attempt. Room capacity never determines difficulty.
 function scaleStage(base, level, size) {
+  if (base.trial) return expedition(base, size, exit);
   const extra = size - 2;
   const m = { ...base, items: base.items.slice(0, -1) };
   if (m.water || m.gates) {
@@ -616,7 +620,7 @@ export function deliverKeys(level, s, playerId) {
   }
   s.inv[playerId] = [];
   if (!unlocked) return null;
-  if (!s.open && s.done.length === map.items.length - 1) {
+  if (!s.open && !s.foe?.hp && s.done.length === map.items.length - 1) {
     s.open = true;
     return "open";
   }
@@ -726,6 +730,10 @@ export function interact(level, s, p, i, now = Date.now()) {
   };
   let event = "hit";
   switch (o.kind) {
+    case "rune":
+      event = rune(map, s, p.id, i, now);
+      if (event !== "hit") return event;
+      break;
     case "lever":
       s.bridge = true;
       s.keeper = p.id;
@@ -848,7 +856,7 @@ export function interact(level, s, p, i, now = Date.now()) {
       return "escaped";
     }
   }
-  if (!s.open && s.done.length === map.items.length - 1) {
+  if (!s.open && !s.foe?.hp && s.done.length === map.items.length - 1) {
     s.open = true;
     event = "open";
   }

@@ -1,3 +1,5 @@
+import { sentinel, lightSword } from "./sentinel.js";
+import { dial, highTide } from "./expedition.mjs";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { stageFor, trace, elevation, mirrorAngle } from "./logic.mjs";
@@ -610,6 +612,43 @@ export function boardwalk(root, index, gate, game) {
     }
     bake(basalt);
   }
+  const helpers = { put, group, bake, glow };
+  const guard = data.foe ? sentinel(root, data, helpers) : null;
+  const blade = data.foe ? lightSword(root, data, helpers) : null;
+  if (data.trial) {
+    const border = group(root);
+    const accent = data.items[index % (data.items.length - 1)].color;
+    const radius = data.foe ? 4.1 : 5.7;
+    for (const r of [radius, radius + 0.32])
+      put(border, "ring", accent, 0, 0.035, 0, r, r, 0.12, 0, Math.PI / 2);
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12;
+      const x = Math.cos(a),
+        z = Math.sin(a);
+      put(
+        border,
+        "gem",
+        i % 3 ? cream : gold,
+        x * radius,
+        0.06,
+        z * radius,
+        0.16,
+        0.05,
+        0.29,
+      ).rotation.y = Math.PI / 2 - a;
+    }
+    for (const x of [-11, 11])
+      for (const z of [-11, 11]) {
+        const h = 2 + (index % 4) * 0.53;
+        put(border, "pole", rock, x, h / 2, z, 0.57, h, 0.57);
+        for (const y of [0.22, h - 0.2, h + 0.12])
+          put(border, "pole", gold, x, y, z, 0.69, 0.17, 0.69);
+        put(border, "gem", accent, x, h + 1, z, 0.48, 0.88, 0.48);
+        put(border, "ring", cream, x, h + 1, z, 0.81, 0.81, 0.37).rotation.y =
+          x > 0 ? 0.5 : -0.5;
+      }
+    bake(border);
+  }
   const supports = (data.support || []).map(([x, z]) => {
     const ring = glow(root, "ring", 0xffffff, x, 0.08, z, 1.1, 1.1, 0.25);
     ring.rotation.x = Math.PI / 2;
@@ -743,7 +782,90 @@ export function boardwalk(root, index, gate, game) {
       lamp = null,
       pullCue = null,
       exitRing = null;
-    if (o.kind === "exit") {
+    let runeFace, runeGlow;
+    if (o.kind === "rune") {
+      put(model, "pole", 0x24304b, 0, 0.37, 0, 0.35, 0.76, 0.35);
+      for (const y of [0.09, 0.68])
+        put(model, "pole", gold, 0, y, 0, 0.48, 0.12, 0.48);
+      runeFace = group(g, 0, 1.37, 0);
+      runeGlow = glow(g, "ring", cream, 0, 0.12, 0, 0.88, 0.88, 0.43);
+      runeGlow.rotation.x = Math.PI / 2;
+      if (["compass", "gears"].includes(data.trial)) {
+        put(model, "pole", rock, 0, 0.78, 0, 0.85, 0.15, 0.85);
+        put(runeFace, "box", gold, 0, -0.37, 0.14, 0.16, 0.12, 0.82);
+        put(
+          runeFace,
+          "cone",
+          cream,
+          0,
+          -0.37,
+          -0.48,
+          0.33,
+          0.57,
+          0.3,
+          0,
+          -Math.PI / 2,
+        );
+        for (let k = 0; k < 12; k++) {
+          const a = (k * Math.PI) / 6;
+          put(
+            runeFace,
+            "box",
+            o.color,
+            0.86 * Math.sin(a),
+            -0.53,
+            0.86 * Math.cos(a),
+            0.23,
+            0.21,
+            0.23,
+          );
+        }
+      } else {
+        put(runeFace, "ring", gold, 0, 0, 0, 0.64, 0.64, 0.65);
+        put(
+          runeFace,
+          "pole",
+          0x24304b,
+          0,
+          0,
+          0,
+          0.62,
+          0.16,
+          0.62,
+          0,
+          Math.PI / 2,
+        );
+        put(
+          mobile,
+          "pole",
+          o.color,
+          0,
+          0,
+          0.098,
+          0.55,
+          0.044,
+          0.55,
+          0,
+          Math.PI / 2,
+        );
+        for (let j = 0; j < o.value; j++) {
+          const a = (j * Math.PI * 2) / o.value;
+          put(
+            mobile,
+            "round",
+            0x182641,
+            o.value === 1 ? 0 : 0.36 * Math.sin(a),
+            o.value === 1 ? 0 : 0.36 * Math.cos(a),
+            0.15,
+            0.092,
+            0.092,
+            0.06,
+          );
+        }
+        mobile.position.y = 1.37;
+      }
+      bake(runeFace);
+    } else if (o.kind === "exit") {
       exitRing = new T.Mesh(
         shape.ring,
         new T.MeshBasicMaterial({
@@ -978,6 +1100,8 @@ export function boardwalk(root, index, gate, game) {
       .filter((n) => n.name.startsWith("note"))
       .forEach((n) => bakeMarker(g, n));
     dynamic.push({
+      runeFace,
+      runeGlow,
       model,
       mobile,
       marker,
@@ -1009,6 +1133,9 @@ export function boardwalk(root, index, gate, game) {
     for (const r of rotors) r.rotation.z = t * 0.6;
     const d = s.game;
     const now = Date.now();
+    const clock = now + (s.clockOffset || 0);
+    guard?.(s, camera, clock);
+    camera.getWorldPosition(carryTarget);
     supports.forEach((ring, k) => {
       const point = data.rings?.[d.done.length / 2]?.[k];
       if (point) ring.position.set(point[0], 0.08, point[1]);
@@ -1076,6 +1203,34 @@ export function boardwalk(root, index, gate, game) {
       marker.visible = s.room.hints && !done && o.kind !== "exit";
       marker.position.y = 2.48 + 0.12 * Math.sin(t * 2 + i);
       marker.rotation.y = t;
+      if (o.kind === "rune") {
+        const { runeFace, runeGlow } = entry;
+        const k = data.trial,
+          isDial = k === "compass" || k === "gears";
+        const target = data.route[d.done.length] === i;
+        const lit =
+          done ||
+          d.choice === i ||
+          d.fires[i]?.until > clock ||
+          (isDial && dial(d, i) === 0) ||
+          (k === "tide" && highTide(i, clock)) ||
+          (["escort", "eclipse"].includes(k) && target);
+        runeGlow.material.color.set(
+          done ? 0x5ef987 : lit ? 0x60fff0 : 0x52445e,
+        );
+        runeGlow.position.y = k === "tide" && lit && !done ? 0.74 : 0.1;
+        if (isDial) runeFace.rotation.y = (dial(d, i) * Math.PI) / 2;
+        else {
+          runeFace.rotation.y = mobile.rotation.y = Math.atan2(
+            carryTarget.x - o.x,
+            carryTarget.z - o.z,
+          );
+          mobile.visible =
+            k !== "pairs" || lit || (clock < d.hideAt && d.reveal?.includes(i));
+        }
+        marker.visible = !done && !!lit;
+        marker.material.color.set(0xfff4af);
+      }
       if (o.kind === "exit") {
         mobile.visible = !d.open;
         marker.visible = d.open;
@@ -1247,6 +1402,7 @@ export function boardwalk(root, index, gate, game) {
       }
     });
   }
+  frame.blade = blade;
   frame.crate = (i) => dynamic[i]?.g.position;
   frame.handlePos = (i, out = new T.Vector3()) => {
     const entry = dynamic[i];
