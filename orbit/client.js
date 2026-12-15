@@ -60,12 +60,14 @@ let view,
   loseTimer,
   joining = false,
   restoring = false;
+const isQuest = /OculusBrowser|Quest/i.test(navigator.userAgent);
 const defaults = {
   quality: matchMedia("(pointer:coarse)").matches ? 1 : 1.5,
   effects: 65,
   volume: 85,
   spatial: true,
   sense: 50,
+  vrMode: isQuest,
   turn: 30,
   invert: false,
   reduced: matchMedia("(prefers-reduced-motion:reduce)").matches,
@@ -94,6 +96,27 @@ function apply() {
   view?.resize();
   audio.adjust();
   $("mission").hidden = !prefs.tips;
+  if (s && s.level >= 0 && s.level < stages) {
+    $("vr").hidden = !canVR;
+    if (prefs.vrMode && canVR && !view?.session && !dialog.open) autoVR();
+    if (!prefs.vrMode && view?.session) view.session.end().catch(() => {});
+  }
+}
+let waitingVrGesture = false;
+function autoVR() {
+  if (!prefs.vrMode || !canVR || !view || view.session) return;
+  view.enter().catch(() => {
+    if (waitingVrGesture) return;
+    waitingVrGesture = true;
+    notice("VR modu hazır — ekrana dokun veya VR’a gir’e bas.");
+    const retry = () => {
+      waitingVrGesture = false;
+      removeEventListener("pointerdown", retry);
+      if (prefs.vrMode && canVR && s && s.level >= 0 && s.level < stages && !view.session && !dialog.open)
+        view.enter().catch(() => {});
+    };
+    addEventListener("pointerdown", retry, { once: true });
+  });
 }
 settings();
 $("defaults").onclick = () => {
@@ -393,6 +416,8 @@ function render(m) {
   } else {
     $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name}`;
     if (previous?.level !== s.level) $("mission").hidden = !prefs.tips;
+    if ((previous?.level == null || previous.level < 0) && prefs.vrMode && canVR)
+      autoVR();
     $("mission").textContent = objective(s);
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
     if (m.event === "open") notice("Geçit açıldı!");
@@ -536,7 +561,14 @@ world($("world"), send, audio, promptAction, {
       ?.isSessionSupported("immersive-vr")
       .then((ok) => {
         canVR = ok;
-        if (s && s.level >= 0 && s.level < stages) $("vr").hidden = !ok;
+        if (ok && isQuest && localStorage.getItem("orbit-settings") == null) {
+          prefs.vrMode = true;
+          $("vrMode").checked = true;
+        }
+        if (s && s.level >= 0 && s.level < stages) {
+          $("vr").hidden = !ok;
+          if (ok && prefs.vrMode) autoVR();
+        }
       })
       .catch(() => {});
   })
