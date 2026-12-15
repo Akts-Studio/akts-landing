@@ -20,7 +20,9 @@ import {
   UserRound,
   Star,
   ArrowUp,
+  ArrowDown,
   Zap,
+  PackageMinus,
 } from "lucide";
 import { world } from "./world.js";
 import { voice } from "./voice.js";
@@ -45,7 +47,9 @@ createIcons({
     X,
     RefreshCw,
     ArrowUp,
+    ArrowDown,
     Zap,
+    PackageMinus,
   },
 });
 let view,
@@ -620,12 +624,184 @@ $("jump").onpointerdown = (e) => {
 };
 $("jump").onpointerup = $("jump").onpointercancel = $("jump").onpointerleave = () =>
   view?.setFlyUp(false);
-let sprintOn = false;
+let sprintOn = false,
+  crouchOn = false;
 $("sprint").onclick = () => {
   sprintOn = !sprintOn;
   $("sprint").classList.toggle("live", sprintOn);
   view?.setSprint(sprintOn);
 };
+$("crouch").onclick = () => {
+  crouchOn = !crouchOn;
+  $("crouch").classList.toggle("live", crouchOn);
+  view?.setCrouch(crouchOn);
+};
+// Tactile Cartoon Interaction Mini-Widget for PC & Mobile (Lever drag, Mirror wheel, Torch spark!)
+let activeWidget = null;
+function closeWidget(cancelPull = true) {
+  if (cancelPull && activeWidget?.kind === "lever") {
+    view?.sendPull(activeWidget.index, 0);
+  }
+  activeWidget = null;
+  $("actionUi").hidden = true;
+  $("actionBody").replaceChildren();
+}
+$("closeAction").onclick = () => closeWidget(true);
+addEventListener("keydown", (e) => {
+  if (e.code === "Escape" && activeWidget) closeWidget(true);
+});
+function triggerInteract() {
+  if (!view || !s) return;
+  if (activeWidget) {
+    // Pressing E again while widget is open completes it quickly
+    const idx = activeWidget.index;
+    closeWidget(false);
+    view.commit(idx);
+    return;
+  }
+  const near = view.getNear();
+  if (!near) return;
+  const { index, item } = near;
+  if (item.kind === "lever" || item.kind === "lock") {
+    if (document.pointerLockElement === $("world")) document.exitPointerLock?.();
+    activeWidget = { kind: "lever", index };
+    $("actionTitle").textContent = item.label;
+    $("actionHint").textContent = "Kırmızı topuzu aşağı çek";
+    const box = document.createElement("div");
+    box.className = "lever-box";
+    box.innerHTML = '<div class="lever-slot"></div><div class="lever-knob">▼</div>';
+    const knob = box.querySelector(".lever-knob");
+    $("actionBody").replaceChildren(box);
+    $("actionUi").hidden = false;
+    let dragging = false,
+      startY = 0;
+    const travel = 108;
+    const setProg = (p) => {
+      const c = Math.max(0, Math.min(1, p));
+      knob.style.top = 18 + c * travel + "px";
+      knob.textContent = c >= 0.85 ? "✓" : Math.round(c * 100) + "%";
+      knob.classList.toggle("done", c >= 0.85);
+      view.sendPull(index, c);
+      if (c >= 0.85) {
+        dragging = false;
+        audio.tone(740);
+        setTimeout(() => {
+          if (activeWidget?.index === index) {
+            closeWidget(false);
+            view.commit(index);
+          }
+        }, 120);
+      }
+    };
+    knob.onpointerdown = (e) => {
+      dragging = true;
+      startY = e.clientY;
+      knob.setPointerCapture(e.pointerId);
+    };
+    knob.onpointermove = (e) => {
+      if (!dragging) return;
+      setProg((e.clientY - startY) / travel);
+    };
+    knob.onpointerup = knob.onpointercancel = () => {
+      if (!dragging) return;
+      dragging = false;
+      setProg(0);
+    };
+    return;
+  }
+  if (item.kind === "mirror") {
+    if (document.pointerLockElement === $("world")) document.exitPointerLock?.();
+    activeWidget = { kind: "mirror", index };
+    $("actionTitle").textContent = "Aynayı Çevir";
+    $("actionHint").textContent = "Çarkı döndür veya dokun";
+    const wrap = document.createElement("div");
+    const wheel = document.createElement("div");
+    wheel.className = "mirror-wheel";
+    wheel.innerHTML = '<div class="mirror-bar"><div class="mirror-handle"></div></div>';
+    const curDeg = ((s.game.angles[index] || 0) * 90) % 360;
+    wheel.style.transform = `rotate(${curDeg}deg)`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "primary";
+    btn.textContent = "90° Çevir";
+    let turned = false;
+    const finishTurn = () => {
+      if (turned) return;
+      turned = true;
+      wheel.style.transition = "transform 0.22s ease";
+      wheel.style.transform = `rotate(${curDeg + 90}deg)`;
+      audio.tone(680);
+      setTimeout(() => {
+        if (activeWidget?.index === index) {
+          closeWidget(false);
+          view.commit(index);
+        }
+      }, 180);
+    };
+    btn.onclick = finishTurn;
+    let dragStart = null;
+    wheel.onpointerdown = (e) => {
+      const r = wheel.getBoundingClientRect();
+      dragStart = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+      wheel.setPointerCapture(e.pointerId);
+    };
+    wheel.onpointermove = (e) => {
+      if (dragStart == null || turned) return;
+      const r = wheel.getBoundingClientRect();
+      const ang = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+      let delta = ((ang - dragStart) * 180) / Math.PI;
+      if (Math.abs(delta) > 45) finishTurn();
+      else wheel.style.transform = `rotate(${curDeg + delta}deg)`;
+    };
+    wheel.onpointerup = () => (dragStart = null);
+    wrap.append(wheel, btn);
+    $("actionBody").replaceChildren(wrap);
+    $("actionUi").hidden = false;
+    return;
+  }
+  if (item.kind === "fire") {
+    if (document.pointerLockElement === $("world")) document.exitPointerLock?.();
+    activeWidget = { kind: "fire", index };
+    $("actionTitle").textContent = "Meşaleyi Yak";
+    $("actionHint").textContent = "Kıvılcımı sağa kaydır";
+    const track = document.createElement("div");
+    track.className = "spark-track";
+    track.innerHTML = '<div class="spark-fill"></div><div class="spark-knob">🔥</div>';
+    const fill = track.querySelector(".spark-fill");
+    const knob = track.querySelector(".spark-knob");
+    $("actionBody").replaceChildren(track);
+    $("actionUi").hidden = false;
+    let dragging = false,
+      startX = 0;
+    knob.onpointerdown = (e) => {
+      dragging = true;
+      startX = e.clientX;
+      knob.setPointerCapture(e.pointerId);
+    };
+    knob.onpointermove = (e) => {
+      if (!dragging) return;
+      const maxX = track.clientWidth - 60;
+      const dx = Math.max(0, Math.min(maxX, e.clientX - startX));
+      const p = dx / Math.max(1, maxX);
+      knob.style.left = 4 + dx + "px";
+      fill.style.width = Math.round(p * 100) + "%";
+      if (p >= 0.85) {
+        dragging = false;
+        audio.tone(840);
+        closeWidget(false);
+        view.commit(index);
+      }
+    };
+    knob.onpointerup = knob.onpointercancel = () => {
+      if (!dragging) return;
+      dragging = false;
+      knob.style.left = "4px";
+      fill.style.width = "0%";
+    };
+    return;
+  }
+  view.use();
+}
 document.addEventListener("pointerlockchange", () => {
   document.body.classList.toggle(
     "locked",
@@ -649,7 +825,7 @@ document.addEventListener("pointerlockchange", () => {
 })();
 $("vr").onclick = () =>
   view.enter().catch(() => notice("Quest tarayıcısında VR iznini kontrol et."));
-$("use").onclick = () => view.use();
+$("use").onclick = () => triggerInteract();
 function promptAction(label) {
   const b = $("use");
   b.hidden = !label;
@@ -661,7 +837,8 @@ world($("world"), send, audio, promptAction, {
   prefs,
   objective,
   lootSummary,
-  paused: () => dialog.open,
+  paused: () => dialog.open || !!activeWidget,
+  onInteractKey: () => triggerInteract(),
   stick: $("stick"),
   savePrefs: () => apply(),
   toggleMic: () => $("mic").onclick(),

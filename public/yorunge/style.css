@@ -567,23 +567,168 @@ body.splash #splash {
 }
 #touchPads {
   display: none;
-  right: 5vw;
+  right: 4vw;
   bottom: calc(max(6vh, env(safe-area-inset-bottom)) + 74px);
-  gap: 10px;
+  gap: 8px;
   z-index: 4;
 }
 #touchPads button {
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  padding: 4px;
+  border-radius: 18px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.72rem;
   touch-action: manipulation;
 }
-#sprint.live {
+#touchPads button svg {
+  width: 22px;
+  height: 22px;
+}
+#sprint.live,
+#crouch.live {
   background: #4eff99;
   box-shadow:
     inset 0 -5px #1ca864,
     0 4px var(--ink);
+}
+#actionUi {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(330px, 88vw);
+  text-align: center;
+  z-index: 11;
+  padding: 22px 20px 24px;
+  user-select: none;
+  touch-action: none;
+}
+#closeAction {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  background: #ff9a64;
+  box-shadow: inset 0 -4px #d96741, 0 3px var(--ink);
+  padding: 6px;
+  min-height: 36px;
+  width: 36px;
+}
+#actionTitle {
+  margin: 0 28px 4px;
+  font-size: 1.45rem;
+}
+#actionHint {
+  margin: 0 0 14px;
+  font-size: 0.92rem;
+  color: #3a566b;
+}
+.lever-box {
+  position: relative;
+  width: 112px;
+  height: 210px;
+  margin: 0 auto;
+  background: #89452d;
+  border: 4px solid var(--ink);
+  border-radius: 26px;
+  box-shadow: inset 0 -8px #5d2b1b, 0 6px var(--ink);
+  display: grid;
+  place-items: center;
+}
+.lever-slot {
+  width: 24px;
+  height: 154px;
+  background: #173849;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: inset 0 4px 8px #08151f;
+}
+.lever-knob {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #ff8a73, #f24a32 68%, #b32618);
+  border: 4px solid var(--ink);
+  box-shadow: 0 6px var(--ink), 0 10px 16px #0f253455;
+  cursor: grab;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  font: 800 0.95rem/1 baloo-2;
+  color: #fff;
+}
+.lever-knob.done {
+  background: radial-gradient(circle at 32% 30%, #9affc4, #34e87e 68%, #15944c);
+}
+.mirror-wheel {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  margin: 4px auto 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #8df8ff 0%, #2ab8d9 72%, #156e87);
+  border: 5px solid var(--ink);
+  box-shadow: inset 0 -6px #125870, 0 6px var(--ink);
+  cursor: grab;
+  touch-action: none;
+}
+.mirror-bar {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  width: 14px;
+  height: 144px;
+  transform: translateX(-50%);
+  background: #fff9df;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+}
+.mirror-handle {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffca43;
+  border: 3px solid var(--ink);
+}
+.spark-track {
+  position: relative;
+  width: 100%;
+  height: 68px;
+  background: #2b3a4a;
+  border: 4px solid var(--ink);
+  border-radius: 34px;
+  box-shadow: inset 0 4px 10px #0b131b;
+  overflow: hidden;
+  touch-action: none;
+}
+.spark-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff7b29, #ffcf49);
+}
+.spark-knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffcf49;
+  border: 3px solid var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 1.45rem;
+  cursor: grab;
+  touch-action: none;
 }
 #goal {
   top: max(20px, env(safe-area-inset-top));

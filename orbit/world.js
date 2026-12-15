@@ -72,6 +72,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     stickX = 0,
     stickY = 0,
     mobileSprint = false,
+    mobileCrouch = false,
     mobileFlyUp = false,
     mobilePtt = false,
     crouchAmt = 0,
@@ -1235,7 +1236,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (!active || platform.paused?.()) return;
     keys.add(e.code);
     if (e.repeat) return;
-    if (e.code === "KeyE") use();
+    if (e.code === "KeyE") {
+      if (platform.onInteractKey) platform.onInteractKey();
+      else use();
+    }
     if (e.code === "KeyG" || e.code === "KeyQ") drop();
     if (e.code === "KeyR") center();
     if (e.code === "Digit1") setSlot(0);
@@ -1575,7 +1579,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
       if (keys.has("ArrowLeft")) yaw += dt * 2.2;
       if (keys.has("ArrowRight")) yaw -= dt * 2.2;
       const pcCrouchTarget =
-        !xr && !amGhost && (keys.has("ControlLeft") || keys.has("KeyC")) ? 1 : 0;
+        !xr &&
+        !amGhost &&
+        (mobileCrouch || keys.has("ControlLeft") || keys.has("KeyC"))
+          ? 1
+          : 0;
       crouchAmt = T.MathUtils.damp(crouchAmt, pcCrouchTarget, 14, dt);
       rig.rotation.set(0, yaw, 0);
       if (!xr && !fallSeq) {
@@ -1980,8 +1988,21 @@ export async function world(canvas, send, voice, action, platform = {}) {
     drop,
     setSlot,
     setSprint: (on) => (mobileSprint = !!on),
+    setCrouch: (on) => (mobileCrouch = !!on),
     setFlyUp: (on) => (mobileFlyUp = !!on),
     setPtt: (on) => (mobilePtt = !!on),
+    getNear: () => {
+      if (!active || island < 0) return null;
+      nearest();
+      return near >= 0 ? { index: near, item: maps[island].items[near] } : null;
+    },
+    sendPull: (index, progress) => {
+      if (!active || island < 0) return;
+      if (progress <= 0) livePulls.delete(index);
+      else livePulls.set(index, progress);
+      send({ act: "pull", level: island, index, progress });
+    },
+    commit: (index) => commitUse(index),
     pose: (m) => poses.set(m.id, m.pos),
     pull: (m) => {
       if (m.level !== island) return;

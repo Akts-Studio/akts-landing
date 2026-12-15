@@ -124,16 +124,29 @@
       </div>
       <div id="livesHud" aria-label="Can"></div>
       <div id="stick"><div></div></div>
+      <div id="actionUi" class="paper" hidden>
+        <button id="closeAction" type="button" aria-label="Kapat">
+          <i data-lucide="x"></i>
+        </button>
+        <h3 id="actionTitle">Kolu Aşağı Çek</h3>
+        <p id="actionHint">Tut ve aşağı sürükle</p>
+        <div id="actionBody"></div>
+      </div>
       <div id="touchPads">
+        <button id="crouch" type="button" aria-label="Eğil" title="Eğil">
+          <i data-lucide="arrow-down"></i><span>Eğil</span>
+        </button>
         <button id="sprint" type="button" aria-label="Koş" title="Koş">
-          <i data-lucide="zap"></i>
+          <i data-lucide="zap"></i><span>Koş</span>
         </button>
         <button id="jump" type="button" aria-label="Zıpla" title="Zıpla">
-          <i data-lucide="arrow-up"></i>
+          <i data-lucide="arrow-up"></i><span>Zıpla</span>
         </button>
       </div>
       <div id="hotbar" aria-label="Envanter"></div>
-      <button id="dropBtn" hidden>Bırak (G)</button>
+      <button id="dropBtn" hidden>
+        <i data-lucide="package-minus"></i><span>Bırak (G)</span>
+      </button>
       <button id="use" class="primary" hidden>
         <i data-lucide="hand"></i><span></span>
       </button>
