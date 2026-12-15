@@ -239,9 +239,10 @@ for (const size of [2, 3, 4])
           const exitObj = maps[level].items[exitIdx];
           const prev = host.state.rev;
           team[i].send({ act: "pose", level, pos: [exitObj.x, 1.6, exitObj.z, 0, 0] });
-          await until(() => host.state.rev > prev);
+          await until(() => host.state.rev > prev || host.state.level > level);
           await sleep(25);
         }
+        await until(() => host.state.level === level + 1);
       }
       assert.equal(host.state.level, maps.length);
     },
