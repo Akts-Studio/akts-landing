@@ -228,6 +228,7 @@ function renderWardrobe() {
   $("pointsBadge").textContent = String(wardrobe.points);
   $("pointsTotal").textContent = String(wardrobe.points);
   const items = catalogFor(wardrobeTab);
+  const thumbs = view?.getThumbs?.() || {};
   $("wardrobeGrid").replaceChildren(
     ...items.map((item) => {
       const owned = isOwned(wardrobeTab, item.id);
@@ -238,10 +239,17 @@ function renderWardrobe() {
       b.className =
         "w-card" +
         (isEquipped && isPreview ? " equipped" : isPreview ? " previewing" : "");
-      const media =
-        wardrobeTab === "color"
-          ? `<span class="swatch-dot" style="background:${item.hex}"></span>`
-          : `<span class="hat-icon">${item.icon}</span>`;
+      let media;
+      if (wardrobeTab === "color") {
+        media = `<span class="swatch-dot" style="background:${item.hex}"></span>`;
+      } else if (item.id === "none") {
+        media = `<span class="none-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="32" height="32"><circle cx="16" cy="16" r="11" fill="none" stroke="#19354b" stroke-width="3"/><line x1="8.5" y1="8.5" x2="23.5" y2="23.5" stroke="#19354b" stroke-width="3" stroke-linecap="round"/></svg></span>`;
+      } else {
+        const src = thumbs[wardrobeTab + ":" + item.id];
+        media = src
+          ? `<img class="thumb3d" src="${src}" alt="" />`
+          : `<span class="none-icon"></span>`;
+      }
       const tag =
         isEquipped && isPreview
           ? "Giyildi ✓"
