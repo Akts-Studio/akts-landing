@@ -2222,8 +2222,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
         const canStep = (nx, nz) => {
           const outOfIsland = Math.abs(nx) > 12.6 || Math.abs(nz) > 12.6;
           if (outOfIsland) {
-            // Allow jumping over the perimeter railing/edge into the sky void!
-            return jumpY > 0.25 || Math.abs(pos.x) > 12.55 || Math.abs(pos.z) > 12.55;
+            // Allow jumping or stepping over the perimeter edge into the sky/ocean void!
+            return jumpY > 0.04 || Math.abs(pos.x) > 12.38 || Math.abs(pos.z) > 12.38;
           }
           return (
             walkable(island, state.game, nx, nz) ||
@@ -2233,7 +2233,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         if (canStep(pos.x + v.x, pos.z)) pos.x += v.x;
         if (canStep(pos.x, pos.z + v.z)) pos.z += v.z;
         const fellVoid = inVoid(pos.x, pos.z);
-        const fellWater = !fellVoid && inWater(island, state.game, pos.x, pos.z) && jumpY < 0.12;
+        const fellWater = !fellVoid && inWater(island, state.game, pos.x, pos.z) && jumpY < 0.22;
         if ((fellVoid || fellWater) && Date.now() > respawnSafeUntil) {
           fallSeq = {
             at: Date.now(),

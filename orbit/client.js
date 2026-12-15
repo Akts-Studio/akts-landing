@@ -886,6 +886,7 @@ $("dropBtn").onclick = () => view?.drop();
 $("retry").onclick = () => send({ act: "retry" });
 $("jump").onpointerdown = (e) => {
   e.preventDefault();
+  e.stopPropagation();
   view?.jump();
   view?.setFlyUp(true);
 };
