@@ -16,6 +16,9 @@
         ><span id="profileName">Giriş yap</span>
       </button>
       <nav>
+        <button id="wardrobeBtn" data-page="wardrobe" aria-label="Kozmetik ve renkler" title="Kozmetik ve renkler">
+          <i data-lucide="sparkles"></i><span id="pointsBadge">0</span>
+        </button>
         <button id="mic" hidden aria-label="Mikrofonu aç" title="Mikrofonu aç">
           <i data-lucide="mic-off"></i>
         </button>
@@ -101,6 +104,9 @@
       </button>
       <p id="roomInfo"></p>
       <div id="people"></div>
+      <button type="button" data-page="wardrobe" id="lobbyWardrobe">
+        <i data-lucide="sparkles"></i>Kıyafet &amp; Renk
+      </button>
       <button id="start" class="primary">Maceraya başla</button>
     </section>
     <section id="game" hidden>
@@ -339,6 +345,17 @@
           dön, A ile zıpla, B ile başlangıca dön. Kavra veya tetikle parmaklarını
           kapatıp kolu tut ve aşağı çek; çıplak el takibi de desteklenir.
         </p>
+      </section>
+      <section id="wardrobe" hidden>
+        <h2>Gardırop</h2>
+        <div class="points-banner">
+          <span>⭐ <strong id="pointsTotal">0</strong> Puan</span>
+          <small>Her bölüm tamamlanınca +100 puan</small>
+        </div>
+        <h3>Kıyafet Rengi</h3>
+        <div id="colorGrid" class="swatch-grid"></div>
+        <h3>Şapka &amp; Aksesuar</h3>
+        <div id="hatGrid" class="hat-grid"></div>
       </section>
       <section id="leave" hidden>
         <h2>Odadan ayrıl?</h2>

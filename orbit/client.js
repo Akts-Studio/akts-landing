@@ -23,10 +23,12 @@ import {
   ArrowDown,
   Zap,
   PackageMinus,
+  Sparkles,
 } from "lucide";
 import { world } from "./world.js";
 import { voice } from "./voice.js";
 import { maps, stages } from "./logic.mjs";
+import { OUTFIT_COLORS, HATS } from "./cosmetics.mjs";
 const $ = (id) => document.getElementById(id),
   dialog = $("dialog");
 createIcons({
@@ -50,6 +52,7 @@ createIcons({
     ArrowDown,
     Zap,
     PackageMinus,
+    Sparkles,
   },
 });
 let view,
@@ -83,6 +86,112 @@ const prefs = {
   ...defaults,
   ...JSON.parse(localStorage.getItem("orbit-settings") || "{}"),
 };
+const defaultWardrobe = {
+  points: 0,
+  ownedColors: OUTFIT_COLORS.filter((c) => c.price === 0).map((c) => c.id),
+  ownedHats: HATS.filter((h) => h.price === 0).map((h) => h.id),
+  color: "aqua",
+  hat: "none",
+};
+const wardrobe = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("orbit-wardrobe") || "{}");
+    return {
+      points: Number.isFinite(saved.points) ? Math.max(0, saved.points) : 0,
+      ownedColors: Array.isArray(saved.ownedColors)
+        ? [...new Set([...defaultWardrobe.ownedColors, ...saved.ownedColors])]
+        : [...defaultWardrobe.ownedColors],
+      ownedHats: Array.isArray(saved.ownedHats)
+        ? [...new Set([...defaultWardrobe.ownedHats, ...saved.ownedHats])]
+        : [...defaultWardrobe.ownedHats],
+      color: saved.color || defaultWardrobe.color,
+      hat: saved.hat || defaultWardrobe.hat,
+    };
+  } catch {
+    return { ...defaultWardrobe };
+  }
+})();
+function saveWardrobe() {
+  localStorage.setItem("orbit-wardrobe", JSON.stringify(wardrobe));
+  $("pointsBadge").textContent = String(wardrobe.points);
+  $("pointsTotal").textContent = String(wardrobe.points);
+}
+function currentStyle() {
+  return { color: wardrobe.color, hat: wardrobe.hat };
+}
+function applyStyle() {
+  saveWardrobe();
+  view?.setPreviewStyle(currentStyle());
+  if (s) send({ act: "style", style: currentStyle() });
+  renderWardrobe();
+}
+function renderWardrobe() {
+  $("pointsBadge").textContent = String(wardrobe.points);
+  $("pointsTotal").textContent = String(wardrobe.points);
+  $("colorGrid").replaceChildren(
+    ...OUTFIT_COLORS.map((c) => {
+      const owned = wardrobe.ownedColors.includes(c.id);
+      const selected = wardrobe.color === c.id;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "swatch" + (selected ? " selected" : "");
+      b.innerHTML =
+        `<span class="swatch-dot" style="background:${c.hex}"></span>` +
+        `<span>${c.name.split(" ")[0]}</span>` +
+        `<span class="swatch-price">${selected ? "Seçili" : owned ? "Açık" : "⭐ " + c.price}</span>`;
+      b.onclick = () => {
+        if (owned) {
+          wardrobe.color = c.id;
+          applyStyle();
+          return;
+        }
+        if (wardrobe.points < c.price) {
+          notice(`Yetersiz puan (${c.price} ⭐ gerekli). Bölüm tamamlayarak kazan!`);
+          return;
+        }
+        wardrobe.points -= c.price;
+        wardrobe.ownedColors.push(c.id);
+        wardrobe.color = c.id;
+        audio.tone(860);
+        notice(`${c.name} açıldı ve giyildi!`);
+        applyStyle();
+      };
+      return b;
+    }),
+  );
+  $("hatGrid").replaceChildren(
+    ...HATS.map((h) => {
+      const owned = wardrobe.ownedHats.includes(h.id);
+      const selected = wardrobe.hat === h.id;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "hat-card" + (selected ? " selected" : "");
+      b.innerHTML =
+        `<span class="hat-icon">${h.icon}</span>` +
+        `<span>${h.name}</span>` +
+        `<span class="swatch-price">${selected ? "Seçili" : owned ? "Açık" : "⭐ " + h.price}</span>`;
+      b.onclick = () => {
+        if (owned) {
+          wardrobe.hat = h.id;
+          applyStyle();
+          return;
+        }
+        if (wardrobe.points < h.price) {
+          notice(`Yetersiz puan (${h.price} ⭐ gerekli). Bölüm tamamlayarak kazan!`);
+          return;
+        }
+        wardrobe.points -= h.price;
+        wardrobe.ownedHats.push(h.id);
+        wardrobe.hat = h.id;
+        audio.tone(920);
+        notice(`${h.name} açıldı ve takıldı!`);
+        applyStyle();
+      };
+      return b;
+    }),
+  );
+}
+renderWardrobe();
 const audio = voice(send, notice, prefs);
 function settings() {
   for (const k of Object.keys(defaults)) {
@@ -149,6 +258,7 @@ function show(id) {
   if (!dialog.open) dialog.showModal();
   if (id === "rooms") list();
   if (id === "join") $("code").focus();
+  if (id === "wardrobe") renderWardrobe();
 }
 document
   .querySelectorAll("[data-page]")
@@ -333,6 +443,7 @@ function join(c) {
     tour: $("mode").value === "tour",
     voice: $("enableVoice").checked,
     hints: $("hints").checked,
+    style: currentStyle(),
   });
 }
 maps.forEach((m, i) => $("map").add(new Option(`${i + 1}. ${m.name}`, i)));
@@ -496,6 +607,11 @@ function render(m) {
         (lost.outOfLives ? " Tüm hakların bitti, yeniden dene." : "");
       renderHearts($("loseHearts"), m.lives);
     }
+  }
+  if (m.event === "clear" && m.reward > 0 && previous?.rev !== m.rev) {
+    wardrobe.points += m.reward;
+    saveWardrobe();
+    notice(`Bölüm tamamlandı! +${m.reward} Puan ⭐`);
   }
   if (m.event)
     audio.tone(
@@ -866,6 +982,7 @@ world($("world"), send, audio, promptAction, {
 })
   .then((w) => {
     view = w;
+    view.setPreviewStyle(currentStyle());
     navigator.xr
       ?.isSessionSupported("immersive-vr")
       .then((ok) => {

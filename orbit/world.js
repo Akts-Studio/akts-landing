@@ -1,6 +1,7 @@
 import { skyline, boardwalk } from "./archipelago.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { colorHex } from "./cosmetics.mjs";
 import {
   maps,
   stages,
@@ -87,7 +88,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     pendingReset = false,
     loseUntil = 0,
     vrGrab = null,
-    lastHudMsg = "";
+    lastHudMsg = "",
+    localPreviewStyle = { color: "aqua", hat: "none" };
   const prefs = platform.prefs || {
     quality: 1,
     sense: 50,
@@ -421,13 +423,14 @@ export async function world(canvas, send, voice, action, platform = {}) {
       pGroup.updateWorldMatrix(true, false);
       pGroup.attach(o);
     }
+    const outfitParts = [];
     for (const o of parts) {
       const n = o.name;
       if (/^(cape|scarf|arm)/.test(n)) {
         o.material = o.material.clone();
-        o.material.color
-          .set(colors[id])
-          .multiplyScalar(n === "cape" ? 0.38 : 0.56);
+        const mult = n === "cape" ? 0.38 : 0.56;
+        o.material.color.set(colors[id]).multiplyScalar(mult);
+        outfitParts.push({ o, mult });
       }
       if (/^(glint|light)/.test(n))
         o.material = new T.MeshBasicMaterial({ color: 0xffeda8 });
@@ -466,6 +469,123 @@ export async function world(canvas, send, voice, action, platform = {}) {
     });
     const eyes = parts.filter((o) => /^(eye|glint)/.test(o.name));
     const cloak = parts.filter((o) => /^(cape|border|edge)/.test(o.name));
+    // 3D Cartoon Head Cosmetics (attached to head above ears/goggles)
+    const hatGoldMat = new T.MeshStandardMaterial({
+      color: 0xffd24c,
+      emissive: 0x6b4400,
+      emissiveIntensity: 0.22,
+      metalness: 0.45,
+      roughness: 0.32,
+      flatShading: true,
+    });
+    const hatCrown = group(head);
+    hatCrown.position.set(0, 0.19, 0.01);
+    const crownBand = new T.Mesh(new T.CylinderGeometry(0.115, 0.102, 0.06, 10), hatGoldMat);
+    hatCrown.add(crownBand);
+    for (let ci = 0; ci < 5; ci++) {
+      const a = (ci / 5) * Math.PI * 2;
+      const tip = new T.Mesh(new T.ConeGeometry(0.032, 0.085, 4), hatGoldMat);
+      tip.position.set(Math.sin(a) * 0.095, 0.06, Math.cos(a) * 0.095);
+      hatCrown.add(tip);
+    }
+    const crownGem = new T.Mesh(
+      new T.OctahedronGeometry(0.024, 0),
+      new T.MeshBasicMaterial({ color: 0xff4d6d }),
+    );
+    crownGem.position.set(0, 0.01, 0.112);
+    hatCrown.add(crownGem);
+
+    const hatWizard = group(head);
+    hatWizard.position.set(0, 0.18, -0.01);
+    hatWizard.rotation.x = -0.14;
+    const wizMat = new T.MeshStandardMaterial({
+      color: 0x3b358c,
+      roughness: 0.72,
+      flatShading: true,
+    });
+    const wizBrim = new T.Mesh(new T.CylinderGeometry(0.24, 0.25, 0.026, 14), wizMat);
+    const wizCone = new T.Mesh(new T.ConeGeometry(0.145, 0.34, 12), wizMat);
+    wizCone.position.y = 0.17;
+    const wizBand = new T.Mesh(new T.CylinderGeometry(0.142, 0.148, 0.04, 12), hatGoldMat);
+    wizBand.position.y = 0.03;
+    hatWizard.add(wizBrim, wizCone, wizBand);
+
+    const hatPirate = group(head);
+    hatPirate.position.set(0, 0.195, 0.01);
+    const pirMat = new T.MeshStandardMaterial({
+      color: 0x1d2b3a,
+      roughness: 0.75,
+      flatShading: true,
+    });
+    const pirTrim = new T.MeshStandardMaterial({
+      color: 0xd9383a,
+      roughness: 0.65,
+      flatShading: true,
+    });
+    const pirBase = new T.Mesh(new T.BoxGeometry(0.36, 0.11, 0.16), pirMat);
+    pirBase.position.y = 0.04;
+    const pirCrest = new T.Mesh(new T.CylinderGeometry(0.11, 0.16, 0.12, 8), pirMat);
+    pirCrest.position.y = 0.09;
+    const pirStripe = new T.Mesh(new T.BoxGeometry(0.37, 0.028, 0.17), pirTrim);
+    pirStripe.position.y = 0.005;
+    const pirEmblem = new T.Mesh(new T.OctahedronGeometry(0.034, 0), hatGoldMat);
+    pirEmblem.position.set(0, 0.055, 0.095);
+    hatPirate.add(pirBase, pirCrest, pirStripe, pirEmblem);
+
+    const hatHalo = group(head);
+    hatHalo.position.set(0, 0.34, 0);
+    const haloRing = new T.Mesh(
+      new T.TorusGeometry(0.135, 0.022, 8, 22),
+      new T.MeshBasicMaterial({ color: 0xffe066 }),
+    );
+    haloRing.rotation.x = Math.PI / 2;
+    hatHalo.add(haloRing);
+
+    const hatCrystal = group(head);
+    hatCrystal.position.set(0, 0.21, 0.06);
+    const crysMat = new T.MeshStandardMaterial({
+      color: 0x6ef5ed,
+      emissive: 0x1ba8b8,
+      emissiveIntensity: 0.45,
+      roughness: 0.18,
+      metalness: 0.3,
+      flatShading: true,
+    });
+    [-0.085, 0, 0.085].forEach((cx, ci) => {
+      const gem = new T.Mesh(
+        new T.OctahedronGeometry(ci === 1 ? 0.052 : 0.034, 0),
+        crysMat,
+      );
+      gem.scale.set(0.85, 1.45, 0.85);
+      gem.position.set(cx, ci === 1 ? 0.03 : 0.005, ci === 1 ? 0.025 : 0);
+      hatCrystal.add(gem);
+    });
+
+    const hats = {
+      crown: hatCrown,
+      wizard: hatWizard,
+      pirate: hatPirate,
+      halo: hatHalo,
+      crystal: hatCrystal,
+    };
+    Object.values(hats).forEach((h) => (h.visible = false));
+
+    function setStyle(style) {
+      const hex = colorHex(style?.color, id);
+      for (const { o, mult } of outfitParts) {
+        o.material.color.set(hex).multiplyScalar(mult);
+      }
+      for (const l of limbs) {
+        l.ik.upper.material.color.set(hex).multiplyScalar(0.56);
+        if (l.vrHand.sleeveMat) {
+          l.vrHand.sleeveMat.color.set(hex).multiplyScalar(0.58);
+        }
+      }
+      const hatId = style?.hat || "none";
+      for (const [k, mesh] of Object.entries(hats)) {
+        mesh.visible = k === hatId;
+      }
+    }
     function animate(t, speed, dt, pos, extra = null) {
       const amp = voice.volume(id);
       const blinkCycle = (t + id * 1.7) % 4.6;
@@ -489,6 +609,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
       for (const c of cloak)
         c.rotation.x = 0.023 * Math.sin(t * 2.5 + id) + 0.07 * speed;
+      if (hatHalo.visible) {
+        hatHalo.position.y = 0.34 + 0.018 * Math.sin(t * 3.1 + id);
+        hatHalo.rotation.y = t * 0.9;
+      }
+      if (hatCrystal.visible) {
+        hatCrystal.position.y = 0.21 + 0.012 * Math.sin(t * 2.7 + id);
+      }
       const stride = pos?.length === 25 ? 10 : 8;
       const hasHands = pos?.length === 21 || pos?.length === 25;
       const crouch = extra?.crouch || 0;
@@ -647,7 +774,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         });
       });
     }
-    return { g, head, badge, animate, limbs, setGhostLook };
+    return { g, head, badge, animate, limbs, setGhostLook, setStyle };
   }
 
   // Gleaming 3D colored key prop for inventory holding (ring lies flat in the same plane as shaft & teeth!)
@@ -1107,9 +1234,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       action("");
     }
     if (active && s.me != null) {
+      const mePlayer = s.players.find((x) => x.id === s.me);
+      const myHex = colorHex(mePlayer?.style?.color, s.me);
       fpHands.forEach((fp) => {
-        if (fp.sleeveMat)
-          fp.sleeveMat.color.set(colors[s.me] || "#6ef5ed").multiplyScalar(0.58);
+        if (fp.sleeveMat) fp.sleeveMat.color.set(myHex).multiplyScalar(0.58);
       });
     }
     const amGhost = !!s?.ghosts?.includes(s?.me);
@@ -1124,8 +1252,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
       jumpY = rig.position.y;
       jumpVy = 0;
     }
-    avatars.forEach(({ g, head, badge, animate, setGhostLook }, i) => {
+    avatars.forEach(({ g, head, badge, animate, setGhostLook, setStyle }, i) => {
       const p = s?.players.find((x) => x.id === i && x.on);
+      setStyle(s ? p?.style : i === 0 ? localPreviewStyle : null);
       const targetGhost = !!s?.ghosts?.includes(i);
       // Living players CANNOT see ghosts; ghosts see other ghosts as translucent hollow spirits!
       const canSee = active
@@ -1178,7 +1307,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         bCtx.roundRect(6, 4, bW - 12, bH - 16, 24);
         bCtx.fill();
         bCtx.stroke();
-        bCtx.fillStyle = colors[i];
+        bCtx.fillStyle = colorHex(p.style?.color, i);
         bCtx.beginPath();
         bCtx.arc(42, bH / 2 - 4, 15, 0, Math.PI * 2);
         bCtx.fill();
@@ -2135,6 +2264,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     setCrouch: (on) => (mobileCrouch = !!on),
     setFlyUp: (on) => (mobileFlyUp = !!on),
     setPtt: (on) => (mobilePtt = !!on),
+    setPreviewStyle: (style) => {
+      localPreviewStyle = style || { color: "aqua", hat: "none" };
+      if (!state) avatars[0]?.setStyle(localPreviewStyle);
+    },
     getNear: () => {
       if (!active || island < 0) return null;
       nearest();

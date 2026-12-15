@@ -13,6 +13,7 @@ import {
   inWater,
   updateBridge,
 } from "./logic.mjs";
+import { validStyle } from "./cosmetics.mjs";
 import { account, finish, logout, chooseName, clientId } from "./accounts.mjs";
 const rooms = new Map(),
   alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -58,7 +59,9 @@ function broadcast(r, event = "", meta = null) {
         name: q.name,
         on: !!q.s,
         member: !!q.uid,
+        style: q.style || { color: null, hat: "none" },
       })),
+      reward: meta?.reward || 0,
       elapsed: r.start
         ? Math.floor(((r.end || Date.now()) - r.start) / 1000)
         : 0,
@@ -267,6 +270,7 @@ wss.on("connection", (s) => {
           name: user?.name || "~" + name + " " + (id + 1),
           uid: user?.id,
           pos: spawn(id),
+          style: validStyle(m.style),
           token: randomBytes(18).toString("hex"),
         };
         r.players.push(p);
@@ -322,8 +326,9 @@ wss.on("connection", (s) => {
               r.rev++;
               const alive = online(r).filter((q) => !r.ghosts?.includes(q.id));
               if (alive.length && alive.every((q) => r.game.escaped.includes(q.id))) {
+                const reward = r.level === stages - 1 ? 250 : 100;
                 advance(r);
-                broadcast(r, "clear", { actor: p.id, item: exitIdx });
+                broadcast(r, "clear", { actor: p.id, item: exitIdx, reward });
               } else {
                 broadcast(r, "escaped", { actor: p.id, item: exitIdx });
               }
@@ -387,6 +392,12 @@ wss.on("connection", (s) => {
       return;
     }
     const a = online(r);
+    if (m.act === "style") {
+      p.style = validStyle(m.style);
+      r.rev++;
+      broadcast(r);
+      return;
+    }
     if (m.act === "leave") {
       p.quit = true;
       s.close();
@@ -424,8 +435,9 @@ wss.on("connection", (s) => {
     r.rev++;
     const alive = a.filter((q) => !r.ghosts?.includes(q.id));
     if (alive.length && alive.every((q) => r.game.escaped.includes(q.id))) {
+      const reward = r.level === stages - 1 ? 250 : 100;
       advance(r);
-      broadcast(r, "clear", { actor: p.id, item: m.index });
+      broadcast(r, "clear", { actor: p.id, item: m.index, reward });
     } else broadcast(r, event, { actor: p.id, item: m.index });
   });
   s.on("close", () => {
