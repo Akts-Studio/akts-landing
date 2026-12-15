@@ -939,5 +939,13 @@ export function boardwalk(root, index, gate) {
     }
     return out.set(o.x, o.kind === "pad" ? 0.4 : 1.45, o.z);
   };
+  // Exact 3D world-space pull direction along the lever's swing arc (from -0.58 rad to +0.62 rad around Z)
+  frame.pullDir = (i, out = new T.Vector3()) => {
+    const entry = dynamic[i];
+    if (!entry || !entry.knob) return out.set(0, -1, 0);
+    // In lever local space, knob swings from (+sin(0.58), +cos(0.58), 0) to (-sin(0.62), +cos(0.62), 0) => direction is (-X, slightly -Y)
+    out.set(-0.92, -0.39, 0).normalize();
+    return out;
+  };
   return frame;
 }

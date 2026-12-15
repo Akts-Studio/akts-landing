@@ -491,9 +491,18 @@ export async function world(canvas, send, voice, action, platform = {}) {
         c.rotation.x = 0.023 * Math.sin(t * 2.5 + id) + 0.07 * speed;
       const stride = pos?.length === 25 ? 10 : 8;
       const hasHands = pos?.length === 21 || pos?.length === 25;
+      const crouch = extra?.crouch || 0;
+      body.rotation.x = T.MathUtils.damp(body.rotation.x, crouch * 0.16, 16, dt);
       limbs.forEach(({ leg, arm, glove, digits, side, ik, vrHand }, j) => {
         const swing = Math.sin(t * 9) * side * speed;
-        leg.rotation.x = swing * 0.59;
+        // Real kneeling / crouching leg pose (left leg tucked forward, right knee bent back) instead of squashing!
+        const kneelLeg = crouch > 0.05 ? (j === 0 ? -crouch * 0.88 : crouch * 0.72) : 0;
+        leg.rotation.x = T.MathUtils.damp(
+          leg.rotation.x,
+          kneelLeg + swing * (0.59 - crouch * 0.25),
+          16,
+          dt,
+        );
         let armX = -swing * 0.52 + 0.04 * Math.sin(t * 1.8 + id);
         let armZ = 0;
         let pcGrip = 0;
@@ -558,24 +567,24 @@ export async function world(canvas, send, voice, action, platform = {}) {
             vrHand.root.quaternion.copy(vrHand.qTmp);
             vrHand.hasInit = true;
           } else {
-            // Map VR player's hand relative to their real eye height onto the fox's exact 1.58m eye height!
+            // Anchor remote VR hands directly to synced headPos (no double-lerp drift!) + match crouched/standing eye height
             if (extra?.vrScale) {
-              const { headPos, armScale } = extra.vrScale;
-              vrHand.posTmp.x = g.position.x + (vrHand.posTmp.x - headPos[0]) * armScale;
-              vrHand.posTmp.y = g.position.y + 1.58 + (vrHand.posTmp.y - headPos[1]) * armScale;
-              vrHand.posTmp.z = g.position.z + (vrHand.posTmp.z - headPos[2]) * armScale;
+              const { headPos, armScale, eyeY } = extra.vrScale;
+              vrHand.posTmp.x = headPos[0] + (vrHand.posTmp.x - headPos[0]) * armScale;
+              vrHand.posTmp.y = eyeY + (vrHand.posTmp.y - headPos[1]) * armScale;
+              vrHand.posTmp.z = headPos[2] + (vrHand.posTmp.z - headPos[2]) * armScale;
             }
             // Keep remote VR hands cleanly outside the fox's plump torso when held near the waist
             const dx = vrHand.posTmp.x - g.position.x;
             const dz = vrHand.posTmp.z - g.position.z;
             const dy = vrHand.posTmp.y - g.position.y;
             const rad = Math.hypot(dx, dz);
-            if (dy > 0.55 && dy < 1.38 && rad < 0.29) {
-              const push = rad > 0.01 ? 0.29 / rad : 1;
-              vrHand.posTmp.x = g.position.x + (rad > 0.01 ? dx * push : -side * 0.29);
+            if (dy > 0.45 && dy < 1.38 && rad < 0.28) {
+              const push = rad > 0.01 ? 0.28 / rad : 1;
+              vrHand.posTmp.x = g.position.x + (rad > 0.01 ? dx * push : -side * 0.28);
               vrHand.posTmp.z = g.position.z + (rad > 0.01 ? dz * push : 0.14);
             }
-            const k = 1 - Math.exp(-dt * 16);
+            const k = 1 - Math.exp(-dt * 28);
             vrHand.root.position.lerp(vrHand.posTmp, k);
             vrHand.root.quaternion.slerp(vrHand.qTmp, k);
           }
@@ -745,9 +754,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
   vrAction.m.renderOrder = 9;
   vrAction.m.material.depthTest = false;
 
-  // Bottom 4-slot VR Inventory Hotbar (Y = prev, B = next)
-  const vrHotbar = panel(camera, 0.62, 0.14, 620, 140);
-  vrHotbar.m.position.set(0, -0.34, -1.44);
+  // Compact 4-slot VR Wrist Inventory Hotbar (floats right above your left hand, never high up on your face!)
+  const vrHotbar = panel(scene, 0.3, 0.075, 620, 140);
   vrHotbar.m.visible = false;
   vrHotbar.m.renderOrder = 9;
   vrHotbar.m.material.depthTest = false;
@@ -1154,8 +1162,34 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
       badge.m.visible = !!p;
       if (p) {
-        badge.bg("#19354b", colors[i]);
-        badge.text(p.name, 42, 40, "#fff6da");
+        // Cartoon cream explorer nametag with dark ink border & colored team dot
+        const bCtx = badge.m.material.map.image.getContext("2d");
+        const bW = 384,
+          bH = 88;
+        bCtx.clearRect(0, 0, bW, bH);
+        bCtx.fillStyle = "#19354b";
+        bCtx.beginPath();
+        bCtx.roundRect(6, 10, bW - 12, bH - 12, 26);
+        bCtx.fill();
+        bCtx.fillStyle = "#fff4da";
+        bCtx.strokeStyle = "#19354b";
+        bCtx.lineWidth = 7;
+        bCtx.beginPath();
+        bCtx.roundRect(6, 4, bW - 12, bH - 16, 24);
+        bCtx.fill();
+        bCtx.stroke();
+        bCtx.fillStyle = colors[i];
+        bCtx.beginPath();
+        bCtx.arc(42, bH / 2 - 4, 15, 0, Math.PI * 2);
+        bCtx.fill();
+        bCtx.lineWidth = 4;
+        bCtx.stroke();
+        bCtx.fillStyle = "#19354b";
+        bCtx.textAlign = "left";
+        bCtx.textBaseline = "middle";
+        bCtx.font = "800 34px system-ui";
+        bCtx.fillText(p.name, 70, bH / 2 - 3, bW - 92);
+        badge.m.material.map.needsUpdate = true;
       }
     });
     if (active) {
@@ -1406,13 +1440,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const o = maps[island].items[idx];
     const src = grips[handIndex]?.userData?.src || ctrls[handIndex]?.userData?.src;
     if (o.kind === "lever" || o.kind === "lock") {
-      const startY = grips[handIndex]?.visible
-        ? grips[handIndex].getWorldPosition(handPosTmp).y
-        : 1.25;
+      const startPos = grips[handIndex]?.visible
+        ? grips[handIndex].getWorldPosition(handPosTmp).clone()
+        : new T.Vector3(o.x, 1.25, o.z);
       vrGrab = {
         handIndex,
         itemIndex: idx,
-        startY,
+        startPos,
         progress: livePulls.get(idx) || 0,
         lastTick: 0,
         startedAt: Date.now(),
@@ -1799,13 +1833,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
       }
 
-      // Update active VR physical lever pull
+      // Update active VR physical lever pull along the lever's actual 3D swing direction!
       if (xr && vrGrab) {
         const grip = grips[vrGrab.handIndex];
         const src = grip?.userData?.src || ctrls[vrGrab.handIndex]?.userData?.src;
         if (grip?.visible) {
-          const curY = grip.getWorldPosition(handPosTmp).y;
-          const p = T.MathUtils.clamp((vrGrab.startY - curY) / 0.28, 0, 1);
+          grip.getWorldPosition(handPosTmp);
+          const pullDir = frame.pullDir(vrGrab.itemIndex, ikDir);
+          const proj = handPosTmp.sub(vrGrab.startPos).dot(pullDir);
+          const p = T.MathUtils.clamp(proj / 0.28, 0, 1);
           vrGrab.progress = Math.max(vrGrab.progress, p);
           livePulls.set(vrGrab.itemIndex, vrGrab.progress);
           const tick = Math.floor(vrGrab.progress * 4);
@@ -1971,6 +2007,18 @@ export async function world(canvas, send, voice, action, platform = {}) {
         const shL = shTmp.set(-0.21, -0.27, 0.1).applyQuaternion(bodyQTmp).add(ikV1);
         const shR = wrTmp.set(0.21, -0.27, 0.1).applyQuaternion(bodyQTmp).add(ikV1);
         const a = avatars[state.me];
+        const vrLeftPaw = a?.limbs?.[0]?.vrHand?.root;
+        if (vrHotbar.m.visible) {
+          if (vrLeftPaw && vrLeftPaw.visible) {
+            vrHotbar.m.position.copy(vrLeftPaw.position);
+            vrHotbar.m.position.y += 0.11;
+            vrHotbar.m.lookAt(ikV1);
+          } else {
+            camera.getWorldPosition(vrHotbar.m.position);
+            camera.getWorldQuaternion(vrHotbar.m.quaternion);
+            vrHotbar.m.position.add(v.set(0, -0.52, -1.35).applyQuaternion(vrHotbar.m.quaternion));
+          }
+        }
         const vrRightPaw = a?.limbs?.[1]?.vrHand?.root;
         if (vrRightPaw) {
           if (heldKeyVr.parent !== vrRightPaw) {
@@ -2040,18 +2088,20 @@ export async function world(canvas, send, voice, action, platform = {}) {
             jumpOff = Math.max(0, py - 1.58);
             remoteCrouch = T.MathUtils.clamp((1.55 - py) / 0.55, 0, 1);
           }
-          // Offset VR avatar torso 0.08m behind headset eyes so waist/chest hands stay outside the coat
           const backX = isVrRemote ? Math.sin(ry) * 0.08 : 0;
           const backZ = isVrRemote ? Math.cos(ry) * 0.08 : 0;
+          const crouchDrop = remoteCrouch * 0.34;
           const ghostBob = state?.ghosts?.includes(i) ? 0.12 * Math.sin(t * 2.5 + i) : 0;
-          v.set(px + backX, jumpOff + ghostBob, pz + backZ);
+          if (vrScale) vrScale.eyeY = 1.58 + jumpOff - crouchDrop;
+          v.set(px + backX, jumpOff - crouchDrop + ghostBob, pz + backZ);
           const speed = Math.min(1, Math.hypot(g.position.x - v.x, g.position.z - v.z) * 4);
-          g.position.lerp(v, 1 - Math.exp(-dt * 14));
+          g.position.lerp(v, 1 - Math.exp(-dt * 22));
           g.rotation.set(0, ry + Math.PI, 0);
           head.rotation.y = 0;
           head.rotation.x = -rx;
-          head.position.y = 1.61;
-          g.scale.set(0.98, 0.98 - remoteCrouch * 0.28, 0.98);
+          head.position.y = 1.61 - remoteCrouch * 0.04;
+          // NEVER squash the fox on crouch — keep uniform 0.98 scale and use real kneel/crouch pose!
+          g.scale.setScalar(0.98);
           const anim = actorAnims.get(i);
           const animAge = anim ? (now - anim.at) / 1000 : 99;
           let pullProg = null;
@@ -2061,6 +2111,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           animate(ms * 0.001, speed, dt, pos, {
             carrying: state.game.carried[i] != null,
             pull: pullProg,
+            crouch: remoteCrouch,
             vrScale,
             anim: animAge < 0.55 ? { kind: anim.kind, age: animAge } : null,
           });
