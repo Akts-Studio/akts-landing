@@ -179,19 +179,34 @@ for (const size of [2, 3, 4])
       for (const expectedLives of [2, 1]) {
         const rPrev = host.state.rev;
         team[1].send({ act: "fall", level: 0 });
-        await until(() => host.state.rev > rPrev && host.state.event === "hurt");
+        await until(
+          () =>
+            host.state.rev > rPrev &&
+            team[1].state.rev > rPrev &&
+            host.state.event === "hurt",
+        );
         assert.equal(team[1].state.lives, expectedLives);
         assert.equal(host.state.lives, 3);
         assert.equal(host.state.game.lost, null);
       }
       const rThird = host.state.rev;
       team[1].send({ act: "fall", level: 0 });
-      await until(() => host.state.rev > rThird && host.state.event === "fell");
+      await until(
+        () =>
+          host.state.rev > rThird &&
+          team[1].state.rev > rThird &&
+          host.state.event === "fell",
+      );
       assert.ok(host.state.game.lost);
       assert.equal(team[1].state.lives, 0);
       const revAfterLost = host.state.rev;
       host.send({ act: "retry" });
-      await until(() => host.state.rev > revAfterLost && !host.state.game.lost);
+      await until(
+        () =>
+          host.state.rev > revAfterLost &&
+          team[1].state.rev > revAfterLost &&
+          !host.state.game.lost,
+      );
       assert.equal(team[1].state.lives, 3);
       assert.equal(host.state.game.bridge, false);
       assert.equal(host.state.game.done.length, 0);
