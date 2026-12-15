@@ -339,9 +339,20 @@ $("enter").onsubmit = (e) => {
   e.preventDefault();
   join($("code").value);
 };
-$("code").value = location.hash.slice(1, 6).toUpperCase();
-$("code").oninput = (e) =>
-  (e.target.value = e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""));
+function extractCode(raw) {
+  const str = String(raw || "").trim();
+  const afterHash = str.includes("#") ? str.split("#").pop() : str;
+  const cleaned = afterHash.toUpperCase().replace(/[^A-Z2-9]/g, "");
+  return cleaned.slice(0, 5);
+}
+$("code").value = extractCode(location.hash);
+$("code").oninput = (e) => (e.target.value = extractCode(e.target.value));
+$("code").onpaste = (e) => {
+  const txt = e.clipboardData?.getData("text");
+  if (!txt) return;
+  e.preventDefault();
+  $("code").value = extractCode(txt);
+};
 function list() {
   $("list").textContent = "Odalar aranıyor…";
   send({ act: "list" });

@@ -147,18 +147,31 @@ export async function world(canvas, send, voice, action, platform = {}) {
   const spin = skyline(sky, lobby);
   resize();
   const loader = platform.loader ?? new GLTFLoader();
-  const [gate, pilot] = await Promise.all(
-    ["gate", "pilot"].map(
+  const [gate, pilot, pawModel] = await Promise.all(
+    ["gate", "pilot", "paw"].map(
       async (id) => (await loader.loadAsync(id + ".glb")).scene,
     ),
   );
-  // Sculta bakes world coordinates into vertices. Put speaking pivots at the muzzle.
+  // Bake world transforms into jaw & mouth so their pivots are exact and centered at x=0.
+  pilot.updateMatrixWorld(true);
   for (const name of ["jaw", "mouth"]) {
     const part = pilot.getObjectByName(name);
     part.geometry = part.geometry.clone();
+    part.geometry.applyMatrix4(part.matrixWorld);
+    part.position.set(0, 0, 0);
+    part.rotation.set(0, 0, 0);
+    part.scale.set(1, 1, 1);
     part.geometry.computeBoundingBox();
-    part.geometry.boundingBox.getCenter(part.position);
-    part.geometry.center();
+    const box = part.geometry.boundingBox;
+    const pivot = box.getCenter(new T.Vector3());
+    if (name === "jaw") {
+      // Hinge the jaw from its back-top center (x=0) so it swings open naturally without shifting sideways
+      pivot.set(0, box.max.y - 0.012, box.min.z + 0.01);
+    } else {
+      pivot.x = 0;
+    }
+    part.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
+    part.position.copy(pivot);
   }
   const ikUpperGeo = new T.CylinderGeometry(0.044, 0.039, 1, 10);
   ikUpperGeo.translate(0, 0.5, 0);
@@ -187,84 +200,77 @@ export async function world(canvas, send, voice, action, platform = {}) {
     root.add(upper, elbow, fore);
     return { root, upper, elbow, fore };
   }
-  // Cute fox-themed anatomically oriented VR paw-hand: fingers forward (-Z), cream palm inward (-side X), thumb up (+Y)
-  function makeVrHand(side, colorHex) {
-    const root = group(scene);
-    root.visible = false;
-    const furMat = new T.MeshStandardMaterial({
-      color: 0xe07b39,
-      flatShading: true,
-      roughness: 0.72,
-    });
-    const creamMat = new T.MeshStandardMaterial({
-      color: 0xfff0d4,
-      flatShading: true,
-      roughness: 0.68,
-    });
-    const cuffMat = new T.MeshStandardMaterial({
-      color: new T.Color(colorHex),
-      emissive: 0x000000,
-      emissiveIntensity: 0,
-      flatShading: true,
-      roughness: 0.52,
-    });
-    // Rounded fox back-of-hand + soft cream inner palm pad
-    const palm = new T.Mesh(new T.SphereGeometry(0.044, 10, 8), furMat);
-    palm.scale.set(0.36, 0.88, 1.05);
-    palm.position.set(0, 0, -0.008);
-    root.add(palm);
-    const pad = new T.Mesh(new T.SphereGeometry(0.032, 8, 8), creamMat);
-    pad.scale.set(0.28, 0.76, 0.86);
-    pad.position.set(-side * 0.011, -0.002, -0.01);
-    root.add(pad);
-    const cuff = new T.Mesh(new T.CylinderGeometry(0.031, 0.035, 0.042, 10), cuffMat);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.set(0, 0, 0.05);
-    root.add(cuff);
-    const wristAnchor = group(root);
-    wristAnchor.position.set(0, 0, 0.066);
-    const fingers = Array.from({ length: 5 }, (_, i) => {
-      const prox = group(root);
-      const dist = group(prox);
-      if (i === 4) {
-        prox.position.set(-side * 0.01, 0.036, -0.012);
-        const s1 = new T.Mesh(new T.CylinderGeometry(0.0082, 0.0094, 0.03, 7), furMat);
-        s1.rotation.x = Math.PI / 2;
-        s1.position.set(0, 0, -0.015);
-        prox.add(s1);
-        dist.position.set(0, 0, -0.028);
-        const s2 = new T.Mesh(new T.CylinderGeometry(0.0068, 0.0082, 0.024, 7), creamMat);
-        s2.rotation.x = Math.PI / 2;
-        s2.position.set(0, 0, -0.012);
-        dist.add(s2);
-      } else {
-        const yOff = 0.026 - i * 0.0175;
-        const l1 = i === 1 || i === 2 ? 0.036 : 0.031;
-        const l2 = i === 1 || i === 2 ? 0.03 : 0.025;
-        prox.position.set(0, yOff, -0.045);
-        const s1 = new T.Mesh(new T.CylinderGeometry(0.0072, 0.0084, l1, 7), furMat);
-        s1.name = "vrFinger" + i + (side < 0 ? "L" : "R");
-        s1.rotation.x = Math.PI / 2;
-        s1.position.set(0, 0, -l1 * 0.5);
-        prox.add(s1);
-        dist.position.set(0, 0, -l1);
-        const s2 = new T.Mesh(new T.CylinderGeometry(0.0058, 0.0072, l2, 7), creamMat);
-        s2.rotation.x = Math.PI / 2;
-        s2.position.set(0, 0, -l2 * 0.5);
-        dist.add(s2);
+  // Rig a sculpted paw.glb instance (3 fingers + thumb, 2 phalanges each, team sleeve + brass bracer)
+  function buildSculptedPaw(side, colorHex) {
+    const root = new T.Group();
+    const holder = group(root);
+    if (side < 0) holder.scale.x = -1;
+    const meshRoot = pawModel.clone(true);
+    holder.add(meshRoot);
+    meshRoot.updateMatrixWorld(true);
+    const sleeveMesh = meshRoot.getObjectByName("sleeve");
+    let cuffMat = null;
+    if (sleeveMesh) {
+      cuffMat = sleeveMesh.material.clone();
+      cuffMat.color.set(colorHex).multiplyScalar(0.58);
+      sleeveMesh.material = cuffMat;
+    }
+    const rim1 = meshRoot.getObjectByName("rim1");
+    let rimMat = null;
+    if (rim1) {
+      rimMat = rim1.material.clone();
+      rim1.material = rimMat;
+    }
+    const rigFinger = (nameA, nameB, tag) => {
+      const mA = meshRoot.getObjectByName(nameA);
+      const mB = meshRoot.getObjectByName(nameB);
+      const prox = new T.Group();
+      const dist = new T.Group();
+      if (mA) {
+        const bA = new T.Box3().setFromObject(mA);
+        const cA = bA.getCenter(new T.Vector3());
+        // Knuckle pivot sits at the back-most Z (closest to palm, max.z since fingers point -Z)
+        prox.position.set(cA.x, cA.y, bA.max.z);
+        meshRoot.add(prox);
+        prox.updateWorldMatrix(true, false);
+        prox.attach(mA);
+        if (tag) mA.name = tag;
+        if (mB) {
+          const bB = new T.Box3().setFromObject(mB);
+          const cB = bB.getCenter(new T.Vector3());
+          dist.position.set(cB.x - prox.position.x, cB.y - prox.position.y, bB.max.z - prox.position.z);
+          prox.add(dist);
+          dist.updateWorldMatrix(true, false);
+          dist.attach(mB);
+        }
       }
       return { prox, dist };
-    });
+    };
+    const fingers = [
+      rigFinger("f0a", "f0b", "vrFinger0" + (side < 0 ? "L" : "R")),
+      rigFinger("f1a", "f1b", null),
+      rigFinger("f2a", "f2b", null),
+      rigFinger("thA", "thB", null),
+    ];
+    const wristAnchor = group(root);
+    wristAnchor.position.set(0, 0, 0.095);
     return {
       root,
       fingers,
-      cuffMat,
+      cuffMat: rimMat || cuffMat,
+      sleeveMat: cuffMat,
       wristAnchor,
-      baseColor: new T.Color(colorHex),
+      baseColor: rimMat ? rimMat.color.clone() : new T.Color(colorHex),
       posTmp: vec(),
       qTmp: new T.Quaternion(),
       hasInit: false,
     };
+  }
+  function makeVrHand(side, colorHex) {
+    const paw = buildSculptedPaw(side, colorHex);
+    paw.root.visible = false;
+    scene.add(paw.root);
+    return paw;
   }
   function solveIkArm(ik, shoulderW, wristW, side, bodyQuat, backZ = -0.45) {
     ik.root.visible = true;
@@ -376,6 +382,22 @@ export async function world(canvas, send, voice, action, platform = {}) {
     badge.m.position.y = 2.16;
     const jaw = head.getObjectByName("jaw"),
       mouth = head.getObjectByName("mouth");
+    const jawRestY = jaw.position.y;
+    const mouthRestY = mouth.position.y;
+    // Subtle left & right mouth corners tucked cleanly at the muzzle edges
+    const lipCornerMat = new T.MeshStandardMaterial({
+      color: 0x3b1e1a,
+      flatShading: true,
+      roughness: 0.72,
+    });
+    const lipSides = [-1, 1].map((side) => {
+      const corner = group(head);
+      corner.position.set(side * 0.068, mouthRestY + 0.002, 0.202);
+      const dark = new T.Mesh(new T.SphereGeometry(0.012, 8, 6), lipCornerMat);
+      dark.scale.set(0.85, 0.65, 1.15);
+      corner.add(dark);
+      return { corner, side, baseX: side * 0.068, baseY: mouthRestY + 0.002 };
+    });
     const eyes = parts.filter((o) => /^(eye|glint)/.test(o.name));
     const cloak = parts.filter((o) => /^(cape|border|edge)/.test(o.name));
     function animate(t, speed, dt, pos, extra = null) {
@@ -384,17 +406,17 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const blinkScale =
         blinkCycle > 4.44 ? Math.max(0.08, Math.abs(blinkCycle - 4.52) / 0.08) : 1;
       for (const e of eyes) e.scale.y = blinkScale;
-      // Subtle, natural hinged cartoon jaw (no detached sliding)
-      jaw.position.y = T.MathUtils.damp(
-        jaw.position.y,
-        -0.163 - amp * 0.014,
-        22,
-        dt,
-      );
-      jaw.rotation.x = T.MathUtils.damp(jaw.rotation.x, amp * 0.26, 22, dt);
-      mouth.scale.y = T.MathUtils.damp(mouth.scale.y, 1 + amp * 0.38, 22, dt);
-      mouth.scale.x = T.MathUtils.damp(mouth.scale.x, 1 - amp * 0.08, 22, dt);
-      mouth.position.y = -0.149 - amp * 0.008;
+      // Centered, hinged cartoon jaw with sculpted left/right mouth corners
+      jaw.position.y = T.MathUtils.damp(jaw.position.y, jawRestY - amp * 0.01, 22, dt);
+      jaw.rotation.x = T.MathUtils.damp(jaw.rotation.x, amp * 0.28, 22, dt);
+      mouth.scale.y = T.MathUtils.damp(mouth.scale.y, 1 + amp * 0.42, 22, dt);
+      mouth.scale.x = T.MathUtils.damp(mouth.scale.x, 1 - amp * 0.06, 22, dt);
+      mouth.position.y = mouthRestY - amp * 0.009;
+      for (const { corner, side, baseX, baseY } of lipSides) {
+        corner.position.x = T.MathUtils.damp(corner.position.x, baseX + side * amp * 0.008, 22, dt);
+        corner.position.y = T.MathUtils.damp(corner.position.y, baseY - amp * 0.006, 22, dt);
+        corner.rotation.z = T.MathUtils.damp(corner.rotation.z, -side * amp * 0.22, 22, dt);
+      }
       if (!active) {
         head.rotation.y = 0.15 * Math.sin(t * 1.4 + id);
         head.position.y = 1.61 + 0.009 * Math.sin(t * 2 + id);
@@ -470,14 +492,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
             vrHand.root.quaternion.slerp(vrHand.qTmp, k);
           }
           vrHand.fingers.forEach(({ prox, dist }, fi) => {
-            if (fi === 4) {
-              prox.rotation.x = T.MathUtils.damp(prox.rotation.x, -thumbCurl * 0.55, 22, dt);
-              prox.rotation.y = T.MathUtils.damp(prox.rotation.y, side * thumbCurl * 0.65, 22, dt);
-              dist.rotation.y = T.MathUtils.damp(dist.rotation.y, side * thumbCurl * 0.55, 22, dt);
+            // Note: holder mirrors left hand (scale.x = -1), so positive local rotation.y curls INWARD on both hands!
+            if (fi === 3) {
+              prox.rotation.x = T.MathUtils.damp(prox.rotation.x, -thumbCurl * 0.52, 22, dt);
+              prox.rotation.y = T.MathUtils.damp(prox.rotation.y, thumbCurl * 0.62, 22, dt);
+              dist.rotation.y = T.MathUtils.damp(dist.rotation.y, thumbCurl * 0.52, 22, dt);
             } else {
               const c = fi === 0 ? indexCurl : gripCurl;
-              prox.rotation.y = T.MathUtils.damp(prox.rotation.y, side * c * 1.15, 22, dt);
-              dist.rotation.y = T.MathUtils.damp(dist.rotation.y, side * c * 1.05, 22, dt);
+              prox.rotation.y = T.MathUtils.damp(prox.rotation.y, c * 1.12, 22, dt);
+              dist.rotation.y = T.MathUtils.damp(dist.rotation.y, c * 1.02, 22, dt);
             }
           });
           // Keep glove hidden in VR so only the sleek vrHand + IK arm renders (digits stay synced for tests)
@@ -529,62 +552,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
     return { g, head, badge, animate, limbs };
   }
 
-  // PEAK-style 2 first-person fox hands + sleeves for PC & mobile
-  const fpFurMat = new T.MeshStandardMaterial({
-    color: 0xe07b39,
-    flatShading: true,
-    roughness: 0.72,
-  });
-  const fpCreamMat = new T.MeshStandardMaterial({
-    color: 0xfff0d4,
-    flatShading: true,
-    roughness: 0.68,
-  });
-  const fpCuffMat = new T.MeshStandardMaterial({
-    color: 0xffc65c,
-    flatShading: true,
-    roughness: 0.55,
-  });
-  const fpSleeveMat = new T.MeshStandardMaterial({
-    color: 0x3b7a8c,
-    flatShading: true,
-    roughness: 0.78,
-  });
+  // PEAK-style 2 first-person sculpted fox-explorer hands (paw.glb) for PC & mobile
   const fpHands = [-1, 1].map((side) => {
-    const h = group(camera);
+    const paw = buildSculptedPaw(side, "#6ef5ed");
+    const h = paw.root;
+    h.scale.setScalar(1.25);
     h.position.set(side * 0.28, -0.34, -0.47);
     h.visible = false;
-    const palm = new T.Mesh(new T.SphereGeometry(0.048, 10, 8), fpFurMat);
-    palm.scale.set(0.84, 0.48, 1.08);
-    h.add(palm);
-    const pad = new T.Mesh(new T.SphereGeometry(0.034, 8, 8), fpCreamMat);
-    pad.scale.set(0.74, 0.3, 0.85);
-    pad.position.set(0, -0.014, -0.005);
-    h.add(pad);
-    const cuff = new T.Mesh(new T.CylinderGeometry(0.034, 0.038, 0.046, 10), fpCuffMat);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.set(0, -0.005, 0.072);
-    h.add(cuff);
-    const sleeve = new T.Mesh(new T.CylinderGeometry(0.036, 0.046, 0.34, 10), fpSleeveMat);
-    sleeve.rotation.x = Math.PI / 2;
-    sleeve.position.set(side * 0.018, -0.02, 0.26);
-    h.add(sleeve);
-    const fingers = Array.from({ length: 5 }, (_, i) => {
-      const f = group(h);
-      if (i === 4) {
-        f.position.set(-side * 0.038, -0.006, -0.012);
-        f.rotation.y = side * 0.42;
-      } else {
-        f.position.set(side * (-0.024 + i * 0.016), 0.002, -0.048);
-      }
-      const len = i === 4 ? 0.042 : i === 1 || i === 2 ? 0.056 : 0.048;
-      const seg = new T.Mesh(new T.CylinderGeometry(0.007, 0.0085, len, 7), fpCreamMat);
-      seg.rotation.x = Math.PI / 2;
-      seg.position.set(0, 0, -len * 0.5);
-      f.add(seg);
-      return f;
-    });
-    return { h, fingers, side };
+    camera.add(h);
+    return { h, fingers: paw.fingers, sleeveMat: paw.sleeveMat, side };
   });
 
   function panel(parent, w, h, W, H) {
@@ -753,7 +729,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
       action("");
     }
     if (active && s.me != null) {
-      fpSleeveMat.color.set(colors[s.me] || "#6ef5ed").multiplyScalar(0.56);
+      fpHands.forEach((fp) => {
+        if (fp.sleeveMat)
+          fp.sleeveMat.color.set(colors[s.me] || "#6ef5ed").multiplyScalar(0.58);
+      });
     }
     avatars.forEach(({ g, head, badge, animate }, i) => {
       const p = s?.players.find((x) => x.id === i && x.on);
@@ -1319,14 +1298,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
             }
           }
           h.position.set(px, py, pz);
-          h.rotation.set(rx, side * 0.12, rz);
-          fingers.forEach((f, i) => {
-            f.rotation.x = T.MathUtils.damp(
-              f.rotation.x,
-              -gripAmt * (i === 4 ? 0.45 : 1.1),
-              20,
-              dt,
-            );
+          h.rotation.set(rx, side * 0.12, rz + side * 0.42);
+          fingers.forEach(({ prox, dist }, i) => {
+            const c = i === 3 ? gripAmt * 0.55 : gripAmt;
+            prox.rotation.y = T.MathUtils.damp(prox.rotation.y, c * 1.05, 20, dt);
+            dist.rotation.y = T.MathUtils.damp(dist.rotation.y, c * 0.95, 20, dt);
           });
         });
       }
