@@ -6,6 +6,7 @@ import {
   stages,
   spawn,
   walkable,
+  inWater,
   canReach,
   usable,
   distance,
@@ -71,6 +72,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     mobileSprint = false,
     jumpY = 0,
     jumpVy = 0,
+    fallAt = 0,
+    loseUntil = 0,
     vrGrab = null,
     lastHudMsg = "";
   const prefs = platform.prefs || { quality: 1, sense: 50, turn: 30 };
@@ -221,9 +224,14 @@ export async function world(canvas, send, voice, action, platform = {}) {
     badge.m.position.y = 2.16;
     const jaw = head.getObjectByName("jaw"),
       mouth = head.getObjectByName("mouth");
+    const eyes = parts.filter((o) => /^(eye|glint)/.test(o.name));
     const cloak = parts.filter((o) => /^(cape|border|edge)/.test(o.name));
     function animate(t, speed, dt, pos, extra = null) {
       const amp = voice.volume(id);
+      const blinkCycle = (t + id * 1.7) % 4.6;
+      const blinkScale =
+        blinkCycle > 4.44 ? Math.max(0.08, Math.abs(blinkCycle - 4.52) / 0.08) : 1;
+      for (const e of eyes) e.scale.y = blinkScale;
       jaw.position.y = T.MathUtils.damp(
         jaw.position.y,
         -0.163 - amp * 0.059,
@@ -424,6 +432,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const [x, z] = active ? spawn(state.me) : [0, 0];
     jumpY = 0;
     jumpVy = 0;
+    fallAt = 0;
     vrGrab = null;
     rig.position.set(x, 0, z);
     const lever =
@@ -452,6 +461,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
     active = !!s && s.level >= 0 && s.level < stages;
     play.visible = active;
     lobby.visible = !active;
+    if (s && s.event === "fell" && active) {
+      loseUntil = Date.now() + 2600;
+      fallAt = 0;
+    }
     if (s && s.actor != null && s.item != null && active && maps[s.level]) {
       const o = maps[s.level].items[s.item];
       if (o) {
@@ -549,13 +562,16 @@ export async function world(canvas, send, voice, action, platform = {}) {
     const obj = maps[island].items[near];
     let text = obj?.label || "";
     if (obj?.kind === "lever" && s.game.keeper === s.me && s.game.bridge) text = "";
-    const hudLine = vrGrab
-      ? `Kolu aşağı çek · %${Math.round(vrGrab.progress * 100)}`
-      : text
-        ? obj?.kind === "lever" || obj?.kind === "lock"
-          ? "Kavra ve aşağı çek · " + text
-          : "Kavra / Tetik · " + text
-        : "";
+    const hudLine =
+      Date.now() < loseUntil
+        ? "Suya düştün! Kaybettin — Bölüm yeniden başlıyor"
+        : vrGrab
+          ? `Kolu aşağı çek · %${Math.round(vrGrab.progress * 100)}`
+          : text
+            ? obj?.kind === "lever" || obj?.kind === "lock"
+              ? "Kavra ve aşağı çek · " + text
+              : "Kavra / Tetik · " + text
+            : "";
     if (force || text !== label || hudLine !== lastHudMsg) {
       label = text;
       lastHudMsg = hudLine;
@@ -867,27 +883,43 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
       }
 
-      // Jump physics
-      if (jumpY > 0 || jumpVy !== 0) {
-        jumpY += jumpVy * dt;
-        jumpVy -= 15.5 * dt;
-        if (jumpY <= 0) {
-          jumpY = 0;
-          jumpVy = 0;
+      // Jump & water-fall physics
+      if (fallAt) {
+        const elapsed = (Date.now() - fallAt) / 1000;
+        rig.position.y = Math.max(-0.95, -elapsed * 2.2);
+      } else {
+        if (jumpY > 0 || jumpVy !== 0) {
+          jumpY += jumpVy * dt;
+          jumpVy -= 15.5 * dt;
+          if (jumpY <= 0) {
+            jumpY = 0;
+            jumpVy = 0;
+          }
         }
+        rig.position.y = jumpY;
       }
-      rig.position.y = jumpY;
 
       const pos = rig.position;
       const baseSpeed = xr ? 2.85 : 4.65;
       const moveSpeed = baseSpeed * (sprinting ? 1.55 : 1);
-      v.set(x, 0, z)
-        .clampLength(0, 1)
-        .applyQuaternion(rig.quaternion)
-        .multiplyScalar(dt * moveSpeed);
-      if (walkable(island, state.game, pos.x + v.x, pos.z)) pos.x += v.x;
-      if (walkable(island, state.game, pos.x, pos.z + v.z)) pos.z += v.z;
-      if (!walkable(island, state.game, pos.x, pos.z)) center();
+      if (!fallAt) {
+        v.set(x, 0, z)
+          .clampLength(0, 1)
+          .applyQuaternion(rig.quaternion)
+          .multiplyScalar(dt * moveSpeed);
+        const canStep = (nx, nz) =>
+          walkable(island, state.game, nx, nz) ||
+          inWater(island, state.game, nx, nz);
+        if (canStep(pos.x + v.x, pos.z)) pos.x += v.x;
+        if (canStep(pos.x, pos.z + v.z)) pos.z += v.z;
+        if (inWater(island, state.game, pos.x, pos.z) && jumpY < 0.12) {
+          fallAt = Date.now();
+          loseUntil = fallAt + 2600;
+          send({ act: "fall", level: island });
+        } else if (!canStep(pos.x, pos.z)) {
+          center();
+        }
+      }
 
       // Update active VR physical lever pull
       if (xr && vrGrab) {

@@ -331,6 +331,19 @@ export function boardwalk(root, index, gate) {
     }
     bake(bridge);
   } else floor(26, 26, 0);
+  if (data.pits) {
+    const poolCol = icy
+      ? 0x3b86d6
+      : data.theme === "red" || data.theme === "volcano"
+        ? 0xe05a2b
+        : 0x15b4d6;
+    for (const [px, pz, pr] of data.pits) {
+      put(land, "ring", rock, px, 0.05, pz, pr + 0.08, pr + 0.08, 0.28, 0, Math.PI / 2);
+      put(land, "pole", poolCol, px, 0.015, pz, pr - 0.04, 0.04, pr - 0.04);
+      put(foam, "ring", icy ? 0xe5fbff : 0xa5f3f7, px, 0.042, pz, pr * 0.68, pr * 0.68, 0.06, 0, Math.PI / 2);
+    }
+    bake(foam);
+  }
   for (let i = 0; i < 4; i++) {
     const side = group(land);
     side.rotation.y = (i * Math.PI) / 2;

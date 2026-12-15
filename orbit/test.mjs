@@ -171,6 +171,16 @@ for (const size of [2, 3, 4])
       // Verify live lever pull sync works before completing map 0
       host.send({ act: "pull", level: 0, index: 0, progress: 0.65 });
       await until(() => team[1].pull?.progress === 0.65);
+      // Verify falling into water resets the entire stage and notifies everyone
+      const revBeforeFall = host.state.rev;
+      host.send({ act: "pose", level: 0, pos: [maps[0].items[0].x, 1.6, maps[0].items[0].z, 0, 0] });
+      host.send({ act: "use", level: 0, index: 0 });
+      await until(() => host.state.rev > revBeforeFall && host.state.game.bridge);
+      const revAfterBridge = host.state.rev;
+      team[1].send({ act: "fall", level: 0 });
+      await until(() => host.state.rev > revAfterBridge && host.state.event === "fell");
+      assert.equal(host.state.game.bridge, false);
+      assert.equal(host.state.game.done.length, 0);
       for (const [level, sequence] of steps.entries()) {
         assert.equal(host.state.level, level);
         async function use(id, index) {

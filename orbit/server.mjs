@@ -7,6 +7,7 @@ import {
   initial,
   interact,
   walkable,
+  inWater,
   updateBridge,
 } from "./logic.mjs";
 import { account, finish, logout, chooseName, clientId } from "./accounts.mjs";
@@ -75,13 +76,23 @@ function advance(r) {
   }
   if (r.level === stages) r.end = Date.now();
 }
+function resetStage(r, actorId) {
+  r.game = initial();
+  r.rev++;
+  for (const q of r.players) {
+    q.pos = spawn(q.id);
+    q.last = Date.now();
+  }
+  for (const q of online(r)) send(q.s, { kind: "reset" });
+  broadcast(r, "fell", { actor: actorId });
+}
 function bridge(r) {
   if (!updateBridge(r.level, r.game, online(r))) return;
-  for (const q of online(r))
-    if (!walkable(r.level, r.game, ...q.pos)) {
-      q.pos = spawn(q.id);
-      send(q.s, { kind: "reset" });
-    }
+  const victim = online(r).find((q) => !walkable(r.level, r.game, ...q.pos));
+  if (victim) {
+    resetStage(r, victim.id);
+    return;
+  }
   broadcast(r, "bridge");
 }
 wss.on("connection", (s) => {
@@ -247,11 +258,22 @@ wss.on("connection", (s) => {
       ) {
         if (m.level !== r.level || !maps[r.level]) return;
         const dest = [m.pos[0], m.pos[2]];
-        if (!walkable(r.level, r.game, ...dest)) return;
+        if (!walkable(r.level, r.game, ...dest)) {
+          if (inWater(r.level, r.game, ...dest)) {
+            resetStage(r, p.id);
+          }
+          return;
+        }
         p.pos = dest;
         bridge(r);
         for (const q of online(r))
           if (q !== p) send(q.s, { kind: "pose", id: p.id, pos: m.pos });
+      }
+      return;
+    }
+    if (m.act === "fall") {
+      if (m.level === r.level && (maps[r.level]?.water || maps[r.level]?.pits?.length)) {
+        resetStage(r, p.id);
       }
       return;
     }

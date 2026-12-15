@@ -57,6 +57,7 @@ let view,
   canVR = false,
   leaving = false,
   timer,
+  loseTimer,
   joining = false,
   restoring = false;
 const defaults = {
@@ -394,10 +395,26 @@ function render(m) {
     $("mission").textContent = objective(s);
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
     if (m.event === "open") notice("Geçit açıldı!");
+    if (m.event === "fell") {
+      const who = m.players.find((p) => p.id === m.actor);
+      const msg =
+        m.actor === m.me
+          ? "Suya düştün! Kaybettin — bölüm yeniden başlıyor…"
+          : `${who?.name || "Bir oyuncu"} suya düştü! Bölüm yeniden başlıyor…`;
+      const banner = $("loseBanner");
+      banner.textContent = msg;
+      banner.hidden = false;
+      document.body.classList.add("splash");
+      clearTimeout(loseTimer);
+      loseTimer = setTimeout(() => {
+        banner.hidden = true;
+        document.body.classList.remove("splash");
+      }, 2600);
+    }
   }
   if (m.event)
     audio.tone(
-      { wrong: 145, open: 935, clear: 780, start: 505 }[m.event] || 620,
+      { wrong: 145, fell: 120, open: 935, clear: 780, start: 505 }[m.event] || 620,
     );
   view.update(m);
   if (m.room.voice && window.RTCPeerConnection) audio.sync(m);
@@ -469,6 +486,21 @@ document.addEventListener("pointerlockchange", () => {
     document.pointerLockElement === $("world"),
   );
 });
+// Subtle natural eyelid blink on mobile while playing (disabled if reduced motion).
+(function scheduleBlink() {
+  const delay = 4200 + Math.random() * 3400;
+  setTimeout(() => {
+    if (
+      document.body.classList.contains("play") &&
+      !prefs.reduced &&
+      !dialog.open
+    ) {
+      document.body.classList.add("blinking");
+      setTimeout(() => document.body.classList.remove("blinking"), 135);
+    }
+    scheduleBlink();
+  }, delay);
+})();
 $("vr").onclick = () =>
   view.enter().catch(() => notice("Quest tarayıcısında VR iznini kontrol et."));
 $("use").onclick = () => view.use();

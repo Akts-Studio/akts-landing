@@ -40,6 +40,7 @@ export const maps = [
     task: "Koruda saklanan üç altın anahtarı bulun. Çitlerin arkasını arayın.",
     theme: "woods",
     walls: maze,
+    pits: [[-6, 9, 1.5], [6, 1, 1.5]],
     items: [key(-10, 2), key(10, 8), key(-10, -10), exit],
   },
   {
@@ -47,6 +48,7 @@ export const maps = [
     task: "İki sandığı bakır baskı plakalarına taşıyın.",
     theme: "port",
     walls: [...split, [-6, 7, 1, 5], [6, -6, 1, 5]],
+    pits: [[0, 6, 1.6], [0, -5, 1.6]],
     items: [crate(-10, 8), crate(9, 4), pad(-9, -7), pad(10, -9), exit],
   },
   {
@@ -54,6 +56,7 @@ export const maps = [
     task: "Aynaları çevirin. Her ışın kendi altın kristaline değmeli.",
     theme: "moon",
     walls: [pillar(-8, 0), pillar(8, 0), pillar(-4, -8), pillar(4, -8)],
+    pits: [[0, 4, 1.65], [-6, -2, 1.5], [6, -2, 1.5]],
     items: [mirror(-6, 6, 1), mirror(6, 6, 3), mirror(0, -4, 2), exit],
   },
   {
@@ -61,6 +64,7 @@ export const maps = [
     task: "Kapının üzerindeki renk dizisini soldan sağa çalın. Her vuruşta başka biri çanı çalsın.",
     theme: "tower",
     walls: [[-5, 0, 1, 6], [5, 0, 1, 6], pillar(-8, -8), pillar(8, -8)],
+    pits: [[0, 4, 1.6], [-8, -2, 1.5], [8, -2, 1.5]],
     items: [
       bell(-9, 5, 0xff5858),
       bell(0, -5, 0xffce36),
@@ -91,6 +95,7 @@ export const maps = [
     theme: "red",
     task: "İki anahtarı toplayın ve iki aynayı altın kristallere doğrultun.",
     walls: maze.map(([x, z, w, d]) => [-x, z, w, d]),
+    pits: [[6, 9, 1.5], [-6, 1, 1.5]],
     items: [
       key(10, -10),
       key(-10, 2),
@@ -104,6 +109,7 @@ export const maps = [
     theme: "sun",
     task: "Son anahtarı bulun, sandığı plakaya koyun ve iki meşaleyi birlikte yakın.",
     walls: [...split, [-5, 7, 1, 6], [5, 7, 1, 6]],
+    pits: [[0, 5, 1.6], [0, -1, 1.5]],
     items: [
       key(-10, 9),
       crate(9, 7),
@@ -138,6 +144,7 @@ export const maps = [
       [6, -5, 6, 1],
       pillar(0, 2),
     ],
+    pits: [[-3, 6, 1.5], [3, 6, 1.5]],
     items: [
       key(-10, 8),
       key(10, 8),
@@ -173,6 +180,7 @@ export const maps = [
       pillar(0, 5),
       pillar(0, -5),
     ],
+    pits: [[0, 0, 1.7], [-9, 0, 1.5], [9, 0, 1.5]],
     items: [
       mirror(-9, 6, 1),
       mirror(9, 6, 3),
@@ -186,6 +194,7 @@ export const maps = [
     theme: "echo",
     task: "İki anahtarı bulun ve kapıdaki altı notalık çan dizisini sırayla çalın.",
     walls: [[-7, 2, 6, 1], [7, 2, 6, 1], pillar(-6, -7), pillar(6, -7)],
+    pits: [[0, 5, 1.6], [-6, -2, 1.5], [6, -2, 1.5]],
     items: [
       bell(-9, 7, 0xff5858),
       bell(0, -4, 0xffce36),
@@ -220,6 +229,7 @@ export const maps = [
     theme: "glacier",
     task: "İki sandığı buz plakalara yerleştirin ve iki aynayı kristallere doğrultun.",
     walls: [...split, [-6, -7, 1, 5], [6, -7, 1, 5]],
+    pits: [[0, 5, 1.6], [0, -5, 1.6]],
     items: [
       crate(-10, 8),
       crate(10, 8),
@@ -276,6 +286,7 @@ export const maps = [
       pillar(0, 4.5),
       pillar(0, -6),
     ],
+    pits: [[-3, 1, 1.5], [3, 1, 1.5]],
     items: [
       crate(-10, 9),
       crate(0, 7.5),
@@ -293,6 +304,7 @@ export const maps = [
     theme: "moon",
     task: "Üç aynayı hizalayın ve kapıdaki beş notalık çan melodisini sırayla çalın.",
     walls: [[-5, 2, 1, 6], [5, 2, 1, 6], pillar(-8, -7), pillar(8, -7)],
+    pits: [[0, 1, 1.6], [-9, 2, 1.5], [9, 2, 1.5]],
     items: [
       bell(-9, 6, 0xff5858),
       bell(0, -4, 0xffce36),
@@ -347,10 +359,21 @@ export function initial() {
     open: false,
   };
 }
+export function inWater(level, state, x, z) {
+  const map = maps[level];
+  if (!map || Math.abs(x) > 12.6 || Math.abs(z) > 12.6) return false;
+  if (map.water && Math.abs(z) < 2.05 && (!state.bridge || Math.abs(x) > 1.72))
+    return true;
+  if (map.pits?.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r - 0.15))
+    return true;
+  return false;
+}
 export function walkable(level, state, x, z) {
   if (Math.abs(x) > 12.6 || Math.abs(z) > 12.6) return false;
   const map = maps[level];
   if (map.water && Math.abs(z) < 2.25 && (!state.bridge || Math.abs(x) > 1.63))
+    return false;
+  if (map.pits?.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 0.15))
     return false;
   return !map.walls.some(
     ([cx, cz, w, d]) =>
