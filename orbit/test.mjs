@@ -171,18 +171,34 @@ for (const size of [2, 3, 4])
       // Verify live lever pull sync works before completing map 0
       host.send({ act: "pull", level: 0, index: 0, progress: 0.65 });
       await until(() => team[1].pull?.progress === 0.65);
-      // Verify falling into water shows lost state and retry resets the entire stage
+      // Verify falling into water: 2-player triggers lost immediately; 3-4 player turns fallen into ghost until 0 alive
       const revBeforeFall = host.state.rev;
       host.send({ act: "pose", level: 0, pos: [maps[0].items[0].x, 1.6, maps[0].items[0].z, 0, 0] });
       host.send({ act: "use", level: 0, index: 0 });
       await until(() => host.state.rev > revBeforeFall && host.state.game.bridge);
-      const revAfterBridge = host.state.rev;
-      team[1].send({ act: "fall", level: 0 });
-      await until(() => host.state.rev > revAfterBridge && host.state.event === "fell");
-      assert.ok(host.state.game.lost);
+      if (size > 2) {
+        const revG = host.state.rev;
+        team[1].send({ act: "fall", level: 0 });
+        await until(() => host.state.rev > revG && host.state.event === "ghost");
+        assert.ok(host.state.ghosts.includes(1));
+        assert.equal(host.state.game.lost, null);
+        for (let k = 0; k < size; k++) {
+          if (k === 1) continue;
+          const rPrev = host.state.rev;
+          team[k].send({ act: "fall", level: 0 });
+          await until(() => host.state.rev > rPrev);
+        }
+        assert.ok(host.state.game.lost);
+      } else {
+        const revAfterBridge = host.state.rev;
+        team[1].send({ act: "fall", level: 0 });
+        await until(() => host.state.rev > revAfterBridge && host.state.event === "fell");
+        assert.ok(host.state.game.lost);
+      }
       const revAfterLost = host.state.rev;
       host.send({ act: "retry" });
       await until(() => host.state.rev > revAfterLost && !host.state.game.lost);
+      assert.equal(host.state.ghosts.length, 0);
       assert.equal(host.state.game.bridge, false);
       assert.equal(host.state.game.done.length, 0);
       for (const [level, sequence] of steps.entries()) {

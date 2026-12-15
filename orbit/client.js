@@ -66,6 +66,7 @@ const defaults = {
   effects: 65,
   volume: 85,
   spatial: true,
+  ptt: false,
   sense: 50,
   vrMode: isQuest,
   turnMode: "smooth",
@@ -431,6 +432,9 @@ function render(m) {
       (m.elapsed % 60) +
       " sn";
   } else {
+    const amGhost = !!m.ghosts?.includes(m.me);
+    document.body.classList.toggle("ghost", amGhost);
+    $("ghostBadge").hidden = !amGhost;
     $("chapter").textContent = `${m.level + 1}/${stages} · ${maps[m.level].name}`;
     renderHearts($("livesHud"), m.lives);
     const loot = lootSummary(m);
@@ -439,9 +443,19 @@ function render(m) {
     if (previous?.level !== s.level) $("mission").hidden = !prefs.tips;
     if ((previous?.level == null || previous.level < 0) && prefs.vrMode && canVR)
       autoVR();
-    $("mission").textContent = objective(s);
+    $("mission").textContent = amGhost
+      ? "Hayalet oldun! VR’da baktığın yöne uç, PC’de Space yukarı / Shift aşağı."
+      : objective(s);
     if (m.event === "wrong") notice("Çanların sırası bozuldu. Baştan dene.");
     if (m.event === "open") notice("Geçit açıldı!");
+    if (m.event === "ghost") {
+      const who = m.players.find((p) => p.id === m.actor);
+      notice(
+        m.actor === m.me
+          ? "Hayalet oldun! Artık uçabilir ve hayaletlerle konuşabilirsin."
+          : `${who?.name || "Bir oyuncu"} düştü ve hayalet oldu.`,
+      );
+    }
     const lost = m.game.lost;
     $("loseScreen").hidden = !lost;
     document.body.classList.toggle("splash", !!lost);
@@ -582,7 +596,10 @@ $("retry").onclick = () => send({ act: "retry" });
 $("jump").onpointerdown = (e) => {
   e.preventDefault();
   view?.jump();
+  view?.setFlyUp(true);
 };
+$("jump").onpointerup = $("jump").onpointercancel = $("jump").onpointerleave = () =>
+  view?.setFlyUp(false);
 let sprintOn = false;
 $("sprint").onclick = () => {
   sprintOn = !sprintOn;
@@ -627,6 +644,7 @@ world($("world"), send, audio, promptAction, {
   paused: () => dialog.open,
   stick: $("stick"),
   savePrefs: () => apply(),
+  toggleMic: () => $("mic").onclick(),
 })
   .then((w) => {
     view = w;

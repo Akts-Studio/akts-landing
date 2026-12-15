@@ -361,6 +361,27 @@ input[type="checkbox"] {
   z-index: 4;
   max-width: min(62vw, 370px);
 }
+#ghostBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #164e63ee;
+  color: #a5f3fc;
+  border: 3px solid #67e8f9;
+  border-radius: 16px;
+  padding: 5px 13px;
+  font: 800 0.92rem/1.1 baloo-2;
+  box-shadow: 0 4px 14px #06b6d455;
+  pointer-events: none;
+}
+body.ghost::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px #22d3ee66;
+  z-index: 3;
+}
 #lootBar {
   display: inline-flex;
   align-items: center;

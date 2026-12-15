@@ -47,6 +47,7 @@ function broadcast(r, event = "", meta = null) {
       item: meta?.item,
       room: r.room,
       lives: r.lives ?? 3,
+      ghosts: r.ghosts || [],
       game: r.game,
       players: r.players.map((q) => ({
         id: q.id,
@@ -80,6 +81,25 @@ function advance(r) {
 function failStage(r, actorId, reason = "water") {
   if (r.game.lost) return;
   if (r.retryAt && Date.now() - r.retryAt < 1400) return;
+  if (!r.ghosts) r.ghosts = [];
+  const a = online(r);
+  // In 3-4 player rooms, fallen players become Ghosts until 0 living players remain!
+  if (a.length > 2) {
+    if (!r.ghosts.includes(actorId)) r.ghosts.push(actorId);
+    delete r.game.carried[actorId];
+    const alive = a.filter((q) => !r.ghosts.includes(q.id));
+    if (alive.length >= 1) {
+      r.rev++;
+      // If all remaining living players already escaped, advance (ghosts stay ghosts!)
+      if (alive.every((q) => r.game.escaped.includes(q.id))) {
+        advance(r);
+        broadcast(r, "clear", { actor: actorId });
+      } else {
+        broadcast(r, "ghost", { actor: actorId });
+      }
+      return;
+    }
+  }
   r.lives = Math.max(0, (r.lives ?? 3) - 1);
   r.game.lost = { actor: actorId, reason, outOfLives: r.lives <= 0 };
   r.rev++;
@@ -87,6 +107,7 @@ function failStage(r, actorId, reason = "water") {
 }
 function retryStage(r) {
   if ((r.lives ?? 3) <= 0) r.lives = 3;
+  r.ghosts = [];
   r.game = initial();
   r.retryAt = Date.now();
   r.rev++;
@@ -219,6 +240,7 @@ wss.on("connection", (s) => {
           },
           game: initial(),
           lives: 3,
+          ghosts: [],
           errors: 0,
           rev: 0,
         });
@@ -266,18 +288,19 @@ wss.on("connection", (s) => {
       if (
         Array.isArray(m.pos) &&
         [5, 21, 25].includes(m.pos.length) &&
-        m.pos.every((x) => Number.isFinite(x) && Math.abs(x) < 20)
+        m.pos.every((x) => Number.isFinite(x) && Math.abs(x) < 26)
       ) {
         if (m.level !== r.level || !maps[r.level]) return;
+        const isGhost = r.ghosts?.includes(p.id);
         const dest = [m.pos[0], m.pos[2]];
-        if (!walkable(r.level, r.game, ...dest)) {
+        if (!isGhost && !walkable(r.level, r.game, ...dest)) {
           if (inWater(r.level, r.game, ...dest)) {
             failStage(r, p.id, "water");
           }
           return;
         }
         p.pos = dest;
-        bridge(r);
+        if (!isGhost) bridge(r);
         for (const q of online(r))
           if (q !== p) send(q.s, { kind: "pose", id: p.id, pos: m.pos });
       }
@@ -336,6 +359,7 @@ wss.on("connection", (s) => {
       m.act !== "use" ||
       !maps[r.level] ||
       a.length < 2 ||
+      r.ghosts?.includes(p.id) ||
       m.level !== r.level ||
       !Number.isInteger(m.index)
     )
@@ -353,7 +377,8 @@ wss.on("connection", (s) => {
       return;
     }
     r.rev++;
-    if (a.every((q) => r.game.escaped.includes(q.id))) {
+    const alive = a.filter((q) => !r.ghosts?.includes(q.id));
+    if (alive.length && alive.every((q) => r.game.escaped.includes(q.id))) {
       advance(r);
       broadcast(r, "clear", { actor: p.id, item: m.index });
     } else broadcast(r, event, { actor: p.id, item: m.index });

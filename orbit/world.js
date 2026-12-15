@@ -71,6 +71,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     stickX = 0,
     stickY = 0,
     mobileSprint = false,
+    mobileFlyUp = false,
+    mobilePtt = false,
     jumpY = 0,
     jumpVy = 0,
     fallSeq = null,
@@ -363,6 +365,31 @@ export async function world(canvas, send, voice, action, platform = {}) {
     body.traverse((o) => {
       if (o.isMesh) parts.push(o);
     });
+    const ghostMat = new T.MeshStandardMaterial({
+      color: 0x7ef7ff,
+      emissive: 0x22b8cf,
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.42,
+      flatShading: true,
+      roughness: 0.35,
+      depthWrite: false,
+    });
+    const origMats = new Map();
+    let isGhostLook = false;
+    function setGhostLook(on) {
+      if (on === isGhostLook) return;
+      isGhostLook = on;
+      for (const o of parts) {
+        if (on) {
+          if (!origMats.has(o)) origMats.set(o, o.material);
+          o.material = ghostMat;
+        } else if (origMats.has(o)) {
+          o.material = origMats.get(o);
+        }
+      }
+      shadow.visible = !on;
+    }
     const limbs = ["L", "R"].map((k, j) => {
       const side = j ? 1 : -1,
         arm = group(g),
@@ -518,6 +545,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
             vrHand.root.quaternion.copy(vrHand.qTmp);
             vrHand.hasInit = true;
           } else {
+            // Map VR player's hand relative to their real eye height onto the fox's exact 1.58m eye height!
+            if (extra?.vrScale) {
+              const { headPos, armScale } = extra.vrScale;
+              vrHand.posTmp.x = g.position.x + (vrHand.posTmp.x - headPos[0]) * armScale;
+              vrHand.posTmp.y = g.position.y + 1.58 + (vrHand.posTmp.y - headPos[1]) * armScale;
+              vrHand.posTmp.z = g.position.z + (vrHand.posTmp.z - headPos[2]) * armScale;
+            }
             // Keep remote VR hands cleanly outside the fox's plump torso when held near the waist
             const dx = vrHand.posTmp.x - g.position.x;
             const dz = vrHand.posTmp.z - g.position.z;
@@ -525,7 +559,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
             const rad = Math.hypot(dx, dz);
             if (dy > 0.55 && dy < 1.38 && rad < 0.29) {
               const push = rad > 0.01 ? 0.29 / rad : 1;
-              vrHand.posTmp.x = g.position.x + (rad > 0.01 ? dx * push : side * 0.29);
+              vrHand.posTmp.x = g.position.x + (rad > 0.01 ? dx * push : -side * 0.29);
               vrHand.posTmp.z = g.position.z + (rad > 0.01 ? dz * push : 0.14);
             }
             const k = 1 - Math.exp(-dt * 16);
@@ -591,7 +625,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         });
       });
     }
-    return { g, head, badge, animate, limbs };
+    return { g, head, badge, animate, limbs, setGhostLook };
   }
 
   // PEAK-style 2 first-person sculpted fox-explorer hands (paw.glb) for PC & mobile
@@ -666,7 +700,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     leftMenuHeld = false,
     vrHoverBtn = -1,
     respawnSafeUntil = 0;
-  const vrModal = panel(camera, 0.96, 0.62, 920, 594);
+  const vrModal = panel(camera, 1.0, 0.76, 920, 700);
   vrModal.m.position.set(0, 0.02, -1.35);
   vrModal.m.visible = false;
   vrModal.m.renderOrder = 10;
@@ -698,19 +732,29 @@ export async function world(canvas, send, voice, action, platform = {}) {
 
   function getModalButtons() {
     if (state?.game?.lost) {
-      return [{ id: "retry", label: "Tekrar başla", y: 465, primary: true }];
+      return [{ id: "retry", label: "Tekrar başla", y: 540, primary: true }];
     }
     return [
+      {
+        id: "mic",
+        label: "Mikrofon: " + (voice.isMicOn?.() ? "Açık" : "Kapalı"),
+        y: 215,
+      },
+      {
+        id: "ptt",
+        label: "Konuşma: " + (prefs.ptt ? "Bas-Konuş (Sol Kavra)" : "Serbest"),
+        y: 300,
+      },
       {
         id: "turnMode",
         label:
           "VR Dönüş: " +
           (prefs.turnMode === "snap" ? "Adımlı (Anlık)" : "Akıcı (Basılı Tut)"),
-        y: 235,
+        y: 385,
       },
-      { id: "reset", label: "Başlangıca dön", y: 335 },
-      { id: "resume", label: "Devam et", y: 435, primary: true },
-      { id: "exitVr", label: "VR’dan çık", y: 528 },
+      { id: "reset", label: "Başlangıca dön", y: 470 },
+      { id: "resume", label: "Devam et", y: 555, primary: true },
+      { id: "exitVr", label: "VR’dan çık", y: 638 },
     ];
   }
 
@@ -718,8 +762,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (!state || island < 0) return;
     const isLost = !!state.game?.lost;
     const ctx = vrModal.m.material.map.image.getContext("2d");
-    const W = 920,
-      H = 594;
+    const W = 920;
     vrModal.bg("#fff4daf7", "#19354b");
     if (isLost) {
       const lost = state.game.lost;
@@ -739,38 +782,38 @@ export async function world(canvas, send, voice, action, platform = {}) {
               ? "Lava düştün!"
               : "Suya düştün!"
           : `${who?.name || "Bir oyuncu"} ${cause}`;
-      vrModal.text("KAYBETTİNİZ!", 92, 62, "#c92d20");
-      vrModal.text(line, 185, 38, "#19354b");
+      vrModal.text("KAYBETTİNİZ!", 110, 64, "#c92d20");
+      vrModal.text(line, 210, 40, "#19354b");
       const hearts = "♥".repeat(Math.max(0, state.lives ?? 3)) + "♡".repeat(Math.max(0, 3 - (state.lives ?? 3)));
-      vrModal.text(hearts, 285, 64, "#ff4c4c");
-      vrModal.text("Nişan alıp tetiğe bas", 370, 28, "#3e5566");
+      vrModal.text(hearts, 325, 68, "#ff4c4c");
+      vrModal.text("Nişan alıp tetiğe bas", 435, 30, "#3e5566");
     } else {
-      vrModal.text(`MENÜ · ${island + 1}/${stages} ${maps[island].name}`, 78, 44, "#19354b");
+      vrModal.text(`AYARLAR & MENÜ · ${island + 1}/${stages} ${maps[island].name}`, 68, 40, "#19354b");
       vrModal.text(
         "Sol X: Menü · A: Zıpla · Tetik: Tut & Çek · Tuşlar: Başparmak",
-        142,
-        26,
+        130,
+        24,
         "#3e5566",
       );
     }
     const btns = getModalButtons();
     btns.forEach((b, idx) => {
       const hovered = vrHoverBtn === idx;
-      const bw = 640,
-        bh = 74,
+      const bw = 660,
+        bh = 68,
         bx = (W - bw) / 2,
         by = b.y - bh / 2;
       ctx.fillStyle = hovered ? "#4eff99" : b.primary ? "#ffca43" : "#fffdf4";
       ctx.strokeStyle = "#19354b";
       ctx.lineWidth = hovered ? 7 : 5;
       ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 22);
+      ctx.roundRect(bx, by, bw, bh, 20);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#19354b";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = "bold 34px system-ui";
+      ctx.font = "bold 32px system-ui";
       ctx.fillText(b.label, W / 2, b.y, bw * 0.9);
     });
     vrModal.m.material.map.needsUpdate = true;
@@ -783,6 +826,12 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (b.id === "retry") {
       respawnSafeUntil = Date.now() + 1800;
       send({ act: "retry" });
+    } else if (b.id === "mic") {
+      Promise.resolve(platform.toggleMic?.()).then(() => drawVrModal());
+    } else if (b.id === "ptt") {
+      prefs.ptt = !prefs.ptt;
+      platform.savePrefs?.();
+      drawVrModal();
     } else if (b.id === "turnMode") {
       prefs.turnMode = prefs.turnMode === "snap" ? "smooth" : "snap";
       platform.savePrefs?.();
@@ -834,6 +883,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       avatars[state.me].g.visible = false;
       avatars[state.me].g.rotation.set(0, 0, 0);
     }
+    avatars.forEach((a) => a.g.rotation.set(0, 0, 0));
     rig.position.set(x, 0, z);
     const lever =
       active &&
@@ -845,7 +895,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
         ? Math.atan2(x - lever.x, z - lever.z)
         : 0;
     pitch = active ? -0.1 : 0;
-    rig.rotation.y = yaw;
+    rig.rotation.set(0, yaw, 0);
+    camera.rotation.order = "YXZ";
     camera.position.set(0, active && !r.xr.isPresenting ? 1.58 : 0, 0);
     camera.rotation.set(pitch, 0, 0);
   }
@@ -930,9 +981,29 @@ export async function world(canvas, send, voice, action, platform = {}) {
           fp.sleeveMat.color.set(colors[s.me] || "#6ef5ed").multiplyScalar(0.58);
       });
     }
-    avatars.forEach(({ g, head, badge, animate }, i) => {
+    const amGhost = !!s?.ghosts?.includes(s?.me);
+    if (active && s?.event === "ghost" && s.actor === s.me) {
+      // Transition into flying ghost mode after brief splash
+      fallSeq = null;
+      if (avatars[s.me]) {
+        avatars[s.me].g.visible = false;
+        avatars[s.me].g.rotation.set(0, 0, 0);
+      }
+      rig.position.y = Math.max(2.2, rig.position.y + 1.8);
+      jumpY = rig.position.y;
+      jumpVy = 0;
+    }
+    avatars.forEach(({ g, head, badge, animate, setGhostLook }, i) => {
       const p = s?.players.find((x) => x.id === i && x.on);
-      g.visible = active ? !!p && i !== s.me : s ? !!p : i === 0;
+      const targetGhost = !!s?.ghosts?.includes(i);
+      // Living players CANNOT see ghosts; ghosts see other ghosts as translucent hollow spirits!
+      const canSee = active
+        ? !!p && i !== s.me && (!targetGhost || amGhost)
+        : s
+          ? !!p
+          : i === 0;
+      g.visible = canSee;
+      setGhostLook(active && targetGhost);
       if (!g.visible) {
         animate(0, 0, 0.1, null);
         poses.delete(i);
@@ -975,7 +1046,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
       s = state;
     near = -1;
     let best = Infinity;
-    if (s.players.filter((p) => p.on).length >= 2)
+    const amGhost = !!s?.ghosts?.includes(s?.me);
+    if (!amGhost && s.players.filter((p) => p.on).length >= 2)
       maps[island].items.forEach((o, i) => {
         if (!usable(s.game, o, i, s.me) || !canReach(island, s.game, pos, o))
           return;
@@ -1288,11 +1360,11 @@ export async function world(canvas, send, voice, action, platform = {}) {
           vrRay.scale.set(1, 1, hits[0].distance);
           vrDot.visible = true;
           vrDot.position.copy(hits[0].point);
-          const py = (1 - hits[0].uv.y) * 594;
+          const py = (1 - hits[0].uv.y) * 700;
           const btns = getModalButtons();
           let hitIdx = -1;
           btns.forEach((b, idx) => {
-            if (Math.abs(py - b.y) < 42) hitIdx = idx;
+            if (Math.abs(py - b.y) < 38) hitIdx = idx;
           });
           if (hitIdx !== vrHoverBtn) {
             vrHoverBtn = hitIdx;
@@ -1340,6 +1412,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
       let sprinting =
         mobileSprint || keys.has("ShiftLeft") || keys.has("ShiftRight");
 
+      const amGhost = !!state?.ghosts?.includes(state?.me);
+      let vrPtt = false;
       if (xr) {
         for (const src of r.xr.getSession().inputSources) {
           const a = src.gamepad?.axes;
@@ -1349,6 +1423,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
             x = Math.abs(a[2]) > 0.18 ? a[2] : 0;
             z = Math.abs(a[3]) > 0.18 ? a[3] : 0;
             if (b?.[3]?.pressed) sprinting = true;
+            if (b?.[1]?.pressed) vrPtt = true;
             // Left controller X / Y (menu) toggles the VR menu panel
             const mHeld = !!(b?.[4]?.pressed || b?.[5]?.pressed);
             if (mHeld && !leftMenuHeld) {
@@ -1373,10 +1448,13 @@ export async function world(canvas, send, voice, action, platform = {}) {
               yaw -= turnAxis * dt * 2.25;
             }
             const jHeld = !!b?.[4]?.pressed;
-            if (jHeld && !jumpHeld) jump();
+            if (jHeld && !jumpHeld && !amGhost) jump();
             jumpHeld = jHeld;
           }
         }
+      }
+      if (prefs.ptt && voice.setPttTalking) {
+        voice.setPttTalking(vrPtt || keys.has("KeyV") || mobilePtt);
       }
       if (platform.paused?.() || vrMenuOpen || state?.game?.lost) {
         x = z = 0;
@@ -1385,8 +1463,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
       if (keys.has("ArrowLeft")) yaw += dt * 2.2;
       if (keys.has("ArrowRight")) yaw -= dt * 2.2;
-      rig.rotation.y = yaw;
+      rig.rotation.set(0, yaw, 0);
       if (!xr && !fallSeq) {
+        camera.rotation.order = "YXZ";
         camera.position.set(0, 1.58, 0);
         camera.rotation.set(pitch, 0, 0);
         const moving = Math.hypot(x, z) > 0.1;
@@ -1397,7 +1476,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
         }
       }
 
-      // Dramatic external-camera fall sequence for EVERYONE watching the falling fox
+      // Dramatic external-camera fall sequence for EVERYONE (including VR seeing themselves fall!)
       if (fallSeq) {
         const elapsed = Math.min(2.4, (Date.now() - fallSeq.at) / 1000);
         const victimAv = avatars[fallSeq.actor ?? state.me];
@@ -1406,7 +1485,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
           : Math.max(-1.4, fallSeq.y - 3.2 * elapsed * elapsed);
         if (victimAv) {
           victimAv.g.visible = true;
-          victimAv.g.position.set(fallSeq.x, dropY, fallSeq.z);
+          if (xr && fallSeq.actor === state.me) {
+            // In VR, place your own falling fox 1.4m ahead of your headset so you clearly see yourself fall!
+            camera.getWorldPosition(ikV1);
+            camera.getWorldQuaternion(q);
+            v.set(0, 0, -1.4).applyQuaternion(q);
+            victimAv.g.position.set(ikV1.x + v.x, dropY, ikV1.z + v.z);
+          } else {
+            victimAv.g.position.set(fallSeq.x, dropY, fallSeq.z);
+          }
           victimAv.g.rotation.set(
             elapsed * (fallSeq.isVoid ? 1.8 : 0.7),
             fallSeq.yaw + Math.PI + elapsed * (fallSeq.isVoid ? 2.4 : 1.1),
@@ -1415,8 +1502,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           victimAv.animate(ms * 0.001, 0, dt, null, { falling: true });
         }
         if (!xr) {
-          // Pull camera outside & above looking down at the falling fox (for all PC/mobile players!)
-          rig.rotation.y = 0;
+          rig.rotation.set(0, 0, 0);
           rig.position.set(fallSeq.x, 0, fallSeq.z);
           const orbit = fallSeq.yaw + elapsed * 0.45;
           camera.position.set(
@@ -1426,6 +1512,25 @@ export async function world(canvas, send, voice, action, platform = {}) {
           );
           camera.lookAt(fallSeq.x, Math.max(-5.5, dropY + 0.6), fallSeq.z);
         }
+      } else if (amGhost && !state?.game?.lost) {
+        // Free 3D Ghost Flight! VR flies along 3D look direction; PC/Mobile flies Minecraft-style (Space up, Shift/C down)
+        const pos = rig.position;
+        const flySpeed = (xr ? 4.4 : 6.4) * (sprinting && !xr ? 1.4 : 1);
+        if (xr) {
+          camera.getWorldQuaternion(q);
+          v.set(x, 0, z).clampLength(0, 1).applyQuaternion(q).multiplyScalar(dt * flySpeed);
+          pos.add(v);
+        } else {
+          const flyUp = +keys.has("Space") + +mobileFlyUp - +(keys.has("ShiftLeft") || keys.has("ShiftRight") || keys.has("KeyC"));
+          v.set(x, 0, z).clampLength(0, 1).applyQuaternion(rig.quaternion).multiplyScalar(dt * flySpeed);
+          pos.x += v.x;
+          pos.z += v.z;
+          pos.y += flyUp * dt * 4.8;
+        }
+        pos.x = T.MathUtils.clamp(pos.x, -22, 22);
+        pos.z = T.MathUtils.clamp(pos.z, -22, 22);
+        pos.y = T.MathUtils.clamp(pos.y, 0.35, 14);
+        jumpY = pos.y;
       } else if (!state?.game?.lost) {
         if (jumpY > 0 || jumpVy !== 0) {
           jumpY += jumpVy * dt;
@@ -1672,22 +1777,27 @@ export async function world(canvas, send, voice, action, platform = {}) {
           const [px, py, pz, ry, rx] = pos;
           const isVrRemote = pos.length > 5;
           let jumpOff = 0;
+          let vrScale = null;
           if (isVrRemote) {
-            // Track grounded VR eye height so jumping lifts the fox UP instead of scaling it bigger!
             const prevBase = vrBaseY.get(i) ?? T.MathUtils.clamp(py, 1.15, 1.75);
             const nextBase = py < prevBase + 0.08 ? T.MathUtils.lerp(prevBase, T.MathUtils.clamp(py, 1.15, 1.75), 0.12) : prevBase;
             vrBaseY.set(i, nextBase);
             jumpOff = Math.max(0, py - nextBase - 0.05);
+            vrScale = {
+              headPos: [px, py, pz],
+              armScale: T.MathUtils.clamp(1.58 / nextBase, 0.85, 1.15),
+            };
           } else {
             jumpOff = Math.max(0, py - 1.58);
           }
           // Offset VR avatar torso 0.08m behind headset eyes so waist/chest hands stay outside the coat
           const backX = isVrRemote ? Math.sin(ry) * 0.08 : 0;
           const backZ = isVrRemote ? Math.cos(ry) * 0.08 : 0;
-          v.set(px + backX, jumpOff, pz + backZ);
+          const ghostBob = state?.ghosts?.includes(i) ? 0.12 * Math.sin(t * 2.5 + i) : 0;
+          v.set(px + backX, jumpOff + ghostBob, pz + backZ);
           const speed = Math.min(1, Math.hypot(g.position.x - v.x, g.position.z - v.z) * 4);
           g.position.lerp(v, 1 - Math.exp(-dt * 14));
-          g.rotation.y = ry + Math.PI;
+          g.rotation.set(0, ry + Math.PI, 0);
           head.rotation.y = 0;
           head.rotation.x = -rx;
           head.position.y = 1.61;
@@ -1701,6 +1811,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
           animate(ms * 0.001, speed, dt, pos, {
             carrying: state.game.carried[i] != null,
             pull: pullProg,
+            vrScale,
             anim: animAge < 0.55 ? { kind: anim.kind, age: animAge } : null,
           });
         }
@@ -1718,6 +1829,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
     center,
     jump,
     setSprint: (on) => (mobileSprint = !!on),
+    setFlyUp: (on) => (mobileFlyUp = !!on),
+    setPtt: (on) => (mobilePtt = !!on),
     pose: (m) => poses.set(m.id, m.pos),
     pull: (m) => {
       if (m.level !== island) return;

@@ -1,7 +1,12 @@
 export function voice(send, notice, prefs) {
   let ctx, mic, me;
   const peers = new Map();
-  let local;
+  let local,
+    ghostSet = new Set(),
+    pttTalking = false;
+  function updateMicTrack() {
+    if (mic) mic.enabled = !prefs.ptt || pttTalking;
+  }
   function meter(source) {
     const a = ctx.createAnalyser();
     a.fftSize = 512;
@@ -51,6 +56,7 @@ export function voice(send, notice, prefs) {
           },
         });
         mic = stream.getAudioTracks()[0];
+        updateMicTrack();
         local = meter(ctx.createMediaStreamSource(stream));
       } catch {
         notice("Mikrofon izni gerekiyor.");
@@ -64,6 +70,8 @@ export function voice(send, notice, prefs) {
   function sync(state) {
     unlock();
     me = state.me;
+    ghostSet = new Set(state.ghosts || []);
+    adjust();
     const ids = state.players
       .filter((x) => x.on && x.id !== me)
       .map((x) => x.id);
@@ -160,7 +168,13 @@ export function voice(send, notice, prefs) {
     o.stop(ctx.currentTime + 0.6);
   }
   function adjust() {
-    for (const p of peers.values()) p.gain.gain.value = prefs.volume / 100;
+    updateMicTrack();
+    const amGhost = ghostSet.has(me);
+    for (const [id, p] of peers) {
+      // Living players cannot hear ghosts; ghosts can hear other ghosts and living players
+      const muted = !amGhost && ghostSet.has(id);
+      p.gain.gain.value = muted ? 0 : prefs.volume / 100;
+    }
   }
   return {
     adjust,
@@ -172,5 +186,10 @@ export function voice(send, notice, prefs) {
     signal,
     position,
     tone,
+    isMicOn: () => !!mic,
+    setPttTalking: (on) => {
+      pttTalking = !!on;
+      updateMicTrack();
+    },
   };
 }
