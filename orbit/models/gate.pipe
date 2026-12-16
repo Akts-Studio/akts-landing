@@ -1,4 +1,0 @@
-ring = pipe(2.24,1.92,.48) | rot(90,0,0) | color(.14,.26,.33)
-seam = torus(2.13,.06) | rot(90,0,0) | move(0,-.25,0) | color(.98,.55,.18)
-rim = torus(1.92,.045) | rot(90,0,0) | mat("ice",color=(.27,1,1),emissive=(.18,.91,1))
-crown = box(.55,.75,.66) | bevel(all,.08) | move(0,0,2.07) | color(.74,.39,.14)

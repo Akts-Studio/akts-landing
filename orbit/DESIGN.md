@@ -1,2 +1,0 @@
-# Yörünge • Experience
-Ana menü gün ışığında, uçan adaların üstünde bir oyun sahnesidir. Tilki kâşif ve dönen değirmen dünya ile menüyü birleştirir. Kavisli altın başlık, mürekkep kontur, krem kâğıt yüzeyler, deniz yeşili ve mandalina düğmeler. Baloo 2 başlıklar, Nunito metin, Lucide çizgi simgeler. Ana ekranda yalnız oyuna girme ve profil seçenekleri bulunur. Telefon dikeyde menüyü alta taşır. Hareket azaltma, ses ayarı ve hedef ipucu oyuncuya aittir.
