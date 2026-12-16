@@ -527,12 +527,24 @@
   .liquid-glass {
     position: relative;
     isolation: isolate;
-    background: linear-gradient(180deg, hsl(var(--background) / 0.62), hsl(var(--background) / 0.4));
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
-    backdrop-filter: blur(18px) saturate(185%);
-    border: 1px solid hsl(var(--foreground) / 0.12);
-    box-shadow: inset 0 1px 0 hsl(var(--foreground) / 0.16), inset 0 -1px 0 hsl(var(--foreground) / 0.05),
-      0 10px 30px -12px rgb(0 0 0 / 0.35), 0 2px 6px -2px rgb(0 0 0 / 0.15);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.28));
+    -webkit-backdrop-filter: blur(28px) saturate(220%) contrast(1.04);
+    backdrop-filter: blur(28px) saturate(220%) contrast(1.04);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.06),
+      0 14px 36px -14px rgba(0, 0, 0, 0.16),
+      0 2px 8px -2px rgba(0, 0, 0, 0.08);
+  }
+  .dark .liquid-glass {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+    border-color: rgba(255, 255, 255, 0.22);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+      0 18px 42px -14px rgba(0, 0, 0, 0.62),
+      0 2px 8px -2px rgba(0, 0, 0, 0.35);
   }
   /* Kaydırınca küçülme yalnız transform ile (yerleşim tetiklemez) */
   .nav-bar {
@@ -637,25 +649,24 @@
 }
 .fw-card:hover { transform: translateY(-3px); }
 
-/* 1. Akts Design — Liquid Glass & Spring Motion */
+/* 1. Akts Studio UI — Authentic Monochrome Editorial + Contour Waves */
 .fw-ui {
   padding: 24px;
-  border: 1px solid color-mix(in oklab, var(--fw-u, #6366f1) 36%, rgba(255, 255, 255, 0.22));
-  background:
-    radial-gradient(65% 80% at 88% 12%, color-mix(in oklab, var(--fw-u, #6366f1) 28%, transparent), transparent 65%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  box-shadow: 0 22px 50px -28px color-mix(in oklab, var(--fw-u, #6366f1) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  border: 1px solid hsl(var(--hairline-hi));
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.28);
 }
-.fw-ui-sheen {
+.fw-ui-contour {
   position: absolute;
-  inset: -40%;
-  background: conic-gradient(from 0deg, transparent 0 78%, color-mix(in oklab, var(--fw-u, #6366f1) 24%, transparent) 90%, transparent 100%);
-  animation: fw-rot 12s linear infinite;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-@keyframes fw-rot { to { transform: rotate(360deg); } }
+.fw-wave-1 { animation: fw-drift 9s ease-in-out infinite alternate; }
+.fw-wave-2 { animation: fw-drift 11s ease-in-out infinite alternate-reverse; }
+@keyframes fw-drift { from { transform: translateY(0); } to { transform: translateY(8px); } }
 .fw-ui-grid {
   position: relative;
   z-index: 1;
@@ -672,109 +683,105 @@
   display: block;
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.12em;
-  color: var(--fw-u, #6366f1);
+  color: hsl(var(--muted-foreground));
 }
-.fw-copy h3 { margin: 2px 0 0; font-size: 24px; font-weight: 740; letter-spacing: -0.03em; line-height: 1.1; }
-.fw-copy p { margin: 0; font-size: 13.5px; line-height: 1.6; opacity: 0.78; max-width: 44ch; }
+.fw-copy h3 { margin: 2px 0 0; font-size: 24px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; }
+.fw-copy p { margin: 0; font-size: 13.5px; line-height: 1.6; color: hsl(var(--muted-foreground)); max-width: 44ch; }
 .fw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 2px; }
 .fw-ui-cta {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 9px 17px;
-  border-radius: 999px;
-  background: var(--fw-u, #6366f1);
-  color: #fff;
+  border-radius: var(--fw-r, 13px);
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 10px 24px -10px var(--fw-u, #6366f1);
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .fw-ui-cta:hover { transform: translateY(-1.5px); }
 .fw-ui-cta:active { transform: scale(0.96); }
-.fw-swatches { display: flex; gap: 7px; }
-.fw-swatches button {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.fw-swatches button[aria-pressed="true"] {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-  transform: scale(1.12);
+.fw-ui-meta {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
 }
 .fw-ui-logo { display: grid; place-items: center; flex: none; transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
-.fw-ui:hover .fw-ui-logo { transform: scale(1.06) rotate(-3deg); }
+.fw-ui:hover .fw-ui-logo { transform: scale(1.05); }
 
-/* Interactive Akts Design Liquid Glass mini widget */
-.fw-ui-glass {
+/* Monochrome Akts UI Shape-Axis Specimen */
+.fw-ui-specimen {
   padding: 16px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: linear-gradient(155deg, rgba(16, 17, 26, 0.72), rgba(10, 11, 18, 0.56));
-  backdrop-filter: blur(18px);
-  color: #f5f5f7;
+  border-radius: 18px;
+  border: 1px solid hsl(var(--hairline-hi));
+  background: hsl(var(--background));
   display: grid;
   gap: 13px;
 }
-.fw-ui-glass-top { display: flex; align-items: center; gap: 11px; }
-.fw-ui-orb {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, #fff, var(--fw-u, #6366f1) 48%, #090a14 100%);
-  box-shadow: 0 0 22px color-mix(in oklab, var(--fw-u, #6366f1) 70%, transparent);
-  transition: background 260ms, box-shadow 260ms;
-  flex: none;
+.fw-ui-axis {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: 11px;
+  background: hsl(var(--muted));
 }
-.fw-ui-glass-top strong { display: block; font-size: 13.5px; }
-.fw-ui-glass-top span { font-size: 11px; opacity: 0.65; }
-.fw-ui-sw {
-  margin-left: auto;
-  width: 40px;
-  height: 22px;
-  padding: 2px;
-  border-radius: 99px;
-  border: 0;
-  background: rgba(255, 255, 255, 0.18);
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  transition: background-color 200ms;
-}
-.fw-ui-sw[data-on="true"] { background: var(--fw-u, #6366f1); }
-.fw-ui-sw i {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
+.fw-ui-axis-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(33.333% - 2px);
+  border-radius: 8px;
+  background: hsl(var(--card));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
-.fw-ui-sw[data-on="true"] i { transform: translateX(18px); }
-.fw-ui-bar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.fw-ui-bar i {
-  display: block;
-  height: 100%;
-  width: 42%;
-  border-radius: 99px;
-  background: var(--fw-u, #6366f1);
-  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms;
+.fw-ui-axis button {
+  position: relative;
+  z-index: 1;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: color 180ms;
 }
-.fw-ui-bar[data-on="true"] i { width: 88%; }
-.fw-ui-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.fw-ui-chips span {
-  padding: 4px 9px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 11px;
-  font-weight: 550;
+.fw-ui-axis button[aria-pressed="true"] { color: hsl(var(--foreground)); }
+.fw-ui-demo-row { display: flex; gap: 8px; }
+.fw-ui-demo-btn {
+  flex: 1;
+  height: 36px;
+  border-radius: var(--fw-r, 13px);
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fw-ui-demo-btn.is-out {
+  background: transparent;
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--hairline-hi));
+}
+.fw-ui-cmd {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: hsl(var(--muted));
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10.5px;
+  color: hsl(var(--muted-foreground));
+  overflow-x: auto;
+  white-space: nowrap;
 }
 
 /* 2. Yörünge — Sunlit Sky Island, Cream Paper & Ink Outline */

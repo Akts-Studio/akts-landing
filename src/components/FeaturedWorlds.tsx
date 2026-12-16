@@ -1,50 +1,50 @@
 import { useState, type CSSProperties } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 
-const UI_TONES = [
-  { id: 'indigo', hex: '#6366f1', label: 'Çivit' },
-  { id: 'sky', hex: '#0ea5e9', label: 'Gök' },
-  { id: 'emerald', hex: '#10b981', label: 'Zümrüt' },
-  { id: 'coral', hex: '#ff5b4a', label: 'Mercan' },
+const SHAPES = [
+  { id: 'square', label: 'Kare', r: '6px' },
+  { id: 'rounded', label: 'Yuvarlak', r: '13px' },
+  { id: 'pill', label: 'Hap', r: '999px' },
 ] as const
 
-/** Akts Design custom Liquid Glass emblem */
-function AktsDesignLogo() {
+/** Exact official Akts Studio UI logo (square · rounded · circle · leaf) */
+function AktsUiRealLogo() {
   return (
     <span className="fw-ui-logo" aria-hidden="true">
-      <svg viewBox="0 0 44 44" className="size-11">
+      <svg viewBox="0 0 64 64" className="size-11">
         <defs>
-          <linearGradient id="fw-ui-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-            <stop offset="55%" stopColor="var(--fw-u)" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#090a14" stopOpacity="0.95" />
+          <linearGradient id="ak-ui-tile" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#1c1c1f" />
+            <stop offset="100%" stopColor="#0a0a0a" />
+          </linearGradient>
+          <linearGradient id="ak-ui-ink" x1="14" y1="14" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.62" />
+          </linearGradient>
+          <linearGradient id="ak-ui-hot" x1="34" y1="34" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="100%" stopColor="#8a8a90" />
           </linearGradient>
         </defs>
-        <rect x="2" y="2" width="40" height="40" rx="13" fill="url(#fw-ui-g)" />
-        <rect x="2.5" y="2.5" width="39" height="39" rx="12.5" fill="none" stroke="rgba(255,255,255,0.48)" />
-        <path
-          d="M15 29L22 13L29 29M17.8 24H26.2"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <rect width="64" height="64" rx="15" fill="url(#ak-ui-tile)" />
+        <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#fff" strokeOpacity="0.16" strokeWidth="2" />
+        <rect x="14" y="14" width="16" height="16" rx="2" fill="url(#ak-ui-ink)" />
+        <rect x="34" y="14" width="16" height="16" rx="5.5" fill="url(#ak-ui-ink)" fillOpacity="0.72" />
+        <circle cx="22" cy="42" r="8" fill="url(#ak-ui-ink)" fillOpacity="0.72" />
+        <path d="M34 50V42a8 8 0 0 1 8-8h8v8a8 8 0 0 1-8 8z" fill="url(#ak-ui-hot)" />
       </svg>
     </span>
   )
 }
 
-/** Yörünge custom sunlit sky-island & spinning windmill emblem */
+/** Yörünge sunlit sky-island & spinning windmill emblem */
 function YorungeLogo() {
   return (
     <span className="fw-yr-logo" aria-hidden="true">
       <svg viewBox="0 0 48 48" className="size-12">
         <rect x="2" y="2" width="44" height="44" rx="14" fill="#60c5f1" stroke="#1c1917" strokeWidth="2.5" />
-        {/* Floating green meadow */}
         <path d="M10 34 C10 29, 38 29, 38 34 L32 41 L16 41 Z" fill="#b48a60" stroke="#1c1917" strokeWidth="2" strokeLinejoin="round" />
         <ellipse cx="24" cy="33" rx="15" ry="4" fill="#34d399" stroke="#1c1917" strokeWidth="2" />
-        {/* Spinning windmill */}
         <path d="M21 31 L22.5 19 L25.5 19 L27 31 Z" fill="#fff8ea" stroke="#1c1917" strokeWidth="1.8" />
         <g className="fw-yr-spin">
           <rect x="23" y="9" width="2" height="20" rx="1" fill="#fff8ea" stroke="#1c1917" strokeWidth="1.2" />
@@ -57,29 +57,38 @@ function YorungeLogo() {
 }
 
 export function FeaturedWorlds() {
-  const [tone, setTone] = useState<string>(UI_TONES[0].hex)
-  const [toggled, setToggled] = useState(true)
+  const [shapeIdx, setShapeIdx] = useState(1)
+  const curShape = SHAPES[shapeIdx]
 
   return (
     <section id="one-cikanlar" className="mt-12 grid gap-4 scroll-mt-24">
-      {/* 1. AKTS DESIGN — Featured Liquid Glass + Spring Animation Card */}
+      {/* 1. AKTS STUDIO UI — Authentic Monochrome Editorial + Contour Topography + Real 4-Shape Logo */}
       <div
         className="anim fw-card fw-ui"
-        style={{ '--d': '.12s', '--fw-u': tone } as CSSProperties}
+        style={{ '--d': '.12s', '--fw-r': curShape.r } as CSSProperties}
       >
-        <div className="fw-ui-sheen" aria-hidden="true" />
+        {/* Subtle Akts UI Contour Topography waves */}
+        <svg viewBox="0 0 800 320" preserveAspectRatio="none" className="fw-ui-contour" aria-hidden="true">
+          <g fill="none" stroke="currentColor" strokeOpacity="0.08" strokeWidth="1.2">
+            <path className="fw-wave-1" d="M-20 80 C 180 30, 340 130, 560 75 C 680 45, 760 95, 820 70" />
+            <path className="fw-wave-2" d="M-20 140 C 160 190, 360 90, 560 150 C 680 185, 760 120, 820 145" />
+            <path className="fw-wave-1" d="M-20 205 C 200 155, 380 250, 580 195 C 700 165, 760 225, 820 200" />
+            <path className="fw-wave-2" d="M-20 265 C 180 305, 360 220, 560 270 C 690 300, 760 250, 820 268" />
+          </g>
+        </svg>
+
         <div className="fw-ui-grid">
           <div className="fw-copy">
             <div className="fw-head">
-              <AktsDesignLogo />
+              <AktsUiRealLogo />
               <div>
                 <span className="fw-eyebrow">ÖNE ÇIKAN · TASARIM SİSTEMİ</span>
-                <h3>Akts Design</h3>
+                <h3>Akts Studio UI</h3>
               </div>
             </div>
             <p>
-              250+ sıvı cam ve 120 fps yay fizikli bileşen. Tek kaynaktan CSS, Swift, Dart ve Kotlin
-              tokenları, CLI kurulumu ve ajan becerisi.
+              250+ etkileşimli bileşen, ortak tasarım tokenları ve 120 fps yay hareketi. Web, iOS,
+              Flutter ve Android için tek kaynaktan çıkar.
             </p>
             <div className="fw-actions">
               <a
@@ -88,57 +97,46 @@ export function FeaturedWorlds() {
                 rel="noopener noreferrer"
                 className="fw-ui-cta"
               >
-                ui.akts.tr’yi keşfet
+                ui.akts.tr’yi aç
                 <ArrowUpRight className="size-4" />
               </a>
-              <div className="fw-swatches" role="group" aria-label="Renk dene">
-                {UI_TONES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    style={{ background: t.hex }}
-                    aria-pressed={tone === t.hex}
-                    aria-label={t.label}
-                    onClick={() => setTone(t.hex)}
-                  />
-                ))}
-              </div>
+              <span className="fw-ui-meta">CSS · TS · Swift · Dart · Kotlin</span>
             </div>
           </div>
 
-          {/* Interactive mini Akts Design glass preview */}
+          {/* Authentic monochrome Akts UI shape-axis specimen */}
           <div className="fw-ui-stage">
-            <div className="fw-ui-glass">
-              <div className="fw-ui-glass-top">
-                <span className="fw-ui-orb" aria-hidden="true" />
-                <div>
-                  <strong>Liquid Glass</strong>
-                  <span>120 fps GPU · Spring</span>
-                </div>
-                <button
-                  type="button"
-                  className="fw-ui-sw"
-                  data-on={toggled || undefined}
-                  onClick={() => setToggled((v) => !v)}
-                  aria-label="Animasyonu dene"
-                >
-                  <i />
-                </button>
+            <div className="fw-ui-specimen">
+              <div className="fw-ui-axis" role="group" aria-label="Köşe ekseni">
+                <span
+                  className="fw-ui-axis-pill"
+                  style={{ transform: `translate3d(${shapeIdx * 100}%, 0, 0)` }}
+                  aria-hidden="true"
+                />
+                {SHAPES.map((s, i) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={shapeIdx === i}
+                    onClick={() => setShapeIdx(i)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
               </div>
-              <div className="fw-ui-bar" data-on={toggled || undefined}>
-                <i />
+              <div className="fw-ui-demo-row">
+                <span className="fw-ui-demo-btn">Hemen başla</span>
+                <span className="fw-ui-demo-btn is-out">Önizle</span>
               </div>
-              <div className="fw-ui-chips">
-                <span>250+ bileşen</span>
-                <span>5 platform</span>
-                <span>SKILL.md</span>
+              <div className="fw-ui-cmd">
+                <code>npx shadcn add https://ui.akts.tr/r/button.json</code>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. YÖRÜNGE — Right underneath, in Yörünge's own sunlit sky-island & cream-paper style */}
+      {/* 2. YÖRÜNGE — Right underneath, in Yörünge's authentic sunlit sky-island style */}
       <a
         href="https://yorunge.akts.tr"
         target="_blank"
