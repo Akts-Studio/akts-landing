@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Search } from 'lucide-react'
 import { ThemeToggle } from '@/components/ThemeToggle'
 
 const DISCORD = 'https://discord.com/users/1507392064206278919'
@@ -23,7 +24,7 @@ function DiscordGlyph() {
  * Kaydırma ve gösterge React state'i kullanmaz: tek passive scroll dinleyicisi rAF ile
  * yalnız eşik geçilince data-scrolled yazar; animasyon yalnız transform/opacity.
  */
-export function Navbar() {
+export function Navbar({ onOpenCommand }: { onOpenCommand?: () => void } = {}) {
   const headerRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const indRef = useRef<HTMLSpanElement>(null)
@@ -139,13 +140,25 @@ export function Navbar() {
           ))}
         </ul>
         <div className="flex items-center gap-1.5">
+          {onOpenCommand && (
+            <button
+              type="button"
+              onClick={onOpenCommand}
+              aria-label="Hızlı ara"
+              className="hidden h-8 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 text-[12px] text-muted-foreground transition-colors hover:border-sky-400/40 hover:text-foreground sm:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5 text-sky-400" />
+              <span>Ara</span>
+              <kbd className="rounded border border-white/15 px-1 py-0.5 font-mono text-[10px] leading-none">⌘K</kbd>
+            </button>
+          )}
           <ThemeToggle />
           <a
             href={DISCORD}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-pill btn-pill--brand"
-            style={{ '--brand': '#4752c4' } as React.CSSProperties}
+            style={{ '--brand': '#0284c7' } as React.CSSProperties}
           >
             <DiscordGlyph />
             Discord

@@ -142,9 +142,9 @@ function readStops(): string[] {
   const pick = (name: string, fallback: string) =>
     s.getPropertyValue(name).trim() || fallback
   return [
-    pick('--aurora-1', '#ff5b4a'),
-    pick('--aurora-2', '#ff8a3d'),
-    pick('--aurora-3', '#c8281c'),
+    pick('--aurora-1', '#0284c7'),
+    pick('--aurora-2', '#0ea5e9'),
+    pick('--aurora-3', '#14b8a6'),
   ]
 }
 
@@ -276,7 +276,7 @@ export function AuroraGL({ amplitude = 1.0, blend = 0.5, speed = 0.4 }: Props) {
     <div
       ref={ctnDom}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[62vh] opacity-[var(--aurora-strength)] [mask-image:linear-gradient(to_bottom,#000_30%,transparent_100%)]"
+      className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[72vh] opacity-[var(--aurora-strength)] [mask-image:linear-gradient(to_bottom,#000_34%,transparent_100%)]"
     />
   )
 }

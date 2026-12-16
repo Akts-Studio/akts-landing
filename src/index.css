@@ -49,11 +49,11 @@
     --c-n8n: #d43a60;
     --c-portfolyo: #c8281c;
 
-    /* Marka vurgusu: portfolyo ve GitHub profiliyle aynı turuncu-kırmızı. */
-    --brand-accent: #c8281c;
-    --aurora-1: #ff5b4a;
-    --aurora-2: #ff8a3d;
-    --aurora-3: #c8281c;
+    /* Marka vurgusu: derin okyanus mavisi & turkuaz aurora. */
+    --brand-accent: #0284c7;
+    --aurora-1: #0284c7;
+    --aurora-2: #06b6d4;
+    --aurora-3: #14b8a6;
     --c-mail: #0d9d63;
     --c-github: #24292f;
     --c-ezan: #0e7f5f;
@@ -66,7 +66,7 @@
 
     /* Açık temada sis çok daha zayıf: beyaz zemin üstünde aynı
        opaklık gri bir perde oluyor ve metnin kontrastını düşürüyor. */
-    --aurora-strength: 0.10;
+    --aurora-strength: 0.16;
   }
 
   [data-theme='dark'] {
@@ -101,10 +101,10 @@
     --c-n8n: #ea4b71;
     --c-portfolyo: #ff5b4a;
 
-    --brand-accent: #ff5b4a;
-    --aurora-1: #ff5b4a;
-    --aurora-2: #ff8a3d;
-    --aurora-3: #b3241a;
+    --brand-accent: #38bdf8;
+    --aurora-1: #0284c7;
+    --aurora-2: #0ea5e9;
+    --aurora-3: #14b8a6;
     --c-mail: #26c281;
     --c-github: #d8d8de;
     --c-ezan: #4fd1a5;
@@ -115,7 +115,7 @@
     --ring-a: rgba(255, 255, 255, 0.32);
     --ring-b: rgba(255, 255, 255, 0.07);
 
-    --aurora-strength: 0.22;
+    --aurora-strength: 0.34;
   }
 
   * {
