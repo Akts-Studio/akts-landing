@@ -1,3 +1,5 @@
+import { chapter } from "./voyage.mjs";
+import { guidance } from "./migration.mjs";
 import { finery } from "./finery.js";
 import { locationOf } from "./expedition.mjs";
 import { skyline, boardwalk } from "./archipelago.js";
@@ -5,6 +7,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { colorHex } from "./cosmetics.mjs";
 import {
+  maps,
   stageFor,
   stages,
   spawn,
@@ -1565,7 +1568,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       vrModal.text("Nişan alıp tetiğe bas", 435, 30, "#3e5566");
     } else {
       vrModal.text(
-        `AYARLAR & MENÜ · ${island + 1}/${stages} ${stageFor(island, state.game).name}`,
+        `AYARLAR & MENÜ · ${chapter(state.room, island, maps)}`,
         68,
         40,
         "#19354b",
@@ -1636,12 +1639,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     if (!state || island < 0) return;
     // Top-left cartoon HUD (matches PC)
     vrHudL.bg("#fff4daef", "#19354b");
-    vrHudL.text(
-      `${island + 1}/${stages} · ${stageFor(island, state.game).name}`,
-      44,
-      34,
-      "#19354b",
-    );
+    vrHudL.text(chapter(state.room, island, maps), 44, 34, "#19354b");
     const loot = platform.lootSummary?.(state) || "";
     vrHudL.text(
       state.game.foe?.hp
@@ -1745,13 +1743,24 @@ export async function world(canvas, send, voice, action, platform = {}) {
         : 0;
     if (active && !r.xr.isPresenting) {
       const map = stageFor(state.level, state.game);
+      if (map.trial === "migration" && camera.aspect < 0.92) {
+        const rank = state.players.filter(
+          (p) => p.on && p.id < state.me,
+        ).length;
+        yaw = Math.atan2(x - (rank - (map.slots - 1) / 2) * 2.25, 4.2);
+      }
+      if (map.trial === "loom") yaw = 0.43;
       if (map.trial === "crane") yaw = state.me === 0 ? 0.96 : -0.37;
       else if (map.gates) yaw = state.me % 2 === 0 ? 0.98 : -0.92;
       if (map.light) yaw = 0.39;
       if (map.items[0].kind === "crate")
         yaw = state.me % 2 && map.items[1].kind === "crate" ? -0.92 : 1.06;
     }
-    pitch = active ? -0.1 : 0;
+    pitch = active
+      ? stageFor(state.level, state.game)?.trial === "migration"
+        ? -0.24
+        : -0.1
+      : 0;
     rig.rotation.set(0, yaw, 0);
     camera.rotation.order = "YXZ";
     camera.position.set(0, active && !r.xr.isPresenting ? 1.58 : 0, 0);
@@ -3469,6 +3478,30 @@ export async function world(canvas, send, voice, action, platform = {}) {
       send({ act: "pull", level: island, index, progress });
     },
     commit: (index) => commitUse(index),
+    guide: () => {
+      const map = stageFor(island, state?.game);
+      if (!active || map?.trial !== "migration" || state.game.open) return "";
+      const members = state.players.filter((p) => p.on);
+      if (members.length < state.game.size)
+        return "Ekibin yeniden toplanmasını bekle.";
+      camera.getWorldPosition(ikV1);
+      const x = ikV1.x,
+        z = ikV1.z;
+      const rank = members.filter((p) => {
+        if (p.id === state.me) return false;
+        const other = poses.get(p.id)?.[0] ?? spawn(p.id)[0];
+        return other < x || (other === x && p.id < state.me);
+      }).length;
+      camera.getWorldDirection(ikV2);
+      return guidance(
+        map,
+        state.game,
+        rank,
+        x,
+        z,
+        Math.atan2(-ikV2.x, -ikV2.z),
+      );
+    },
     refreshHud: () => {
       if (active) drawHud(lastHudMsg);
     },

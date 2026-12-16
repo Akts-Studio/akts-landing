@@ -1,3 +1,5 @@
+import { constellations } from "./constellations.js";
+import { nursery } from "./whale.js";
 import { shipyard } from "./shipyard.js";
 import { sentinel, lightSword } from "./sentinel.js";
 import { dial, highTide } from "./expedition.mjs";
@@ -620,7 +622,11 @@ export function boardwalk(root, index, gate, game) {
     data.trial === "crane"
       ? shipyard(root, data, { put, group, bake, glow })
       : null;
-  if (data.trial && !crane) {
+  const whale =
+    data.trial === "migration" ? nursery(root, data, helpers) : null;
+  const loom =
+    data.trial === "loom" ? constellations(root, data, helpers) : null;
+  if (data.trial && !crane && !whale && !loom) {
     const border = group(root);
     const accent = data.items[index % (data.items.length - 1)].color;
     const radius = data.foe ? 4.1 : 5.7;
@@ -778,6 +784,10 @@ export function boardwalk(root, index, gate, game) {
       );
 
   for (const o of data.items) {
+    if (o.kind === "star") {
+      dynamic.push(null);
+      continue;
+    }
     const g = group(root, o.x, elevation(data, o.x, o.z), o.z),
       model = group(g),
       mobile = group(g);
@@ -788,7 +798,28 @@ export function boardwalk(root, index, gate, game) {
       pullCue = null,
       exitRing = null;
     let runeFace, runeGlow;
-    if (o.kind === "rune") {
+    if (o.kind === "arch") {
+      put(model, "ring", 0x23678d, 0, 0.09, 0, 2.38, 2.38, 1.26);
+      for (const side of [-1, 1]) {
+        put(model, "round", gold, side * 2.35, 0.196, 0, 0.308, 0.491, 0.29);
+        for (let j = 1; j < 5; j++) {
+          const a = side * j * 0.31;
+          put(
+            model,
+            "gem",
+            cream,
+            2.38 * Math.sin(a),
+            0.09 + 2.38 * Math.cos(a),
+            0,
+            0.088,
+            0.142,
+            0.21,
+            -a,
+          );
+        }
+      }
+      lamp = glow(g, "ring", gold, 0, 0.088, 0.14, 2.39, 2.39, 0.33);
+    } else if (o.kind === "rune") {
       put(model, "pole", 0x24304b, 0, 0.37, 0, 0.35, 0.76, 0.35);
       for (const y of [0.09, 0.68])
         put(model, "pole", gold, 0, y, 0, 0.48, 0.12, 0.48);
@@ -1141,6 +1172,8 @@ export function boardwalk(root, index, gate, game) {
     const clock = now + (s.clockOffset || 0);
     guard?.(s, camera, clock);
     camera.getWorldPosition(carryTarget);
+    whale?.(s, t, clock);
+    loom?.(s, poses, carryTarget, clock, t);
     crane?.(s, poses, carryTarget, clock);
     supports.forEach((ring, k) => {
       const point =
@@ -1208,12 +1241,19 @@ export function boardwalk(root, index, gate, game) {
       chosen.visible = true;
     }
     dynamic.forEach((entry, i) => {
+      if (!entry) return;
       const { mobile, marker, g, knob, ring, lamp, pullCue, exitRing } = entry;
       const o = data.items[i],
         done = d.done.includes(i);
       marker.visible = s.room.hints && !done && o.kind !== "exit";
       marker.position.y = 2.48 + 0.12 * Math.sin(t * 2 + i);
       marker.rotation.y = t;
+      if (o.kind === "arch") {
+        marker.visible = false;
+        g.visible = !done;
+        lamp.material.color.set(i === d.done.length ? gold : 0x437799);
+        return;
+      }
       if (o.kind === "rune") {
         const { runeFace, runeGlow } = entry;
         const k = data.trial,

@@ -1,3 +1,6 @@
+import { voyage, nextIsland, chapter, stars } from "./voyage.mjs";
+import { threaded, weave } from "./loom.mjs";
+import { formation, tow, guidance } from "./migration.mjs";
 import {
   dial,
   highTide,
@@ -38,6 +41,8 @@ async function join(code = "", token, options = {}) {
   ws.on("message", (raw) => {
     const m = JSON.parse(raw);
     p[m.kind] = m;
+    if (m.kind === "float" && p.state?.level === m.level)
+      p.state.game.float = m.float;
   });
   ws.on("open", () =>
     p.send({ act: "join", code, token, ...options, name: "Test" }),
@@ -143,12 +148,20 @@ test("All targets reachable via collision-free paths, bridge needs second player
         );
     }
 });
-for (const size of [2, 3, 4])
+for (const [size, short] of [
+  [2, false],
+  [3, false],
+  [4, false],
+  [2, true],
+])
   test(
-    size + " explorers escape all " + maps.length + " islands",
+    short
+      ? "Five islands stay in sync through reconnect, retry and a boss finale"
+      : size + " explorers escape all " + maps.length + " islands",
     { timeout: 240000 },
     async (t) => {
-      const host = await join("", null, { limit: size });
+      const host = await join("", null, { limit: size, short });
+      const route = short ? host.state.room.route : maps.map((_, i) => i);
       const team = [host],
         code = host.state.code;
       t.after(() => team.forEach((p) => p.ws.close()));
@@ -177,6 +190,7 @@ for (const size of [2, 3, 4])
             i,
           ]);
         const n = m.items.length - 1;
+        if (m.trial === "migration" || m.trial === "loom") return [];
         if (m.trial === "crane") return m.route.map((i) => [1, i]);
         if (m.trial) {
           if (["sum", "delivery", "pairs"].includes(m.trial))
@@ -309,7 +323,9 @@ for (const size of [2, 3, 4])
       assert.equal(team[1].state.lives, 3);
       assert.equal(host.state.game.bridge, false);
       assert.equal(host.state.game.done.length, 0);
-      for (const [level, sequence] of steps.entries()) {
+      if (short) assert.deepEqual(team[1].state.room.route, route);
+      for (const [step, level] of route.entries()) {
+        const sequence = steps[level];
         assert.equal(host.state.level, level);
         assert.equal(host.state.game.size, size);
         async function use(id, index) {
@@ -360,6 +376,27 @@ for (const size of [2, 3, 4])
           await sleep(25);
         }
         const stage = layouts[level];
+        if (stage.trial === "loom") {
+          for (const [j, row] of stage.layouts.entries()) {
+            row.forEach(([x, z], i) =>
+              team[i].send({ act: "pose", level, pos: [x, 1.58, z, 0, 0] }),
+            );
+            await until(() => host.state.game.done.length > j * stage.span);
+          }
+        }
+        if (stage.trial === "migration") {
+          const started = Date.now();
+          while (!host.state.game.open && Date.now() - started < 45000) {
+            const { spots } = formation(
+              stage,
+              host.state.game.float?.distance ?? 0,
+            );
+            spots.forEach(([x, z], i) =>
+              team[i].send({ act: "pose", level, pos: [x, 1.58, z, 0, 0] }),
+            );
+            await sleep(90);
+          }
+        }
         let fighter = 0;
         async function duel() {
           while (host.state.game.foe?.hp > barrier(stage, host.state.game)) {
@@ -412,10 +449,14 @@ for (const size of [2, 3, 4])
             level,
             pos: [exitObj.x, 1.6, exitObj.z, 0, 0],
           });
-          await until(() => host.state.rev > prev || host.state.level > level);
+          await until(
+            () => host.state.rev > prev || host.state.level !== level,
+          );
           await sleep(25);
         }
-        await until(() => host.state.level === level + 1);
+        await until(
+          () => host.state.level === (route[step + 1] ?? maps.length),
+        );
       }
       assert.equal(host.state.level, maps.length);
     },
@@ -649,4 +690,127 @@ test("Wardrobe syncs new cosmetics, clears unknown pets and preserves them on re
   const resumed = await join(host.state.code, token);
   crew.push(resumed);
   assert.equal(resumed.state.players[0].style.pet, "dragon");
+});
+
+test("Migration pauses with missing guides and cannot skip arches", () => {
+  const level = maps.findIndex((m) => m.trial === "migration");
+  for (const size of [2, 3, 4]) {
+    const g = initial(size),
+      m = stageFor(level, g);
+    let now = 1000;
+    const [x, z] = formation(m, 0).spots[0];
+    assert.ok(guidance(m, g, 0, x, z + 3, 0).startsWith("↑"));
+    assert.ok(guidance(m, g, 0, x, z + 3, Math.PI / 2).startsWith("→"));
+    assert.ok(guidance(m, g, 0, x, z + 3, Math.PI).startsWith("↓"));
+    const crew = () =>
+      formation(m, g.float?.distance ?? 0).spots.map((pos, id) => ({
+        id,
+        pos,
+      }));
+    tow(m, g, crew(), now);
+    tow(m, g, crew().slice(1), (now += 200));
+    assert.equal(g.float.distance, 0);
+    tow(m, g, crew(), (now += 50000));
+    assert.ok(g.float.distance > 0 && g.float.distance < 0.22);
+    const stop = g.float.distance;
+    tow(
+      m,
+      g,
+      crew().map((p) => ({ ...p, pos: [0, -9] })),
+      (now += 100),
+    );
+    assert.equal(g.float.distance, stop);
+    assert.equal(interact(level, g, { id: 0, pos: m.points[1] }, 0), null);
+    for (let i = 0; i < 400 && !g.open; i++) tow(m, g, crew(), (now += 100));
+    assert.deepEqual(g.done, m.route);
+    assert.equal(g.open, true);
+  }
+});
+
+test("Threading needs each strand held across its star, not just a single endpoint", () => {
+  const level = maps.findIndex((m) => m.trial === "loom");
+  for (const size of [2, 3, 4]) {
+    const g = initial(size),
+      m = stageFor(level, g),
+      row = m.layouts[0];
+    const crew = row.map((pos, id) => ({ id, pos }));
+    assert.equal(threaded(row[0], row[0], m.items[0]), false);
+    assert.equal(
+      threaded(row[0], [m.items[0].x, m.items[0].z], m.items[0]),
+      false,
+    );
+    assert.equal(weave(m, g, crew, 100), "align");
+    assert.equal(weave(m, g, crew, 900), undefined);
+    assert.equal(weave(m, g, crew.slice(1), 1000), "slip");
+    assert.equal(g.done.length, 0);
+    assert.equal(weave(m, g, crew, 1300), "align");
+    assert.equal(weave(m, g, crew, 2400), "pattern");
+    assert.equal(g.done.length, size - 1);
+  }
+});
+
+test("All openers can lead into five unique islands, including both bosses", () => {
+  for (const start of maps.keys())
+    for (const pick of [() => 0, (n) => n - 1]) {
+      const route = voyage(maps, start, pick),
+        room = { start, route };
+      assert.equal(route.length, 5);
+      assert.equal(new Set(route).size, 5);
+      assert.ok(maps[route.at(-1)].foe?.boss);
+      assert.equal(stars(room, route.at(-1), maps), 250);
+      assert.equal(nextIsland(room, -1, maps.length), start);
+      for (const [i, level] of route.entries()) {
+        assert.ok(chapter(room, level, maps).startsWith(i + 1 + "/5"));
+        assert.equal(
+          nextIsland(room, level, maps.length),
+          route[i + 1] ?? maps.length,
+        );
+      }
+    }
+});
+
+test("Migration pauses on disconnect, resumes with the same route and resizes on leave", async (t) => {
+  const level = maps.findIndex((m) => m.trial === "migration");
+  const a = await join("", null, {
+    limit: 3,
+    start: level,
+    short: true,
+    voice: false,
+  });
+  const crew = [a];
+  t.after(() => crew.forEach((p) => p.ws.close()));
+  const route = a.state.room.route;
+  const b = await join(a.state.code),
+    c = await join(a.state.code);
+  crew.push(b, c);
+  a.send({ act: "start" });
+  await until(() => a.state.level === level);
+  const pose = (p, x) =>
+    p.send({ act: "pose", level, pos: [x, 1.6, 6.8, 0, 0] });
+  pose(a, -3.35);
+  pose(b, 0);
+  pose(c, 3.35);
+  await until(() => a.state.game.float?.distance > 0.2);
+  c.ws.close();
+  await until(() => !a.state.players[2].on);
+  await sleep(220);
+  const distance = a.state.game.float.distance;
+  await sleep(300);
+  assert.equal(a.state.game.float.distance, distance);
+  const recovered = await join(a.state.code, c.welcome.token);
+  crew.push(recovered);
+  assert.deepEqual(recovered.state.room.route, route);
+  const current = formation(stageFor(level, a.state.game), distance).spots;
+  for (const [i, p] of [a, b, recovered].entries()) {
+    const [x, z] = current[i];
+    p.send({ act: "pose", level, pos: [x, 1.6, z, 0, 0] });
+  }
+  await until(() => a.state.game.float.distance > distance + 0.15);
+  recovered.send({ act: "leave" });
+  await until(() => a.state.game.size === 2);
+  assert.deepEqual(a.state.room.route, route);
+  assert.equal(a.state.game.done.length, 0);
+  pose(a, -1.68);
+  pose(b, 1.68);
+  await until(() => a.state.game.float?.distance > 0.15);
 });

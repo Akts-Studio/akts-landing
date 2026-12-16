@@ -1,3 +1,4 @@
+import { chapter } from "./voyage.mjs";
 import { trialHint, barrier } from "./expedition.mjs";
 import {
   createIcons,
@@ -548,6 +549,8 @@ function connect() {
     if (m.kind === "list") roomList(m.rooms);
     if (m.kind === "state") render(m);
     if (m.kind === "reset") view.center();
+    if (m.kind === "float" && s?.level === m.level && s.game && !s.game.open)
+      s.game.float = m.float;
     if (m.kind === "pose") view.pose(m);
     if (m.kind === "pull") view.pull(m);
     if (m.kind === "rtc") audio.signal(m);
@@ -647,6 +650,7 @@ function join(c) {
     limit: +$("limit").value,
     start: +$("map").value,
     tour: $("mode").value === "tour",
+    short: $("mode").value === "five",
     voice: $("enableVoice").checked,
     hints: $("hints").checked,
     style: currentStyle(),
@@ -697,6 +701,7 @@ function roomList(rooms) {
       createElement(Flag),
       room.host +
         " · " +
+        (room.short ? "Beş Ada · " : "") +
         maps[room.start].name +
         " · " +
         room.size +
@@ -730,7 +735,7 @@ function render(m) {
     $("room").textContent = m.code;
     $("roomInfo").textContent = [
       maps[m.room.start].name,
-      m.room.tour ? "Macera" : "Tek harita",
+      m.room.route ? "Beş Ada" : m.room.tour ? "Macera" : "Tek harita",
       m.room.public ? "Açık" : "Özel",
       m.players.filter((p) => p.on).length + "/" + m.room.limit,
     ].join(" · ");
@@ -758,7 +763,7 @@ function render(m) {
     view.session?.end();
     exitFullscreen();
     $("score").textContent =
-      (s.room.tour ? stages - s.room.start : 1) +
+      (s.room.route?.length ?? (s.room.tour ? stages - s.room.start : 1)) +
       " harita · " +
       Math.floor(m.elapsed / 60) +
       " dk " +
@@ -769,8 +774,7 @@ function render(m) {
     document.body.classList.toggle("ghost", amGhost);
     $("ghostBadge").hidden = !amGhost;
     renderHotbar(m);
-    $("chapter").textContent =
-      `${m.level + 1}/${stages} · ${stageFor(m.level, m.game).name}`;
+    $("chapter").textContent = chapter(m.room, m.level, maps);
     renderHearts($("livesHud"), m.lives);
     const loot = lootSummary(m);
     $("lootBar").textContent = loot;
@@ -923,6 +927,13 @@ function countdown(m) {
 let previousTime = 0;
 setInterval(() => {
   if (!s || !maps[s.level]) return;
+  if (maps[s.level].trial === "migration" && !s.game.open) {
+    const line = objective(s);
+    if ($("mission").textContent !== line) {
+      $("mission").textContent = line;
+      view?.refreshHud();
+    }
+  }
   const remaining = countdown(s);
   if (remaining !== previousTime) {
     previousTime = remaining;
@@ -943,9 +954,15 @@ function lootSummary(m) {
         g.foe.max +
         (g.foe.hp <= barrier(map, g) ? " · Kalkan" : ""),
     );
-  if (map.trial)
+  if (map.trial === "loom")
+    parts.push("Desen " + Math.min(3, g.done.length / map.span + 1) + "/3");
+  else if (map.trial)
     parts.push(
-      (map.trial === "crane" ? "Fener " : "Mühür ") +
+      (map.trial === "migration"
+        ? "Kemer "
+        : map.trial === "crane"
+          ? "Fener "
+          : "Mühür ") +
         g.done.length +
         "/" +
         (map.items.length - 1),
@@ -1014,6 +1031,7 @@ function objective(m) {
     if (g.done.length === map.items.length - 1)
       return "Kalkan düştü. Kılıç veya ışık okuyla çekirdeği vur.";
   }
+  if (map.trial === "migration") return view?.guide?.() || map.task;
   if (map.trial) return trialHint(map, g, m.me);
   if (g.inv?.[m.me]?.length)
     return "Elindeki anahtarı geçit kapısındaki kilide götür.";

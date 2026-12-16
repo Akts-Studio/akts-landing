@@ -95,9 +95,16 @@ test("GLB animation, controller poses and object interaction across all stages",
       const o = stageFor(i, { size }).items[0];
       cam.parent.position.set(o.x, 0, o.z);
       loop((ms += 60));
-      view.use();
-      assert.equal(packet.act, "use");
-      assert.equal(packet.index, 0);
+      if (o.kind === "star") {
+        assert.equal(view.getNear(), null);
+      } else if (o.kind === "arch") {
+        assert.ok(scene.getObjectByName("sky-calf")?.visible);
+        assert.equal(view.getNear(), null);
+      } else {
+        view.use();
+        assert.equal(packet.act, "use");
+        assert.equal(packet.index, 0);
+      }
       scene.traverseVisible((o) =>
         assert.ok(o.matrixWorld.elements.every(Number.isFinite)),
       );

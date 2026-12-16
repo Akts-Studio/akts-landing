@@ -1,3 +1,6 @@
+import { voyage, nextIsland, stars } from "./voyage.mjs";
+import { weave } from "./loom.mjs";
+import { tow } from "./migration.mjs";
 import { startFoe, strike, pulse, ward } from "./expedition.mjs";
 import { WebSocketServer } from "ws";
 import { randomInt, randomBytes } from "node:crypto";
@@ -82,7 +85,7 @@ function advance(r) {
         } catch {
           send(p.s, { kind: "warning", error: "İlerleme kaydedilemedi." });
         }
-  r.level = r.level === -1 ? r.room.start : r.room.tour ? r.level + 1 : stages;
+  r.level = nextIsland(r.room, r.level, stages);
   r.game = initial(Math.max(2, online(r).length));
   r.game.reader = online(r)[0]?.id;
   startFoe(stageFor(r.level, r.game), r.game, Date.now());
@@ -228,6 +231,7 @@ wss.on("connection", (s) => {
               size: online(v).length,
               limit: v.room.limit,
               start: v.room.start,
+              short: !!v.room.route,
             })),
         });
         return;
@@ -243,6 +247,7 @@ wss.on("connection", (s) => {
             () => alphabet[randomInt(alphabet.length)],
           ).join("");
         } while (rooms.has(code));
+        const start = Number.isInteger(m.start) && maps[m.start] ? m.start : 0;
         rooms.set(code, {
           code,
           players: [],
@@ -250,8 +255,10 @@ wss.on("connection", (s) => {
           room: {
             limit: [2, 3, 4].includes(m.limit) ? m.limit : 4,
             public: m.public === true,
-            start: Number.isInteger(m.start) && maps[m.start] ? m.start : 0,
-            tour: m.tour !== false,
+            start,
+            route:
+              m.short === true ? voyage(maps, start, randomInt) : undefined,
+            tour: m.short !== true && m.tour !== false,
             voice: m.voice !== false,
             hints: m.hints !== false,
           },
@@ -389,7 +396,7 @@ wss.on("connection", (s) => {
                 alive.length &&
                 alive.every((q) => r.game.escaped.includes(q.id))
               ) {
-                const reward = r.level === stages - 1 ? 250 : 100;
+                const reward = stars(r.room, r.level, maps);
                 advance(r);
                 broadcast(r, "clear", { actor: p.id, item: exitIdx, reward });
               } else {
@@ -575,7 +582,7 @@ wss.on("connection", (s) => {
     r.rev++;
     const alive = a.filter((q) => !r.ghosts?.includes(q.id));
     if (alive.length && alive.every((q) => r.game.escaped.includes(q.id))) {
-      const reward = r.level === stages - 1 ? 250 : 100;
+      const reward = stars(r.room, r.level, maps);
       advance(r);
       broadcast(r, "clear", { actor: p.id, item: m.index, reward });
     } else broadcast(r, event, { actor: p.id, item: m.index });
@@ -635,6 +642,43 @@ setInterval(() => {
   for (const r of rooms.values()) {
     const g = r.game;
     if (!stageFor(r.level, r.game) || !g || g.lost || g.open) continue;
+    const map = stageFor(r.level, g);
+    if (map.trial === "loom") {
+      const event = weave(
+        map,
+        g,
+        online(r).filter((p) => !r.ghosts?.includes(p.id)),
+        Date.now(),
+      );
+      if (event) {
+        r.rev++;
+        broadcast(r, event);
+      }
+      continue;
+    }
+    if (map.trial === "migration") {
+      const now = Date.now();
+      const event = tow(
+        map,
+        g,
+        online(r).filter((p) => !r.ghosts?.includes(p.id)),
+        now,
+      );
+      if (event === "pass" || event === "open") {
+        r.rev++;
+        broadcast(r, event);
+      } else if (event === "float" && now - (r.lastFloat ?? 0) >= 85) {
+        r.lastFloat = now;
+        for (const p of online(r))
+          send(p.s, { kind: "float", level: r.level, float: g.float });
+      } else if (event !== "float" && r.lastFloat !== undefined) {
+        // Flush the last partial update on stopping, even inside the rate limit.
+        delete r.lastFloat;
+        for (const p of online(r))
+          send(p.s, { kind: "float", level: r.level, float: g.float });
+      }
+      continue;
+    }
     if (g.foe?.hp) {
       const victims = pulse(stageFor(r.level, g), g, online(r), Date.now());
       if (victims) {
