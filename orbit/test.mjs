@@ -145,7 +145,7 @@ test("All targets reachable via collision-free paths, bridge needs second player
 });
 for (const size of [2, 3, 4])
   test(
-    size + " explorers escape all 32 islands",
+    size + " explorers escape all " + maps.length + " islands",
     { timeout: 240000 },
     async (t) => {
       const host = await join("", null, { limit: size });
@@ -177,6 +177,7 @@ for (const size of [2, 3, 4])
             i,
           ]);
         const n = m.items.length - 1;
+        if (m.trial === "crane") return m.route.map((i) => [1, i]);
         if (m.trial) {
           if (["sum", "delivery", "pairs"].includes(m.trial))
             return Array.from({ length: n / 2 }, (_, i) => [
@@ -314,6 +315,20 @@ for (const size of [2, 3, 4])
         async function use(id, index) {
           const obj = layouts[level].items[index],
             prev = host.state.rev;
+          if (layouts[level].trial === "crane") {
+            const positions = [[-10.4, obj.z], ...layouts[level].rings[index]];
+            for (const [j, [x, z]] of positions.entries()) {
+              const helper = team[j ? j + 1 : 0];
+              helper.send({
+                act: "pose",
+                level,
+                pos: [x, j ? 1.6 : 7.6, z, 0, 0],
+              });
+              await until(
+                () => team[1].pose?.pos[0] === x && team[1].pose?.pos[2] === z,
+              );
+            }
+          }
           if (["switch", "lock"].includes(obj.kind)) {
             for (const [k, [x, z]] of (
               layouts[level].rings?.[index / 2] || layouts[level].support
@@ -585,4 +600,32 @@ test("Light arrows have range and recovery, ward protects one player for one pul
   assert.deepEqual(pulse(m, g, [p, q], f.next), [q]);
   pulse(m, g, [p, q], f.next);
   assert.deepEqual(pulse(m, g, [p, q], f.next), [p, q]);
+});
+
+test("Shipyard requires a real operator and separate counterweights before launch", async (t) => {
+  const level = maps.findIndex((m) => m.trial === "crane");
+  const captain = await join("", null, { start: level, limit: 3 });
+  const crew = [captain];
+  t.after(() => crew.forEach((p) => p.ws.close()));
+  for (let j = 1; j < 3; j++) crew.push(await join(captain.state.code));
+  captain.send({ act: "start" });
+  await until(() => captain.state.level === level);
+  const stage = stageFor(level, captain.state.game);
+  const { x, z } = stage.items[0];
+  const pose = (p, x, z) =>
+    p.send({ act: "pose", level, pos: [x, x < -8 ? 7.6 : 1.6, z, 0, 0] });
+  const launch = () => captain.send({ act: "use", level, index: 0 });
+  pose(captain, x, z);
+  launch();
+  await until(() => captain.warning?.error.includes("Vinci"));
+  pose(crew[1], -10.4, z);
+  await until(() => captain.pose?.pos[0] === -10.4);
+  launch();
+  await until(() => captain.warning?.error.includes("beyaz"));
+  assert.deepEqual(captain.state.game.done, []);
+  pose(crew[2], ...stage.rings[0][0]);
+  await until(() => captain.pose?.pos[0] === -2);
+  launch();
+  await until(() => captain.state.game.done.length === 1);
+  assert.ok(captain.state.game.launched[0]);
 });

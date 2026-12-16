@@ -99,6 +99,13 @@ const chapters = [
     "Güneş ve ay taraflarını dönüşümlü çağırın. Her mührün ardından tacın çekirdeğini söndürün.",
     [],
   ],
+  [
+    "Fener Tersanesi",
+    "port",
+    "crane",
+    "Soldaki rampada yürüyerek vinci hizalayın. Aşağıdaki arkadaşınız ışıklı feneri serbest bıraksın.",
+    [[-8, -1.5, 0.65, 23]],
+  ],
 ];
 const palette = [0xff7459, 0x61c9ff, 0xffda45, 0x5adc92, 0xbc8bff, 0xff78b5];
 export const newIslands = chapters.map(
@@ -115,6 +122,31 @@ export const newIslands = chapters.map(
 export function expedition(base, size, exit) {
   const m = { ...base, items: [] },
     k = m.trial;
+  if (k === "crane") {
+    const count = size + 1;
+    m.route = Array.from({ length: count }, (_, i) =>
+      i % 2 ? count - 1 - (i - 1) / 2 : i / 2,
+    );
+    m.rings = [];
+    for (let j = 0; j < count; j++) {
+      const z = 3 - (12 * j) / (count - 1);
+      m.items.push({
+        kind: "rune",
+        x: 4,
+        z,
+        value: j + 1,
+        color: palette[j],
+        label: "Feneri uçur",
+      });
+      m.rings[j] = [
+        [-2, z],
+        [9, z],
+      ].slice(0, size - 2);
+    }
+    m.support = m.rings[0];
+    m.items.push(exit);
+    return m;
+  }
   const pairs = ["pairs", "sum", "delivery"].includes(k);
   const n = pairs ? size * 2 : size + 2;
   m.slip = k === "compass";
@@ -165,6 +197,8 @@ export function trialHint(m, s, id) {
     idx = m.route[s.done.length];
   if (needsDuel(m, s))
     return "Kalkan çözüldü. Sonraki mühür için çekirdeğe yaklaş.";
+  if (k === "crane")
+    return `Üst katta ${idx + 1} noktalı halkaya girin. ${s.size > 2 ? "Beyaz halkaları doldurun. " : ""}Altta aynı feneri uçurun.`;
   if (k === "secret")
     return id === s.reader
       ? "Arkadaşına söyle · " + (idx + 1) + " noktalı taşı bulsun."
@@ -195,7 +229,12 @@ export function rune(m, s, id, i, now) {
   const mark = (j) => {
     if (!s.done.includes(j)) s.done.push(j);
   };
-  if (k === "compass" || k === "gears") {
+  if (k === "crane") {
+    if (m.route[s.done.length] !== i) return "miss";
+    mark(i);
+    s.launched ??= {};
+    s.launched[i] = now;
+  } else if (k === "compass" || k === "gears") {
     s.angles[i] = (dial(s, i) + 1) % 4;
     if (k === "gears" && i + 1 < n) s.angles[i + 1] = (dial(s, i + 1) + 1) % 4;
     if (m.route.every((j) => !dial(s, j))) m.route.forEach(mark);

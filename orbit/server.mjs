@@ -505,6 +505,22 @@ wss.on("connection", (s) => {
       return;
     const stage = stageFor(r.level, r.game);
     const kind = stage.items[m.index]?.kind;
+    if (stage.trial === "crane" && kind === "rune") {
+      const crew = a.filter((q) => q !== p && !r.ghosts?.includes(q.id));
+      if (stage.route[r.game.done.length] !== m.index)
+        return send(s, {
+          kind: "warning",
+          error: "Önce parlayan feneri bulun.",
+        });
+      const z = stage.items[m.index].z;
+      if (!crew.some((q) => Math.hypot(q.pos[0] + 10.4, q.pos[1] - z) <= 1.12))
+        return send(s, {
+          kind: "warning",
+          error: "Vinci üst kattaki altın halkaya getirin.",
+        });
+      if (!supportsReady(stage, crew, p.id, m.index))
+        return send(s, { kind: "warning", error: "Boş beyaz halkalar var." });
+    }
     if (
       (kind === "lock" || kind === "switch") &&
       !supportsReady(

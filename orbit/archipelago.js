@@ -1,3 +1,4 @@
+import { shipyard } from "./shipyard.js";
 import { sentinel, lightSword } from "./sentinel.js";
 import { dial, highTide } from "./expedition.mjs";
 import * as T from "three";
@@ -615,7 +616,11 @@ export function boardwalk(root, index, gate, game) {
   const helpers = { put, group, bake, glow };
   const guard = data.foe ? sentinel(root, data, helpers) : null;
   const blade = data.foe ? lightSword(root, data, helpers) : null;
-  if (data.trial) {
+  const crane =
+    data.trial === "crane"
+      ? shipyard(root, data, { put, group, bake, glow })
+      : null;
+  if (data.trial && !crane) {
     const border = group(root);
     const accent = data.items[index % (data.items.length - 1)].color;
     const radius = data.foe ? 4.1 : 5.7;
@@ -654,7 +659,7 @@ export function boardwalk(root, index, gate, game) {
     ring.rotation.x = Math.PI / 2;
     return ring;
   });
-  if (data.gates) {
+  if (data.gates || crane) {
     const deck = group(root);
     put(
       deck,
@@ -691,7 +696,7 @@ export function boardwalk(root, index, gate, game) {
     }
     for (const x of [-12.8, -8.3])
       put(deck, "box", gold, x, 6.18, -4, 0.1, 0.08, 18);
-    for (const [j, [x, z, w]] of data.gates.entries()) {
+    for (const [j, [x, z, w]] of (data.gates || []).entries()) {
       const gate = group(root, x, 0, z),
         color = data.items[j * 2].color;
       for (let k = -3; k <= 3; k++)
@@ -1136,8 +1141,12 @@ export function boardwalk(root, index, gate, game) {
     const clock = now + (s.clockOffset || 0);
     guard?.(s, camera, clock);
     camera.getWorldPosition(carryTarget);
+    crane?.(s, poses, carryTarget, clock);
     supports.forEach((ring, k) => {
-      const point = data.rings?.[d.done.length / 2]?.[k];
+      const point =
+        data.rings?.[crane ? data.route[d.done.length] : d.done.length / 2]?.[
+          k
+        ];
       if (point) ring.position.set(point[0], 0.08, point[1]);
       const { x, z } = ring.position;
       const occupied = s.players.some((p) => {
@@ -1150,7 +1159,9 @@ export function boardwalk(root, index, gate, game) {
       });
       ring.material.color.set(occupied ? 0x55ff83 : 0xffffff);
       ring.visible =
-        !d.locked && (!data.gates || d.done.length < data.gates.length * 2);
+        !d.open &&
+        !d.locked &&
+        (!data.gates || d.done.length < data.gates.length * 2);
     });
     sparks.forEach((m, i) => {
       const age = (t * 0.72 + i * 0.374) % 1;
@@ -1214,7 +1225,7 @@ export function boardwalk(root, index, gate, game) {
           d.fires[i]?.until > clock ||
           (isDial && dial(d, i) === 0) ||
           (k === "tide" && highTide(i, clock)) ||
-          (["escort", "eclipse"].includes(k) && target);
+          (["escort", "eclipse", "crane"].includes(k) && target);
         runeGlow.material.color.set(
           done ? 0x5ef987 : lit ? 0x60fff0 : 0x52445e,
         );

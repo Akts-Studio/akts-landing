@@ -1735,7 +1735,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
         : 0;
     if (active && !r.xr.isPresenting) {
       const map = stageFor(state.level, state.game);
-      if (map.gates) yaw = state.me % 2 === 0 ? 0.98 : -0.92;
+      if (map.trial === "crane") yaw = state.me === 0 ? 0.96 : -0.37;
+      else if (map.gates) yaw = state.me % 2 === 0 ? 0.98 : -0.92;
       if (map.light) yaw = 0.39;
       if (map.items[0].kind === "crate")
         yaw = state.me % 2 && map.items[1].kind === "crate" ? -0.92 : 1.06;

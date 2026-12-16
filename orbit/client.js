@@ -883,7 +883,12 @@ function lootSummary(m) {
         (g.foe.hp <= barrier(map, g) ? " · Kalkan" : ""),
     );
   if (map.trial)
-    parts.push("Mühür " + g.done.length + "/" + (map.items.length - 1));
+    parts.push(
+      (map.trial === "crane" ? "Fener " : "Mühür ") +
+        g.done.length +
+        "/" +
+        (map.items.length - 1),
+    );
   const countKind = (kind) => {
     const total = map.items.filter((x) => x.kind === kind).length;
     if (!total) return null;

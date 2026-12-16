@@ -89,7 +89,9 @@ function lookout(name, theme, gaps, final = false) {
   };
 }
 export function elevation(map, x, z) {
-  return map?.gates && x < -8 ? Math.max(0, Math.min(6, (10 - z) * 1.2)) : 0;
+  return (map?.gates || map?.trial === "crane") && x < -8
+    ? Math.max(0, Math.min(6, (10 - z) * 1.2))
+    : 0;
 }
 export const maps = [
   {
