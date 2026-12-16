@@ -625,3 +625,238 @@
     animation: none;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   FeaturedWorlds — Akts Design (Liquid Glass) + Yörünge (Sky Island)
+   ═══════════════════════════════════════════════════════════════ */
+.fw-card {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fw-card:hover { transform: translateY(-3px); }
+
+/* 1. Akts Design — Liquid Glass & Spring Motion */
+.fw-ui {
+  padding: 24px;
+  border: 1px solid color-mix(in oklab, var(--fw-u, #6366f1) 36%, rgba(255, 255, 255, 0.22));
+  background:
+    radial-gradient(65% 80% at 88% 12%, color-mix(in oklab, var(--fw-u, #6366f1) 28%, transparent), transparent 65%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: 0 22px 50px -28px color-mix(in oklab, var(--fw-u, #6366f1) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+.fw-ui-sheen {
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(from 0deg, transparent 0 78%, color-mix(in oklab, var(--fw-u, #6366f1) 24%, transparent) 90%, transparent 100%);
+  animation: fw-rot 12s linear infinite;
+  pointer-events: none;
+}
+@keyframes fw-rot { to { transform: rotate(360deg); } }
+.fw-ui-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 22px;
+  align-items: center;
+}
+@media (min-width: 740px) {
+  .fw-ui-grid { grid-template-columns: 1.15fr 0.85fr; }
+}
+.fw-head { display: flex; align-items: center; gap: 12px; }
+.fw-copy { display: grid; gap: 12px; }
+.fw-eyebrow {
+  display: block;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--fw-u, #6366f1);
+}
+.fw-copy h3 { margin: 2px 0 0; font-size: 24px; font-weight: 740; letter-spacing: -0.03em; line-height: 1.1; }
+.fw-copy p { margin: 0; font-size: 13.5px; line-height: 1.6; opacity: 0.78; max-width: 44ch; }
+.fw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 2px; }
+.fw-ui-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 17px;
+  border-radius: 999px;
+  background: var(--fw-u, #6366f1);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: 0 10px 24px -10px var(--fw-u, #6366f1);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms;
+}
+.fw-ui-cta:hover { transform: translateY(-1.5px); }
+.fw-ui-cta:active { transform: scale(0.96); }
+.fw-swatches { display: flex; gap: 7px; }
+.fw-swatches button {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fw-swatches button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  transform: scale(1.12);
+}
+.fw-ui-logo { display: grid; place-items: center; flex: none; transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+.fw-ui:hover .fw-ui-logo { transform: scale(1.06) rotate(-3deg); }
+
+/* Interactive Akts Design Liquid Glass mini widget */
+.fw-ui-glass {
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: linear-gradient(155deg, rgba(16, 17, 26, 0.72), rgba(10, 11, 18, 0.56));
+  backdrop-filter: blur(18px);
+  color: #f5f5f7;
+  display: grid;
+  gap: 13px;
+}
+.fw-ui-glass-top { display: flex; align-items: center; gap: 11px; }
+.fw-ui-orb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #fff, var(--fw-u, #6366f1) 48%, #090a14 100%);
+  box-shadow: 0 0 22px color-mix(in oklab, var(--fw-u, #6366f1) 70%, transparent);
+  transition: background 260ms, box-shadow 260ms;
+  flex: none;
+}
+.fw-ui-glass-top strong { display: block; font-size: 13.5px; }
+.fw-ui-glass-top span { font-size: 11px; opacity: 0.65; }
+.fw-ui-sw {
+  margin-left: auto;
+  width: 40px;
+  height: 22px;
+  padding: 2px;
+  border-radius: 99px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  transition: background-color 200ms;
+}
+.fw-ui-sw[data-on="true"] { background: var(--fw-u, #6366f1); }
+.fw-ui-sw i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fw-ui-sw[data-on="true"] i { transform: translateX(18px); }
+.fw-ui-bar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.fw-ui-bar i {
+  display: block;
+  height: 100%;
+  width: 42%;
+  border-radius: 99px;
+  background: var(--fw-u, #6366f1);
+  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms;
+}
+.fw-ui-bar[data-on="true"] i { width: 88%; }
+.fw-ui-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fw-ui-chips span {
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+/* 2. Yörünge — Sunlit Sky Island, Cream Paper & Ink Outline */
+.fw-yr {
+  display: block;
+  text-decoration: none;
+  padding: 18px;
+  background: linear-gradient(180deg, #5ec4f2 0%, #bae6fd 62%, #fef3c7 100%);
+  border: 2.5px solid #1c1917;
+  box-shadow: 0 6px 0 #1c1917;
+  color: #1c1917;
+}
+.fw-yr:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 0 #1c1917;
+}
+.fw-yr-sky { position: absolute; inset: 0; pointer-events: none; }
+.fw-yr-sun {
+  position: absolute;
+  top: 14px;
+  right: 26px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fde047;
+  box-shadow: 0 0 38px rgba(253, 224, 71, 0.9);
+}
+.fw-yr-cloud { position: absolute; height: 20px; border-radius: 99px; background: rgba(255, 255, 255, 0.72); }
+.fw-yr-c1 { width: 86px; top: 30px; right: 24%; }
+.fw-yr-c2 { width: 64px; bottom: 20px; right: 32%; }
+.fw-yr-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 18px;
+  align-items: center;
+}
+@media (min-width: 740px) {
+  .fw-yr-inner { grid-template-columns: 1.3fr 0.7fr; }
+}
+.fw-yr-paper {
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: #fff8ea;
+  border: 2.5px solid #1c1917;
+  display: grid;
+  gap: 10px;
+}
+.fw-yr-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #fde047;
+  border: 1.5px solid #1c1917;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.fw-yr-paper h3 { margin: 3px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: #1c1917; }
+.fw-yr-paper p { margin: 0; font-size: 13px; line-height: 1.55; color: #44403c; }
+.fw-yr-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 2px; }
+.fw-yr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: #0d9488;
+  color: #fff;
+  border: 2px solid #1c1917;
+  box-shadow: 0 3px 0 #1c1917;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.fw-yr-pills { font-size: 12px; font-weight: 700; color: #57534e; }
+.fw-yr-art { display: grid; place-items: center; }
+.fw-yr-svg { width: min(100%, 210px); height: auto; }
+.fw-yr-bob { animation: fw-bob 5s ease-in-out infinite; }
+.fw-yr-spin { transform-origin: 24px 19px; animation: fw-rot 7s linear infinite; }
+.fw-yr-bigspin { transform-origin: 111px 54px; animation: fw-rot 8.5s linear infinite; }
+@keyframes fw-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fw-ui-sheen, .fw-yr-bob, .fw-yr-spin, .fw-yr-bigspin { animation: none !important; }
+}

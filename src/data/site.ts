@@ -94,30 +94,13 @@ export const apps: App[] = [
 
 export const services: Link[] = [
   {
-    name: 'Akts Studio UI',
-    desc: '250+ sıvı cam ve 120 fps hareketli bileşen · CSS, Swift, Dart ve Kotlin tokenları',
-    href: 'https://ui.akts.tr',
-    icon: 'kod',
-    accent: 'var(--c-portfolyo)',
-    card: { bg: '#111114', fg: '#f5f5f7' },
-    featured: true,
-  },
-  {
-    name: 'Yörünge',
-    desc: '36 uçan adada 2–4 kişilik WebXR co-op macera · Quest 3S, PC ve mobil',
-    href: 'https://yorunge.akts.tr',
-    icon: 'oyun',
-    accent: 'var(--c-ezan)',
-    card: { bg: '#0d9488', fg: '#fff8ea' },
-    featured: true,
-  },
-  {
     name: 'Aktaş Mail',
     desc: 'Akts Studio posta kutusu · passkey ile giriş',
     href: 'https://mail.akts.tr',
     icon: 'mail',
     accent: 'var(--c-mailapp)',
     card: { bg: '#1a5fd6', fg: '#ffffff' },
+    featured: true,
   },
   {
     name: 'BlankReel',

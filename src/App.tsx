@@ -10,6 +10,7 @@ import { LogoDefs } from '@/components/Logos'
 import { PersonSection } from '@/components/PersonSection'
 import { ServiceCard } from '@/components/ServiceCard'
 import { UpcomingCard } from '@/components/UpcomingCard'
+import { FeaturedWorlds } from '@/components/FeaturedWorlds'
 import { apps, people, services, upcoming } from '@/data/site'
 
 function SectionTitle({
@@ -72,6 +73,7 @@ export default function App() {
           </p>
 
           <div id="projelerim" className="scroll-mt-24">
+          <FeaturedWorlds />
           <section id="uygulamalar" className="mt-14 scroll-mt-24">
             <SectionTitle count={apps.length} delay={0.13}>
               Uygulamalar
