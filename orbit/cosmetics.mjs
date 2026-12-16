@@ -11,6 +11,12 @@ export const OUTFIT_COLORS = [
   { id: "glacier", name: "Buzul Mavisi", hex: "#74d8ff", price: 250 },
   { id: "amethyst", name: "Ametist", hex: "#a85cff", price: 250 },
   { id: "obsidian", name: "Gece Siyahı", hex: "#3c4b64", price: 300 },
+  { id: "pearl", name: "Ay Taşı", price: 0, hex: "#fff3dd" },
+  { id: "ink", name: "Mürekkep", price: 125, hex: "#28305e" },
+  { id: "persimmon", name: "Mandalina", price: 125, hex: "#fa703d" },
+  { id: "pistachio", name: "Fıstık", price: 175, hex: "#86c744" },
+  { id: "orchid", name: "Orkide", price: 225, hex: "#eb60ec" },
+  { id: "cherry", name: "Vişne", price: 250, hex: "#af2854" },
 ];
 
 export const HATS = [
@@ -25,6 +31,11 @@ export const HATS = [
   { id: "halo", name: "Yıldız Halesi", icon: "😇", price: 300 },
   { id: "crystal", name: "Kristal Taç", icon: "💎", price: 350 },
   { id: "astro", name: "Gök Kaskı", icon: "🪐", price: 400 },
+  { id: "sprout", name: "Filiz", price: 0 },
+  { id: "cap", name: "Mantar Şapka", price: 150 },
+  { id: "captain", name: "Denizci Beresi", price: 200 },
+  { id: "ember", name: "Köz Tacı", unlock: 27 },
+  { id: "stargazer", name: "Ay Tacı", price: 325 },
 ];
 
 export const BACKS = [
@@ -34,7 +45,28 @@ export const BACKS = [
   { id: "star", name: "Yıldız Arması", icon: "⭐", price: 250 },
   { id: "wings", name: "Altın Kanat", icon: "🪽", price: 300 },
   { id: "jetpack", name: "Gök Jetpak", icon: "🚀", price: 350 },
+  { id: "pinwheel", name: "Rüzgârgülü", price: 0 },
+  { id: "koi", name: "Uçan Sazan", price: 175 },
+  { id: "butterfly", name: "Kelebek", price: 300 },
+  { id: "solar", name: "Tutulma", unlock: 32 },
+  { id: "orbit", name: "Gezegenler", price: 375 },
 ];
+
+export const PETS = [
+  { id: "none", name: "Yalnız", price: 0 },
+  { id: "bee", name: "Vızvız", price: 0 },
+  { id: "puffin", name: "Pofuduk", price: 150 },
+  { id: "manta", name: "Mavi Vatoz", price: 250 },
+  { id: "jelly", name: "Lümen", price: 300 },
+  { id: "wisp", name: "Fenercik", unlock: 33 },
+  { id: "dragon", name: "Kıvılcım", price: 450 },
+];
+export const catalog = {
+  color: OUTFIT_COLORS,
+  hat: HATS,
+  back: BACKS,
+  pet: PETS,
+};
 
 export function colorHex(colorId, fallbackIndex = 0) {
   const found = OUTFIT_COLORS.find((c) => c.id === colorId);
@@ -48,5 +80,18 @@ export function validStyle(style) {
     : null;
   const hat = HATS.some((h) => h.id === style?.hat) ? style.hat : "goggles";
   const back = BACKS.some((b) => b.id === style?.back) ? style.back : "none";
-  return { color, hat, back };
+  const pet = PETS.some((p) => p.id === style?.pet) ? style.pet : "none";
+  return { color, hat, back, pet };
+}
+
+export function awardCosmetic(level, owned) {
+  for (const [slot, items] of Object.entries(catalog)) {
+    const reward = items.find((item) => item.unlock === level + 1);
+    if (!reward) continue;
+    const list = owned(slot);
+    if (list.includes(reward.id)) return null;
+    list.push(reward.id);
+    return reward;
+  }
+  return null;
 }

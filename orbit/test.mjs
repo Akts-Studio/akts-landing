@@ -629,3 +629,24 @@ test("Shipyard requires a real operator and separate counterweights before launc
   await until(() => captain.state.game.done.length === 1);
   assert.ok(captain.state.game.launched[0]);
 });
+
+test("Wardrobe syncs new cosmetics, clears unknown pets and preserves them on reconnect", async (t) => {
+  const look = { color: "cherry", hat: "captain", back: "orbit", pet: "manta" };
+  const host = await join("", null, { style: look });
+  const crew = [host];
+  t.after(() => crew.forEach((p) => p.ws.close()));
+  const partner = await join(host.state.code);
+  crew.push(partner);
+  assert.deepEqual(partner.state.players[0].style, look);
+  partner.send({ act: "style", style: { ...look, pet: "unknown" } });
+  await until(() => host.state.players[1]?.style.hat === "captain");
+  assert.equal(host.state.players[1].style.pet, "none");
+  host.send({ act: "style", style: { ...look, pet: "dragon", hat: "sprout" } });
+  await until(() => partner.state.players[0].style.pet === "dragon");
+  const token = host.welcome.token;
+  host.ws.close();
+  await until(() => !partner.state.players[0].on);
+  const resumed = await join(host.state.code, token);
+  crew.push(resumed);
+  assert.equal(resumed.state.players[0].style.pet, "dragon");
+});

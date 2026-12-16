@@ -1,3 +1,4 @@
+import { finery } from "./finery.js";
 import { locationOf } from "./expedition.mjs";
 import { skyline, boardwalk } from "./archipelago.js";
 import * as T from "three";
@@ -752,7 +753,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     astroCollar.position.y = -0.18;
     hatAstro.add(astroBubble, astroCollar);
 
+    const extras = finery(head, body, g);
     const hats = {
+      ...extras.hat,
       goggles: goggleGroup,
       explorer: hatExplorer,
       crown: hatCrown,
@@ -881,6 +884,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
     }
 
     const backs = {
+      ...extras.back,
       pack: backPack,
       lantern: backLantern,
       star: backStar,
@@ -906,6 +910,8 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
       // Keep fox ears ALWAYS visible — fold them cutely outward under full-sized hats so zero baldness & zero clipping!
       const foldEars =
+        hatId === "cap" ||
+        hatId === "captain" ||
         hatId === "explorer" ||
         hatId === "wizard" ||
         hatId === "pirate" ||
@@ -928,12 +934,15 @@ export async function world(canvas, send, voice, action, platform = {}) {
         );
         eg.scale.setScalar(shrinkEars ? 0.72 : 1);
       }
+      for (const [k, model] of Object.entries(extras.pet))
+        model.visible = k === style?.pet;
       const backId = style?.back || "none";
       for (const [k, mesh] of Object.entries(backs)) {
         mesh.visible = k === backId;
       }
     }
     function animate(t, speed, dt, pos, extra = null) {
+      extras.animate(t, speed);
       const amp = voice.volume(id);
       const blinkCycle = (t + id * 1.7) % 4.6;
       const blinkScale =
@@ -1217,6 +1226,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       setGhostLook,
       setStyle,
       hats,
+      pets: extras.pet,
       backs,
     };
   }
@@ -2589,9 +2599,10 @@ export async function world(canvas, send, voice, action, platform = {}) {
         dt,
       );
       const tall = camera.aspect <= 1;
+      const short = !tall && innerHeight <= 530;
       rig.position.set(
-        tall ? 0 : -1.45 * wardrobeMix,
-        tall ? -0.32 * wardrobeMix : 0.1 * wardrobeMix,
+        tall ? 0 : (1.92 - 1.97 * camera.aspect) * wardrobeMix,
+        (tall ? -0.097 : short ? -0.42 : 0.04) * wardrobeMix,
         -1.18 * wardrobeMix,
       );
       rig.rotation.set(0, 0, 0);
@@ -2599,6 +2610,14 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const focusIdx = state ? state.me : 0;
       const focusAv = avatars[focusIdx];
       if (focusAv && focusAv.g.visible) {
+        if (wardrobeOpen) {
+          const fit = tall
+            ? Math.min(1.04, 1.065 / lobby.scale.x)
+            : short
+              ? 0.87
+              : 1.015;
+          focusAv.g.scale.setScalar(fit);
+        }
         const targetRot = wardrobeOpen
           ? (tall ? 0 : -0.44) + wardrobeSpin
           : state
@@ -3344,6 +3363,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
       const focusIdx = state ? state.me : 0;
       if (!active) avatars[focusIdx]?.setStyle(localPreviewStyle);
     },
+    faceSlot: (slot) => {
+      wardrobeSpin = slot === "back" ? Math.PI : slot === "pet" ? 0.24 : 0;
+    },
     setWardrobe: (open) => {
       wardrobeOpen = !!open;
       if (!wardrobeOpen) {
@@ -3354,9 +3376,9 @@ export async function world(canvas, send, voice, action, platform = {}) {
     },
     getThumbs: (() => {
       let cache = null;
-      return () => {
-        if (cache) return cache;
-        cache = {};
+      return (slot) => {
+        cache ??= {};
+        if (slot === "color" || cache[slot + ":loaded"]) return cache;
         if (typeof document === "undefined" || !r.readRenderTargetPixels)
           return cache;
         const size = 128;
@@ -3413,12 +3435,16 @@ export async function world(canvas, send, voice, action, platform = {}) {
           return c2d.toDataURL("image/png");
         };
         const av0 = avatars[0];
-        if (av0?.hats) {
+        if (slot === "hat" && av0?.hats) {
           for (const [k, grp] of Object.entries(av0.hats)) {
             cache["hat:" + k] = renderGroup(grp, false);
           }
         }
-        if (av0?.backs) {
+        if (slot === "pet")
+          for (const [k, grp] of Object.entries(av0.pets))
+            cache["pet:" + k] = renderGroup(grp, false);
+        cache[slot + ":loaded"] = true;
+        if (slot === "back" && av0?.backs) {
           for (const [k, grp] of Object.entries(av0.backs)) {
             cache["back:" + k] = renderGroup(grp, true);
           }

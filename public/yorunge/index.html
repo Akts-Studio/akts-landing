@@ -106,19 +106,20 @@
           <h2>Gardırop</h2>
           <div class="points-pill">⭐ <strong id="pointsTotal">0</strong></div>
         </div>
-        <p class="wardrobe-sub">Her bölüm +100 ⭐ · Denemek için tıkla, çıkmadan satın al</p>
+        <p class="wardrobe-sub">Bölümleri tamamlayarak yıldız kazan.</p>
         <div class="tabs wardrobe-tabs">
           <button type="button" data-wtab="color" class="active">Renkler</button>
           <button type="button" data-wtab="hat">Şapkalar</button>
           <button type="button" data-wtab="back">Sırt</button>
+          <button type="button" data-wtab="pet">Yoldaş</button>
         </div>
         <div id="wardrobeGrid" class="wardrobe-grid"></div>
-        <button type="button" id="closeWardrobe" class="wardrobe-exit">
-          Kaydet ve Çık
+        <button type="button" id="mixWardrobe" class="wardrobe-exit">
+          <i data-lucide="shuffle"></i> Rastgele kombin
         </button>
       </aside>
       <div id="wardrobeStage">
-        <div class="spin-hint">↔ Tilkiyi çevirmek için sürükle</div>
+        <div class="spin-hint">↔ Döndürmek için sürükle</div>
         <div id="wardrobeBar" class="paper">
           <div id="wardrobePreviewInfo">
             <strong id="previewName">Kıyafetini seç</strong>
@@ -126,7 +127,7 @@
           </div>
           <div class="wardrobe-bar-actions">
             <button type="button" id="buyBtn" class="primary" hidden>Satın Al</button>
-            <button type="button" id="wardrobeDone">Kaydet</button>
+            <button type="button" id="wardrobeDone">Bitti</button>
           </div>
         </div>
       </div>

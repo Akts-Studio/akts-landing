@@ -253,3 +253,52 @@ test("XR palm attachment, shield lift, movement and two-hand light arrow", () =>
   frame(100);
   assert.equal(hits, 2);
 });
+
+import { finery } from "./finery.js";
+import { catalog, validStyle } from "./cosmetics.mjs";
+test("Every cosmetic has a unique ID and new accessories share geometry, not animation state", () => {
+  const make = () => finery(new T.Group(), new T.Group(), new T.Group());
+  const a = make(),
+    b = make();
+  for (const [slot, items] of Object.entries(catalog)) {
+    assert.equal(new Set(items.map((o) => o.id)).size, items.length);
+    for (const o of items)
+      assert.equal(validStyle({ [slot]: o.id })[slot], o.id);
+  }
+  for (const slot of ["pet", "back", "hat"])
+    for (const [key, model] of Object.entries(a[slot])) {
+      assert.ok(catalog[slot].some((o) => o.id === key));
+      assert.notEqual(model, b[slot][key]);
+      assert.equal(
+        model.children.at(-1).geometry,
+        b[slot][key].children.at(-1).geometry,
+      );
+      model.visible = true;
+    }
+  a.animate(1, 3);
+  for (const { id } of catalog.pet.slice(1)) {
+    const pet = a.pet[id];
+    assert.ok(pet.position.y !== b.pet[id].position.y);
+    pet.updateMatrixWorld(true);
+    pet.traverse((o) =>
+      assert.ok(o.matrixWorld.elements.every(Number.isFinite)),
+    );
+  }
+});
+
+import { awardCosmetic } from "./cosmetics.mjs";
+test("Milestone cosmetics unlock once on their own stage, including single-map runs", () => {
+  const owned = { hat: [], back: [], pet: [], color: [] };
+  const get = (k) => owned[k];
+  assert.equal(awardCosmetic(0, get), null);
+  for (const [level, slot, id] of [
+    [26, "hat", "ember"],
+    [31, "back", "solar"],
+    [32, "pet", "wisp"],
+  ]) {
+    assert.equal(awardCosmetic(level, get).id, id);
+    assert.equal(awardCosmetic(level, get), null);
+    assert.deepEqual(owned[slot], [id]);
+    assert.notEqual(catalog[slot].find((x) => x.id === id).price, 0);
+  }
+});

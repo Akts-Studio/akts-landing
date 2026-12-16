@@ -24,12 +24,20 @@ import {
   ArrowDown,
   Zap,
   PackageMinus,
+  Shuffle,
   Sparkles,
 } from "lucide";
 import { world } from "./world.js";
 import { voice } from "./voice.js";
 import { maps, stages, stageFor, trace } from "./logic.mjs";
-import { OUTFIT_COLORS, HATS, BACKS } from "./cosmetics.mjs";
+import {
+  OUTFIT_COLORS,
+  HATS,
+  BACKS,
+  PETS,
+  catalog,
+  awardCosmetic,
+} from "./cosmetics.mjs";
 const $ = (id) => document.getElementById(id),
   dialog = $("dialog");
 createIcons({
@@ -53,6 +61,7 @@ createIcons({
     ArrowDown,
     Zap,
     PackageMinus,
+    Shuffle,
     Sparkles,
   },
 });
@@ -123,6 +132,8 @@ const defaultWardrobe = {
   points: 0,
   ownedColors: OUTFIT_COLORS.filter((c) => c.price === 0).map((c) => c.id),
   ownedHats: HATS.filter((h) => h.price === 0).map((h) => h.id),
+  ownedPets: PETS.filter((p) => p.price === 0).map((p) => p.id),
+  pet: "none",
   ownedBacks: BACKS.filter((b) => b.price === 0).map((b) => b.id),
   color: "aqua",
   hat: "goggles",
@@ -142,6 +153,13 @@ const wardrobe = (() => {
       ownedBacks: Array.isArray(saved.ownedBacks)
         ? [...new Set([...defaultWardrobe.ownedBacks, ...saved.ownedBacks])]
         : [...defaultWardrobe.ownedBacks],
+      ownedPets: [
+        ...new Set([
+          ...defaultWardrobe.ownedPets,
+          ...(Array.isArray(saved.ownedPets) ? saved.ownedPets : []),
+        ]),
+      ],
+      pet: saved.pet || "none",
       color: saved.color || defaultWardrobe.color,
       hat: saved.hat || defaultWardrobe.hat,
       back: saved.back || defaultWardrobe.back,
@@ -156,6 +174,7 @@ let wardrobeActive = false,
     color: wardrobe.color,
     hat: wardrobe.hat,
     back: wardrobe.back,
+    pet: wardrobe.pet,
   },
   focusedChoice = null;
 
@@ -165,9 +184,15 @@ function saveWardrobe() {
   $("pointsTotal").textContent = String(wardrobe.points);
 }
 function currentStyle() {
-  return { color: wardrobe.color, hat: wardrobe.hat, back: wardrobe.back };
+  return {
+    color: wardrobe.color,
+    hat: wardrobe.hat,
+    back: wardrobe.back,
+    pet: wardrobe.pet,
+  };
 }
 function ownedListFor(cat) {
+  if (cat === "pet") return wardrobe.ownedPets;
   return cat === "color"
     ? wardrobe.ownedColors
     : cat === "hat"
@@ -175,7 +200,7 @@ function ownedListFor(cat) {
       : wardrobe.ownedBacks;
 }
 function catalogFor(cat) {
-  return cat === "color" ? OUTFIT_COLORS : cat === "hat" ? HATS : BACKS;
+  return catalog[cat];
 }
 function isOwned(cat, id) {
   return ownedListFor(cat).includes(id);
@@ -192,6 +217,7 @@ function openWardrobe() {
   $("wardrobePage").hidden = false;
   view?.setPreviewStyle(previewStyle);
   view?.setWardrobe(true);
+  view?.faceSlot(wardrobeTab);
   renderWardrobe();
 }
 function closeWardrobe(syncToRoom = true) {
@@ -218,7 +244,7 @@ function updatePreviewBar() {
   if (focusedChoice && !isOwned(focusedChoice.cat, focusedChoice.item.id)) {
     unowned = focusedChoice;
   } else {
-    for (const cat of ["hat", "back", "color"]) {
+    for (const cat of ["hat", "back", "color", "pet"]) {
       if (!isOwned(cat, previewStyle[cat])) {
         const item = catalogFor(cat).find((x) => x.id === previewStyle[cat]);
         if (item) {
@@ -229,13 +255,23 @@ function updatePreviewBar() {
     }
   }
   if (unowned) {
+    if (unowned.item.unlock) {
+      buyBtn.hidden = true;
+      buyBtn.onclick = null;
+      nameEl.textContent = unowned.item.name;
+      noteEl.textContent =
+        unowned.item.unlock +
+        ". bölümde açılır · " +
+        maps[unowned.item.unlock - 1].name;
+      return;
+    }
     const canAfford = wardrobe.points >= unowned.item.price;
     nameEl.textContent = unowned.item.name;
     noteEl.textContent = canAfford
-      ? "Önizleme · Satın alınca kalıcı olarak giyilir"
-      : `Önizleme · ${unowned.item.price - wardrobe.points} ⭐ puan daha gerekli`;
+      ? "Önizleme · Alınca seçilir"
+      : `Önizleme · ${unowned.item.price - wardrobe.points} yıldız eksik`;
     buyBtn.hidden = false;
-    buyBtn.textContent = `Satın Al · ⭐ ${unowned.item.price}`;
+    buyBtn.textContent = `Al · ⭐ ${unowned.item.price}`;
     buyBtn.classList.toggle("locked-poor", !canAfford);
     buyBtn.onclick = () => {
       if (wardrobe.points < unowned.item.price) {
@@ -250,7 +286,7 @@ function updatePreviewBar() {
       previewStyle[unowned.cat] = unowned.item.id;
       saveWardrobe();
       audio.tone(900);
-      notice(`${unowned.item.name} satın alındı ve giyildi!`);
+      notice(`${unowned.item.name} koleksiyonuna eklendi!`);
       view?.setPreviewStyle(previewStyle);
       renderWardrobe();
     };
@@ -259,15 +295,15 @@ function updatePreviewBar() {
     const item =
       focusedChoice?.item ||
       catalogFor(wardrobeTab).find((x) => x.id === wardrobe[wardrobeTab]);
-    nameEl.textContent = item ? `${item.name} · Giyildi ✓` : "Kıyafetini seç";
-    noteEl.textContent = "Çıktığında kıyafetin kaydedilir";
+    nameEl.textContent = item ? `${item.name} · Seçili` : "Kıyafetini seç";
+    noteEl.textContent = "Bu cihazda kaydedildi";
   }
 }
 function renderWardrobe() {
   $("pointsBadge").textContent = String(wardrobe.points);
   $("pointsTotal").textContent = String(wardrobe.points);
   const items = catalogFor(wardrobeTab);
-  const thumbs = view?.getThumbs?.() || {};
+  const thumbs = view?.getThumbs?.(wardrobeTab) || {};
   $("wardrobeGrid").replaceChildren(
     ...items.map((item) => {
       const owned = isOwned(wardrobeTab, item.id);
@@ -295,12 +331,14 @@ function renderWardrobe() {
       }
       const tag =
         isEquipped && isPreview
-          ? "Giyildi ✓"
+          ? "Seçili"
           : isPreview && !owned
             ? "Önizleme"
             : owned
               ? "Açık"
-              : "⭐ " + item.price;
+              : item.unlock
+                ? item.unlock + ". bölüm"
+                : "⭐ " + item.price;
       b.innerHTML = `${media}<span>${item.name}</span><span class="swatch-price">${tag}</span>`;
       b.onclick = () => {
         previewStyle[wardrobeTab] = item.id;
@@ -324,6 +362,9 @@ const wTabs = [...document.querySelectorAll("[data-wtab]")];
 for (const wt of wTabs) {
   wt.onclick = () => {
     wardrobeTab = wt.dataset.wtab;
+    focusedChoice = null;
+    view?.faceSlot(wardrobeTab);
+    $("wardrobeGrid").scrollTop = 0;
     wTabs.forEach((b) => b.classList.toggle("active", b === wt));
     renderWardrobe();
   };
@@ -332,8 +373,23 @@ $("wardrobeBtn").onclick =
   $("homeWardrobe").onclick =
   $("lobbyWardrobe").onclick =
     openWardrobe;
-$("closeWardrobe").onclick = $("wardrobeDone").onclick = () =>
-  closeWardrobe(true);
+$("wardrobeDone").onclick = () => closeWardrobe(true);
+$("mixWardrobe").onclick = () => {
+  for (const slot of Object.keys(catalog)) {
+    const other = catalogFor(slot).filter(
+      (item) => isOwned(slot, item.id) && item.id !== wardrobe[slot],
+    );
+    if (other.length)
+      wardrobe[slot] = other[Math.floor(Math.random() * other.length)].id;
+  }
+  previewStyle = currentStyle();
+  focusedChoice = null;
+  saveWardrobe();
+  view?.setPreviewStyle(previewStyle);
+  view?.faceSlot(wardrobeTab);
+  audio.tone(710);
+  renderWardrobe();
+};
 saveWardrobe();
 const audio = voice(send, notice, prefs);
 function settings() {
@@ -793,9 +849,14 @@ function render(m) {
     }
   }
   if (m.event === "clear" && m.reward > 0 && previous?.rev !== m.rev) {
+    const bonus = awardCosmetic(previous?.level, ownedListFor);
     wardrobe.points += m.reward;
     saveWardrobe();
-    notice(`Bölüm tamamlandı! +${m.reward} Puan ⭐`);
+    notice(
+      bonus
+        ? `${bonus.name} açıldı! +${m.reward} ⭐`
+        : `Bölüm tamamlandı! +${m.reward} Puan ⭐`,
+    );
   }
   if (m.event)
     audio.tone(
