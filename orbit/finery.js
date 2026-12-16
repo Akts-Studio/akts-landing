@@ -449,6 +449,111 @@ function build() {
     );
   }
   face(puff, 0.052, 0.044, 0.112, 0.016);
+  const pilot = add(hat, "aviator"),
+    hide = 0x7e3926;
+  draw(pilot, "dome", hide, 0, -0.03, 0, 0.268, 0.195, 0.248);
+  draw(pilot, "egg", cream, 0, -0.033, 0, 0.279, 0.038, 0.26);
+  draw(pilot, "box", gold, 0, 0.044, 0.229, 0.068, 0.016, 0.016);
+  const kite = add(back, "kite"),
+    sail = node(kite, "sail", 0, 0.14, 0);
+  draw(sail, "gem", ink, 0, 0, 0, 0.44, 0.52, 0.078);
+  draw(sail, "gem", purple, 0, 0, -0.025, 0.417, 0.49, 0.08);
+  draw(sail, "gem", gold, 0, 0, -0.11, 0.08, 0.324, 0.03);
+  draw(sail, "gem", cream, 0, 0, -0.11, 0.274, 0.085, 0.03);
+  for (let j = 0; j < 3; j++) {
+    draw(sail, "box", ink, 0, -0.55 - 0.11 * j, 0, 0.008, 0.07, 0.01);
+    draw(
+      sail,
+      "gem",
+      j % 2 ? red : aqua,
+      0,
+      -0.59 - 0.11 * j,
+      0,
+      0.091,
+      0.042,
+      0.025,
+    );
+  }
+  const calf = add(pet, "calf"),
+    owl = add(pet, "owl");
+  draw(calf, "egg", blue, 0, 0, 0, 0.14, 0.124, 0.176);
+  draw(calf, "egg", cream, 0, -0.042, 0.02, 0.135, 0.087, 0.161);
+  face(calf, 0.069, 0.014, 0.147, 0.016);
+  draw(calf, "cone", gold, 0, 0.119, 0.058, 0.03, 0.071, 0.03, 0, 0.29);
+  draw(owl, "egg", hide, 0, 0, 0, 0.135, 0.15, 0.108);
+  draw(owl, "egg", cream, 0, -0.052, 0.068, 0.088, 0.078, 0.043);
+  for (const s of [-1, 1]) {
+    draw(pilot, "egg", hide, 0.238 * s, -0.071, 0, 0.04, 0.107, 0.08);
+    draw(pilot, "egg", gold, 0.094 * s, 0.047, 0.215, 0.092, 0.083, 0.037);
+    draw(pilot, "egg", ink, 0.094 * s, 0.047, 0.237, 0.077, 0.068, 0.032);
+    draw(pilot, "egg", aqua, 0.094 * s, 0.047, 0.247, 0.064, 0.055, 0.03);
+    draw(
+      pilot,
+      "egg",
+      cream,
+      0.094 * s - 0.022,
+      0.065,
+      0.274,
+      0.023,
+      0.01,
+      0.005,
+      0.5,
+    );
+    draw(
+      calf,
+      "egg",
+      blue,
+      s * 0.05,
+      0.043,
+      -0.158,
+      0.07,
+      0.023,
+      0.043,
+      0,
+      0,
+      0.47 * s,
+    );
+    draw(
+      node(calf, "wing" + s, 0.115 * s, -0.018, 0),
+      "egg",
+      aqua,
+      0.044 * s,
+      0,
+      0,
+      0.077,
+      0.024,
+      0.044,
+      -0.34 * s,
+    );
+    draw(
+      owl,
+      "cone",
+      hide,
+      0.091 * s,
+      0.117,
+      0,
+      0.046,
+      0.066,
+      0.052,
+      -s * 0.42,
+    );
+    draw(owl, "egg", gold, 0.06 * s, 0.044, 0.084, 0.061, 0.061, 0.026);
+    draw(owl, "egg", cream, 0.06 * s, 0.044, 0.094, 0.053, 0.052, 0.025);
+    draw(
+      node(owl, "wing" + s, 0.111 * s, 0, 0),
+      "egg",
+      0xab5a37,
+      0.032 * s,
+      -0.025,
+      0,
+      0.046,
+      0.085,
+      0.05,
+      0.52 * s,
+    );
+  }
+  face(owl, 0.056, 0.046, 0.119, 0.026);
+  draw(owl, "gem", gold, 0, -0.001, 0.12, 0.022, 0.029, 0.025);
   root.traverse(finish);
   return { hat, back, pet };
 }
@@ -488,6 +593,8 @@ export function finery(head, body, parent) {
   function animate(t, speed) {
     const { hat, back, pet } = slots;
     if (hat.sprout.visible) hat.sprout.rotation.z = 0.12 * Math.sin(t * 3);
+    if (back.kite.visible)
+      back.kite.getObjectByName("sail").rotation.z = 0.17 * Math.sin(t * 2);
     if (back.solar.visible)
       back.solar.getObjectByName("corona").rotation.z = t * 0.5;
     if (back.pinwheel.visible)
@@ -519,7 +626,14 @@ export function finery(head, body, parent) {
           m.getObjectByName("wing" + s).rotation.z =
             s *
             0.39 *
-            Math.sin(t * (m === pet.bee ? 29 : m === pet.manta ? 3 : 7));
+            Math.sin(
+              t *
+                (m === pet.bee
+                  ? 29
+                  : m === pet.manta || m === pet.calf
+                    ? 3
+                    : 7),
+            );
     }
   }
   return { ...slots, animate };

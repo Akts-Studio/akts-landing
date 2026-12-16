@@ -27,7 +27,9 @@ export function voyage(maps, start, pick) {
   choose(
     (m) =>
       m.gates ||
-      ["crane", "migration", "loom", "clock", "delivery"].includes(m.trial),
+      ["crane", "migration", "loom", "flight", "clock", "delivery"].includes(
+        m.trial,
+      ),
   );
   choose((m) => m.foe?.boss);
   return route;
@@ -49,7 +51,8 @@ export function chapter(room, level, maps) {
 export function stars(room, level, maps) {
   return room.route?.at(-1) === level ||
     maps[level].trial === "crane" ||
-    maps[level].trial === "loom"
+    maps[level].trial === "loom" ||
+    maps[level].trial === "flight"
     ? 250
     : 100;
 }

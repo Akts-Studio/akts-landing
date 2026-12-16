@@ -1,4 +1,5 @@
 import { chapter } from "./voyage.mjs";
+import { flightGuide } from "./flight.mjs";
 import { guidance } from "./migration.mjs";
 import { finery } from "./finery.js";
 import { locationOf } from "./expedition.mjs";
@@ -913,6 +914,7 @@ export async function world(canvas, send, voice, action, platform = {}) {
       }
       // Keep fox ears ALWAYS visible — fold them cutely outward under full-sized hats so zero baldness & zero clipping!
       const foldEars =
+        hatId === "aviator" ||
         hatId === "cap" ||
         hatId === "captain" ||
         hatId === "explorer" ||
@@ -3480,13 +3482,33 @@ export async function world(canvas, send, voice, action, platform = {}) {
     commit: (index) => commitUse(index),
     guide: () => {
       const map = stageFor(island, state?.game);
-      if (!active || map?.trial !== "migration" || state.game.open) return "";
+      if (
+        !active ||
+        !["migration", "flight"].includes(map?.trial) ||
+        state.game.open
+      )
+        return "";
       const members = state.players.filter((p) => p.on);
       if (members.length < state.game.size)
         return "Ekibin yeniden toplanmasını bekle.";
       camera.getWorldPosition(ikV1);
       const x = ikV1.x,
         z = ikV1.z;
+      if (map.trial === "flight") {
+        camera.getWorldDirection(ikV2);
+        return flightGuide(
+          map,
+          state.game,
+          members.map((p) => {
+            if (p.id === state.me) return [x, z];
+            const position = poses.get(p.id);
+            return position ? [position[0], position[2]] : null;
+          }),
+          members.findIndex((p) => p.id === state.me),
+          Math.atan2(-ikV2.x, -ikV2.z),
+          state.room.hints,
+        );
+      }
       const rank = members.filter((p) => {
         if (p.id === state.me) return false;
         const other = poses.get(p.id)?.[0] ?? spawn(p.id)[0];

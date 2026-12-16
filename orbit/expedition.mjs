@@ -1,3 +1,4 @@
+import { flight } from "./flight.mjs";
 import { loom } from "./loom.mjs";
 import { migration } from "./migration.mjs";
 // Puzzle definitions are shared by the relay and all rendering clients.
@@ -122,6 +123,13 @@ const chapters = [
     "Aranızdaki ışığı aynı renkteki yıldızdan geçirin. Bütün çizgiler yeşil olunca bir saniye durun.",
     [],
   ],
+  [
+    "Poyraz Postası",
+    "wind",
+    "flight",
+    "Birer raya geçin. Turuncu dümen, mavi irtifa. Hava gemisini halkadan geçirin.",
+    [],
+  ],
 ];
 const palette = [0xff7459, 0x61c9ff, 0xffda45, 0x5adc92, 0xbc8bff, 0xff78b5];
 export const newIslands = chapters.map(
@@ -138,6 +146,7 @@ export const newIslands = chapters.map(
 export function expedition(base, size, exit) {
   const m = { ...base, items: [] },
     k = m.trial;
+  if (k === "flight") return flight(base, size, exit);
   if (k === "loom") return loom(base, size, exit);
   if (k === "migration") return migration(base, size, exit);
   if (k === "crane") {
@@ -215,6 +224,12 @@ export function trialHint(m, s, id) {
     idx = m.route[s.done.length];
   if (needsDuel(m, s))
     return "Kalkan çözüldü. Sonraki mühür için çekirdeğe yaklaş.";
+  if (k === "flight")
+    return s.alignAt != null
+      ? "Rotayı koruyun!"
+      : s.size > 2
+        ? "Turuncu yön, mavi yükseklik. Ön raylarda rüzgârı dengeleyin."
+        : m.task;
   if (k === "loom" && s.alignAt != null)
     return "Çizgiler hizalandı. Kıpırdamayın!";
   if (k === "crane")

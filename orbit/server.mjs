@@ -1,4 +1,5 @@
 import { voyage, nextIsland, stars } from "./voyage.mjs";
+import { navigate } from "./flight.mjs";
 import { weave } from "./loom.mjs";
 import { tow } from "./migration.mjs";
 import { startFoe, strike, pulse, ward } from "./expedition.mjs";
@@ -619,8 +620,11 @@ wss.on("connection", (s) => {
       remaining.length >= 2 &&
       stageFor(r.level, r.game) &&
       remaining.every((q) => r.game.escaped.includes(q.id))
-    )
+    ) {
+      const reward = stars(r.room, r.level, maps);
       advance(r);
+      broadcast(r, "clear", { reward });
+    }
     if (p.quit) remove();
     else {
       broadcast(r);
@@ -643,8 +647,8 @@ setInterval(() => {
     const g = r.game;
     if (!stageFor(r.level, r.game) || !g || g.lost || g.open) continue;
     const map = stageFor(r.level, g);
-    if (map.trial === "loom") {
-      const event = weave(
+    if (map.trial === "loom" || map.trial === "flight") {
+      const event = (map.trial === "loom" ? weave : navigate)(
         map,
         g,
         online(r).filter((p) => !r.ghosts?.includes(p.id)),

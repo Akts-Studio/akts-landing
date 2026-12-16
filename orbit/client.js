@@ -889,6 +889,7 @@ function renderHearts(container, lives) {
 let currentSlot = 0;
 function renderHotbar(m) {
   const bar = $("hotbar");
+  bar.hidden = maps[m?.level]?.trial === "flight";
   const inv = m?.game?.inv?.[m?.me] || [];
   const carrying = m?.game?.carried?.[m?.me] != null;
   $("dropBtn").hidden = !carrying;
@@ -927,7 +928,7 @@ function countdown(m) {
 let previousTime = 0;
 setInterval(() => {
   if (!s || !maps[s.level]) return;
-  if (maps[s.level].trial === "migration" && !s.game.open) {
+  if (["migration", "flight"].includes(maps[s.level].trial) && !s.game.open) {
     const line = objective(s);
     if ($("mission").textContent !== line) {
       $("mission").textContent = line;
@@ -954,7 +955,9 @@ function lootSummary(m) {
         g.foe.max +
         (g.foe.hp <= barrier(map, g) ? " · Kalkan" : ""),
     );
-  if (map.trial === "loom")
+  if (map.trial === "flight")
+    parts.push("Kapı " + g.done.length + "/" + map.course.length);
+  else if (map.trial === "loom")
     parts.push("Desen " + Math.min(3, g.done.length / map.span + 1) + "/3");
   else if (map.trial)
     parts.push(
@@ -1031,7 +1034,8 @@ function objective(m) {
     if (g.done.length === map.items.length - 1)
       return "Kalkan düştü. Kılıç veya ışık okuyla çekirdeği vur.";
   }
-  if (map.trial === "migration") return view?.guide?.() || map.task;
+  if (["migration", "flight"].includes(map.trial))
+    return view?.guide?.() || map.task;
   if (map.trial) return trialHint(map, g, m.me);
   if (g.inv?.[m.me]?.length)
     return "Elindeki anahtarı geçit kapısındaki kilide götür.";

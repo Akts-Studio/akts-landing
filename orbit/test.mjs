@@ -41,6 +41,7 @@ async function join(code = "", token, options = {}) {
   ws.on("message", (raw) => {
     const m = JSON.parse(raw);
     p[m.kind] = m;
+    if (m.event === "clear") (p.rewards ??= []).push(m.reward);
     if (m.kind === "float" && p.state?.level === m.level)
       p.state.game.float = m.float;
   });
@@ -190,7 +191,12 @@ for (const [size, short] of [
             i,
           ]);
         const n = m.items.length - 1;
-        if (m.trial === "migration" || m.trial === "loom") return [];
+        if (
+          m.trial === "flight" ||
+          m.trial === "migration" ||
+          m.trial === "loom"
+        )
+          return [];
         if (m.trial === "crane") return m.route.map((i) => [1, i]);
         if (m.trial) {
           if (["sum", "delivery", "pairs"].includes(m.trial))
@@ -376,6 +382,18 @@ for (const [size, short] of [
           await sleep(25);
         }
         const stage = layouts[level];
+        if (stage.trial === "flight") {
+          for (const [j, target] of stage.course.entries()) {
+            stage.rails.forEach(([x, z], i) =>
+              team[i].send({
+                act: "pose",
+                level,
+                pos: [x + target[i], 1.58, z, 0, 0],
+              }),
+            );
+            await until(() => host.state.game.done.length > j);
+          }
+        }
         if (stage.trial === "loom") {
           for (const [j, row] of stage.layouts.entries()) {
             row.forEach(([x, z], i) =>
@@ -813,4 +831,90 @@ test("Migration pauses on disconnect, resumes with the same route and resizes on
   pose(a, -1.68);
   pose(b, 1.68);
   await until(() => a.state.game.float?.distance > 0.15);
+});
+
+for (const trial of ["flight", "loom"])
+  test(
+    "Rejoin " + trial + " cancels an interrupted lock and keeps the route",
+    async (t) => {
+      const level = maps.findIndex((m) => m.trial === trial);
+      const a = await join("", null, { limit: 4, start: level, short: true });
+      const crew = [a];
+      t.after(() => crew.forEach((p) => p.ws.close()));
+      const b = await join(a.state.code),
+        c = await join(a.state.code);
+      crew.push(b, c);
+      a.send({ act: "start" });
+      await until(() => a.state.level === level);
+      const late = await join(a.state.code);
+      crew.push(late);
+      assert.match(late.error.error, /başladı/);
+      const map = stageFor(level, a.state.game);
+      const positions =
+        map.layouts?.[0] ??
+        map.rails.map(([x, z], i) => [x + map.course[0][i], z]);
+      const place = (p, [x, z]) =>
+        p.send({ act: "pose", level, pos: [x, 1.6, z, 0, 0] });
+      positions.forEach((point, i) => place(crew[i], point));
+      await until(() => a.state.game.alignAt != null);
+      place(b, [0, 11]);
+      await until(() => a.state.game.alignAt == null);
+      place(b, positions[1]);
+      await until(() => a.state.game.alignAt != null);
+      c.ws.close();
+      await until(() => !a.state.players[2].on && a.state.game.alignAt == null);
+      await sleep(1150);
+      assert.equal(a.state.game.done.length, 0);
+      const d = await join(a.state.code, c.welcome.token);
+      crew.push(d);
+      assert.deepEqual(d.state.room.route, a.state.room.route);
+      place(d, positions[2]);
+      await until(() => a.state.game.done.length > 0);
+    },
+  );
+
+test("Airship pays the waiting crew once if the last explorer disconnects at the exit", async (t) => {
+  const level = maps.findIndex((m) => m.trial === "flight");
+  const a = await join("", null, { start: level, tour: false });
+  const crew = [a];
+  t.after(() => crew.forEach((p) => p.ws.close()));
+  crew.push(await join(a.state.code), await join(a.state.code));
+  a.send({ act: "start" });
+  await until(() => a.state.level === level);
+  const m = stageFor(level, a.state.game);
+  for (const [j, target] of m.course.entries()) {
+    m.rails.forEach(([x, z], i) =>
+      crew[i].send({ act: "pose", level, pos: [x + target[i], 1.58, z, 0, 0] }),
+    );
+    await until(() => a.state.game.done.length > j);
+  }
+  const { x, z } = m.items.at(-1);
+  for (const p of crew.slice(0, 2))
+    p.send({ act: "pose", level, pos: [x, 1.6, z, 0, 0] });
+  await until(() => a.state.game.escaped.length === 2);
+  crew[2].ws.close();
+  await until(() =>
+    crew.slice(0, 2).every((p) => p.state.level === maps.length),
+  );
+  for (const p of crew.slice(0, 2)) assert.deepEqual(p.rewards, [250]);
+});
+
+import { flightGuide } from "./flight.mjs";
+test("Flight guidance handles swapped roles and rotated cameras", () => {
+  const m = stageFor(
+    maps.findIndex((m) => m.trial === "flight"),
+    { size: 2 },
+  );
+  const g = initial(2),
+    points = [
+      [4, 6],
+      [-3, 6],
+    ];
+  assert.match(flightGuide(m, g, points, 0, 0, true), /^→ İrtifa/);
+  assert.match(flightGuide(m, g, points, 0, Math.PI, true), /^← İrtifa/);
+  assert.match(flightGuide(m, g, points, 1, 0, true), /^← Dümen/);
+  points[0] = [5, 6];
+  assert.match(flightGuide(m, g, points, 0, 0, true), /koru/);
+  points[1] = [4, 6];
+  assert.match(flightGuide(m, g, points, 1, 0, true), /Dümen rayına/);
 });

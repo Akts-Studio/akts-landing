@@ -95,7 +95,7 @@ test("GLB animation, controller poses and object interaction across all stages",
       const o = stageFor(i, { size }).items[0];
       cam.parent.position.set(o.x, 0, o.z);
       loop((ms += 60));
-      if (o.kind === "star") {
+      if (o.kind === "star" || o.kind === "sky") {
         assert.equal(view.getNear(), null);
       } else if (o.kind === "arch") {
         assert.ok(scene.getObjectByName("sky-calf")?.visible);
@@ -302,10 +302,13 @@ test("Milestone cosmetics unlock once on their own stage, including single-map r
     [26, "hat", "ember"],
     [31, "back", "solar"],
     [32, "pet", "wisp"],
+    [33, "pet", "calf"],
+    [34, "back", "kite"],
+    [35, "hat", "aviator"],
   ]) {
     assert.equal(awardCosmetic(level, get).id, id);
     assert.equal(awardCosmetic(level, get), null);
-    assert.deepEqual(owned[slot], [id]);
+    assert.equal(owned[slot].filter((x) => x === id).length, 1);
     assert.notEqual(catalog[slot].find((x) => x.id === id).price, 0);
   }
 });

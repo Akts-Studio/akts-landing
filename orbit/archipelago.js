@@ -1,3 +1,4 @@
+import { airship } from "./airship.js";
 import { constellations } from "./constellations.js";
 import { nursery } from "./whale.js";
 import { shipyard } from "./shipyard.js";
@@ -626,7 +627,8 @@ export function boardwalk(root, index, gate, game) {
     data.trial === "migration" ? nursery(root, data, helpers) : null;
   const loom =
     data.trial === "loom" ? constellations(root, data, helpers) : null;
-  if (data.trial && !crane && !whale && !loom) {
+  const ship = data.trial === "flight" ? airship(root, data, helpers) : null;
+  if (data.trial && !ship && !crane && !whale && !loom) {
     const border = group(root);
     const accent = data.items[index % (data.items.length - 1)].color;
     const radius = data.foe ? 4.1 : 5.7;
@@ -784,7 +786,7 @@ export function boardwalk(root, index, gate, game) {
       );
 
   for (const o of data.items) {
-    if (o.kind === "star") {
+    if (o.kind === "star" || o.kind === "sky") {
       dynamic.push(null);
       continue;
     }
@@ -1173,6 +1175,7 @@ export function boardwalk(root, index, gate, game) {
     guard?.(s, camera, clock);
     camera.getWorldPosition(carryTarget);
     whale?.(s, t, clock);
+    ship?.(s, poses, carryTarget, clock, t);
     loom?.(s, poses, carryTarget, clock, t);
     crane?.(s, poses, carryTarget, clock);
     supports.forEach((ring, k) => {

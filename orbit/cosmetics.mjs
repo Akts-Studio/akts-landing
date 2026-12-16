@@ -17,6 +17,9 @@ export const OUTFIT_COLORS = [
   { id: "pistachio", name: "Fıstık", price: 175, hex: "#86c744" },
   { id: "orchid", name: "Orkide", price: 225, hex: "#eb60ec" },
   { id: "cherry", name: "Vişne", price: 250, hex: "#af2854" },
+  { id: "lagoon", name: "Lagün", hex: "#018581", price: 0 },
+  { id: "apricot", name: "Kayısı", hex: "#ffc49d", price: 125 },
+  { id: "plum", name: "Mürdüm", hex: "#652853", price: 175 },
 ];
 
 export const HATS = [
@@ -36,6 +39,7 @@ export const HATS = [
   { id: "captain", name: "Denizci Beresi", price: 200 },
   { id: "ember", name: "Köz Tacı", unlock: 27 },
   { id: "stargazer", name: "Ay Tacı", price: 325 },
+  { id: "aviator", name: "Poyraz Pilotu", unlock: 36 },
 ];
 
 export const BACKS = [
@@ -50,6 +54,7 @@ export const BACKS = [
   { id: "butterfly", name: "Kelebek", price: 300 },
   { id: "solar", name: "Tutulma", unlock: 32 },
   { id: "orbit", name: "Gezegenler", price: 375 },
+  { id: "kite", name: "Kutup Uçurtması", unlock: 35 },
 ];
 
 export const PETS = [
@@ -60,6 +65,8 @@ export const PETS = [
   { id: "jelly", name: "Lümen", price: 300 },
   { id: "wisp", name: "Fenercik", unlock: 33 },
   { id: "dragon", name: "Kıvılcım", price: 450 },
+  { id: "calf", name: "Minik Mavi", unlock: 34 },
+  { id: "owl", name: "Uykucu", price: 225 },
 ];
 export const catalog = {
   color: OUTFIT_COLORS,

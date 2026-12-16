@@ -557,7 +557,7 @@ export function canReach(level, state, pos, o, i = -1) {
   return true;
 }
 export function usable(s, o, i, id) {
-  if (o.kind === "arch" || o.kind === "star") return false;
+  if (o.kind === "arch" || o.kind === "star" || o.kind === "sky") return false;
   if (o.kind === "exit") {
     if (s.inv?.[id]?.length) return true; // Bring keys to unlock colored padlocks on the gate!
     return s.open && !s.escaped.includes(id);
