@@ -1,433 +1,353 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Sparkles, Compass, ShoppingBag, Film, Mail, Workflow, ShieldCheck, Moon, Sun, Code2, Globe } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowDown, ArrowUpRight, Mail, Workflow, ShieldCheck, Moon, Sun, Globe, Code2 } from 'lucide-react'
 import { apps, people } from '@/data/site'
 import './studio-home.css'
 
-const UI_ACCENTS = [
-  { name: 'Çivit', hex: '#6366f1' },
-  { name: 'Gök', hex: '#0ea5e9' },
-  { name: 'Zümrüt', hex: '#10b981' },
-  { name: 'Mercan', hex: '#ff5b4a' },
-]
-
-function ContourHeroCanvas({ dark }: { dark: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-
-  useEffect(() => {
-    const cv = ref.current
-    if (!cv) return
-    const ctx = cv.getContext('2d')
-    if (!ctx) return
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-    let raf = 0
-    let t = 0
-    let w = 0
-    let h = 0
-
-    const resize = () => {
-      const r = cv.getBoundingClientRect()
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      w = r.width
-      h = r.height
-      cv.width = Math.max(1, Math.floor(w * dpr))
-      cv.height = Math.max(1, Math.floor(h * dpr))
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    }
-
-    resize()
-    window.addEventListener('resize', resize)
-
-    const draw = () => {
-      t += 0.008
-      ctx.clearRect(0, 0, w, h)
-      const lines = 11
-      for (let i = 0; i < lines; i++) {
-        const yBase = (h / (lines + 1)) * (i + 1)
-        ctx.beginPath()
-        for (let x = 0; x <= w; x += 18) {
-          const nx = x / Math.max(1, w)
-          const wave =
-            Math.sin(nx * 5.2 + t + i * 0.45) * 20 +
-            Math.cos(nx * 3.1 - t * 0.7 + i * 0.6) * 14
-          const y = yBase + wave
-          if (x === 0) ctx.moveTo(x, y)
-          else ctx.lineTo(x, y)
-        }
-        ctx.strokeStyle = dark
-          ? `rgba(255,255,255,${0.035 + (i % 3) * 0.014})`
-          : `rgba(15,23,42,${0.045 + (i % 3) * 0.016})`
-        ctx.lineWidth = 1.15
-        ctx.stroke()
-      }
-      if (!reduced) raf = requestAnimationFrame(draw)
-    }
-
-    draw()
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('resize', resize)
-    }
-  }, [dark])
-
-  return <canvas ref={ref} className="ah-hero-cv" aria-hidden="true" />
-}
+const UI_STYLES = [
+  { id: 'liquid', label: 'Sıvı cam' },
+  { id: 'minimal', label: 'Minimal' },
+  { id: 'sharp', label: 'Keskin' },
+] as const
 
 export function StudioHome() {
   const [dark, setDark] = useState(true)
-  const [uiAccent, setUiAccent] = useState(UI_ACCENTS[0].hex)
-  const [uiTab, setUiTab] = useState<'glass' | 'motion'>('glass')
-  const [orbitBoost, setOrbitBoost] = useState(false)
+  const [uiStyle, setUiStyle] = useState<(typeof UI_STYLES)[number]['id']>('liquid')
+  const [uiSwitch, setUiSwitch] = useState(true)
+  const founder = people[0]
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
   }, [dark])
 
-  const founder = people[0]
+  // Scroll-reveal observer for smooth entrance animations
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'))
+    if (!els.length) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            e.target.setAttribute('data-shown', 'true')
+            io.unobserve(e.target)
+          }
+        }
+      },
+      { threshold: 0.14 },
+    )
+    els.forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [])
 
   return (
-    <div className="ah-root" data-mode={dark ? 'dark' : 'light'}>
-      {/* Floating Liquid Glass Navbar */}
-      <header className="ah-nav-wrap">
-        <nav className="ah-nav" aria-label="Ana gezinme">
-          <a href="/" className="ah-brand">
-            <span className="ah-brand-dot" aria-hidden="true" />
+    <div className="ak-root" data-mode={dark ? 'dark' : 'light'}>
+      {/* Minimal floating header */}
+      <header className="ak-nav-wrap">
+        <nav className="ak-nav" aria-label="Ana gezinme">
+          <a href="/" className="ak-brand">
             <strong>Akts Studio</strong>
           </a>
-          <div className="ah-nav-links">
-            <a href="#vitrin">Vitrin</a>
+          <div className="ak-nav-links">
+            <a href="#projeler">Projeler</a>
             <a href="#uygulamalar">Uygulamalar</a>
             <a href="#servisler">Servisler</a>
-            <a href="#kurucu">Kurucu</a>
           </div>
-          <div className="ah-nav-actions">
-            <a href="https://ui.akts.tr" className="ah-nav-cta">
-              Akts UI <ArrowUpRight className="size-3.5" />
-            </a>
-            <button
-              type="button"
-              className="ah-theme-btn"
-              onClick={() => setDark((d) => !d)}
-              aria-label={dark ? 'Açık tema' : 'Koyu tema'}
-            >
-              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="ak-theme-btn"
+            onClick={() => setDark((d) => !d)}
+            aria-label={dark ? 'Açık tema' : 'Koyu tema'}
+          >
+            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </button>
         </nav>
       </header>
 
-      <main className="ah-main">
-        {/* Hero */}
-        <section className="ah-hero">
-          <ContourHeroCanvas dark={dark} />
-          <div className="ah-hero-inner">
-            <div className="ah-hero-pill">
-              <span className="ah-live-dot" />
-              <span>İstanbul · Bağımsız Yazılım Stüdyosu</span>
-            </div>
-            <h1>
-              Kendi dünyalarını kuran
-              <br />
-              <span>tasarım ve yazılım stüdyosu.</span>
-            </h1>
-            <p className="ah-hero-lead">
-              Sıvı cam arayüz sistemleri, Quest 3S için çok oyunculu WebXR dünyaları, sıfır komisyonlu
-              e-ticaret altyapısı ve kendi sunucularımızda çalışan mobil uygulamalar.
-            </p>
-            <div className="ah-hero-ctas">
-              <a href="https://ui.akts.tr" className="ah-btn-primary">
-                <Sparkles className="size-4" />
-                Akts Studio UI
-                <ArrowUpRight className="size-4" />
-              </a>
-              <a href="https://yorunge.akts.tr" className="ah-btn-ghost">
-                <Compass className="size-4" />
-                Yörünge’yi oyna
-                <ArrowUpRight className="size-4" />
-              </a>
-            </div>
-            <div className="ah-hero-stats">
-              <div><strong>250+</strong><span>UI bileşeni</span></div>
-              <div><strong>36</strong><span>WebXR adası</span></div>
-              <div><strong>30+</strong><span>Mağaza teması</span></div>
-              <div><strong>%100</strong><span>Kendi altyapısı</span></div>
-            </div>
-          </div>
-        </section>
+      {/* 1. Welcome Hero — Clean, calm, editorial */}
+      <section className="ak-welcome">
+        <div className="ak-welcome-inner">
+          <p className="ak-kicker">İSTANBUL · BAĞIMSIZ STÜDYO</p>
+          <h1>
+            Akts Studio<span>.</span>
+          </h1>
+          <p className="ak-lead">
+            Tasarım sistemleri, uçan adalarda çok oyunculu WebXR dünyaları, e-ticaret altyapısı
+            ve kendi sunucularımızda çalışan uygulamalar.
+          </p>
+          <a href="#projeler" className="ak-scroll-cue">
+            <span>Projeleri keşfet</span>
+            <ArrowDown className="size-4" />
+          </a>
+        </div>
+      </section>
 
-        {/* Flagship Worlds — Her ürün kendi görsel dilinde */}
-        <section id="vitrin" className="ah-sec">
-          <div className="ah-sec-head">
-            <span className="ah-kicker">01 · ÖNE ÇIKAN DÜNYALAR</span>
-            <h2>Her ürün kendi tasarım dilinde yaşar.</h2>
-          </div>
-
-          <div className="ah-bento">
-            {/* 1. AKTS STUDIO UI — Liquid Glass & Interactive Accent Playground */}
-            <article className="ah-card ah-card-ui" style={{ ['--ui-a' as string]: uiAccent }}>
-              <div className="ah-card-top">
-                <span className="ah-tag ah-tag-glass">
-                  <Sparkles className="size-3.5" />
-                  TASARIM SİSTEMİ
-                </span>
-                <a href="https://ui.akts.tr" className="ah-card-link">
-                  ui.akts.tr <ArrowUpRight className="size-4" />
+      {/* 2. Scroll-Driven Sticky Project Stack — Each project in its OWN authentic visual world */}
+      <section id="projeler" className="ak-stack-sec">
+        <div className="ak-stack">
+          {/* PROJECT 01 — AKTS STUDIO UI (Liquid Glass & Interactive Studio Style) */}
+          <article className="ak-stage ak-stage-ui" data-ui-style={uiStyle} data-reveal>
+            <div className="ak-stage-col">
+              <span className="ak-num">01 / TASARIM SİSTEMİ</span>
+              <h2>Akts Studio UI</h2>
+              <p>
+                250+ etkileşimli React, mobil ve 3B bileşen. Tek kaynaktan CSS, Swift, Dart ve Kotlin
+                tokenları, 120 fps yay fiziği ve ajan becerisi.
+              </p>
+              <div className="ak-stage-actions">
+                <a href="https://ui.akts.tr" className="ak-cta-ui">
+                  ui.akts.tr’yi aç <ArrowUpRight className="size-4" />
                 </a>
+                <span className="ak-meta-txt">Ücretsiz temel bileşenler · CLI</span>
               </div>
+            </div>
 
-              <div className="ah-ui-stage">
-                <div className="ah-ui-glass-demo">
-                  <div className="ah-ui-demo-head">
-                    <span className="ah-ui-orb" aria-hidden="true" />
-                    <div>
-                      <strong>Liquid Glass</strong>
-                      <span>120 fps GPU · CSS · Swift · Dart · Kotlin</span>
-                    </div>
+            <div className="ak-ui-canvas">
+              <div className="ak-ui-switcher" role="group" aria-label="Tarz seçimi">
+                {UI_STYLES.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={uiStyle === s.id}
+                    onClick={() => setUiStyle(s.id)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              <div className="ak-ui-specimen">
+                <div className="ak-ui-row">
+                  <div>
+                    <strong>Sıvı cam yüzeyi</strong>
+                    <span>--akts-ease-spring · 120 fps</span>
                   </div>
-                  <div className="ah-ui-demo-controls">
-                    <div className="ah-ui-swatches" role="group" aria-label="Tema rengi">
-                      {UI_ACCENTS.map((c) => (
-                        <button
-                          key={c.hex}
-                          type="button"
-                          style={{ background: c.hex }}
-                          aria-pressed={uiAccent === c.hex}
-                          onClick={() => setUiAccent(c.hex)}
-                          aria-label={c.name}
-                        />
-                      ))}
-                    </div>
-                    <div className="ah-ui-seg">
-                      <button type="button" aria-pressed={uiTab === 'glass'} onClick={() => setUiTab('glass')}>Sıvı cam</button>
-                      <button type="button" aria-pressed={uiTab === 'motion'} onClick={() => setUiTab('motion')}>Yay fiziği</button>
-                    </div>
-                  </div>
-                  <div className="ah-ui-demo-bar" data-mode={uiTab}>
+                  <button
+                    type="button"
+                    className="ak-ui-toggle"
+                    data-on={uiSwitch || undefined}
+                    onClick={() => setUiSwitch((v) => !v)}
+                    aria-label="Geçişi dene"
+                  >
                     <i />
-                  </div>
+                  </button>
+                </div>
+                <div className="ak-ui-pills">
+                  <span>Button</span>
+                  <span>VoiceOrb</span>
+                  <span>PinPad</span>
+                  <span>SparkMetric</span>
+                </div>
+                <div className="ak-ui-code">
+                  <code>npx shadcn@latest add https://ui.akts.tr/r/button.json</code>
                 </div>
               </div>
+            </div>
+          </article>
 
-              <div className="ah-card-copy">
-                <h3>Akts Studio UI</h3>
-                <p>
-                  250+ etkileşimli React, mobil ve 3B bileşen. Tek kaynaktan 5 platforma token çıktısı,
-                  CLI kurulumu ve yapay zekâ ajan becerisi.
-                </p>
-              </div>
-            </article>
+          {/* PROJECT 02 — YÖRÜNGE (Authentic Sunlit Sky Islands, Windmill, Cream Paper & Ink Outline) */}
+          <article className="ak-stage ak-stage-yorunge" data-reveal>
+            <div className="ak-yr-sky" aria-hidden="true">
+              <span className="ak-yr-sun" />
+              <span className="ak-yr-cloud ak-yr-cloud-1" />
+              <span className="ak-yr-cloud ak-yr-cloud-2" />
+            </div>
 
-            {/* 2. YÖRÜNGE — Deep Sky-Indigo WebXR Co-Op World */}
-            <article
-              className="ah-card ah-card-yorunge"
-              data-boost={orbitBoost || undefined}
-              onPointerEnter={() => setOrbitBoost(true)}
-              onPointerLeave={() => setOrbitBoost(false)}
-            >
-              <div className="ah-yr-stars" aria-hidden="true" />
-              <div className="ah-card-top">
-                <span className="ah-tag ah-tag-yr">
-                  <Compass className="size-3.5" />
-                  WEBXR CO-OP OYUN
-                </span>
-                <a href="https://yorunge.akts.tr" className="ah-card-link">
-                  yorunge.akts.tr <ArrowUpRight className="size-4" />
+            <div className="ak-stage-col ak-yr-paper">
+              <span className="ak-yr-badge">02 / WEBXR CO-OP MACERA</span>
+              <h2 className="ak-yr-title">Yörünge</h2>
+              <p>
+                Gün ışığında 36 uçan ada, dönen değirmenler, ışık kristali bulmacaları, muhafızlar ve
+                sesli sohbet. Quest 3S, PC ve mobilde 2–4 kişi birlikte.
+              </p>
+              <div className="ak-stage-actions">
+                <a href="https://yorunge.akts.tr" className="ak-cta-yr">
+                  Oyuna gir <ArrowUpRight className="size-4" />
                 </a>
+                <span className="ak-yr-chip">Quest 3S · PC · Mobil</span>
               </div>
+            </div>
 
-              <div className="ah-yr-stage" aria-hidden="true">
-                <div className="ah-yr-orbit ah-yr-orbit-1">
-                  <span className="ah-yr-sat ah-yr-sat-gold" />
-                </div>
-                <div className="ah-yr-orbit ah-yr-orbit-2">
-                  <span className="ah-yr-sat ah-yr-sat-cyan" />
-                </div>
-                <div className="ah-yr-island">
-                  <span className="ah-yr-crystal" />
-                </div>
-                <div className="ah-yr-pills">
-                  <span>Quest 3S</span>
-                  <span>PC</span>
-                  <span>Mobil</span>
-                  <span>2–4 Kişi</span>
-                </div>
-              </div>
+            <div className="ak-yr-scene" aria-hidden="true">
+              <svg viewBox="0 0 360 280" className="ak-yr-svg">
+                {/* Floating sky island */}
+                <g className="ak-yr-float">
+                  {/* Rock underside */}
+                  <path d="M90 175 L270 175 L240 228 L184 252 L126 226 Z" fill="#b48a60" stroke="#1c1917" strokeWidth="3.5" strokeLinejoin="round" />
+                  <path d="M126 226 L184 252 L212 204 L148 202 Z" fill="#9a724a" />
+                  {/* Lush meadow top */}
+                  <path d="M76 175 C76 154, 284 154, 284 175 C284 188, 76 188, 76 175 Z" fill="#34d399" stroke="#1c1917" strokeWidth="3.5" />
+                  {/* Windmill tower */}
+                  <path d="M160 162 L170 92 L196 92 L206 162 Z" fill="#fff8ea" stroke="#1c1917" strokeWidth="3.5" strokeLinejoin="round" />
+                  <path d="M164 94 C164 78, 202 78, 202 94 Z" fill="#f97316" stroke="#1c1917" strokeWidth="3.5" />
+                  {/* Rotating windmill sails */}
+                  <g className="ak-yr-blades">
+                    <rect x="179" y="38" width="8" height="106" rx="4" fill="#fff8ea" stroke="#1c1917" strokeWidth="3" />
+                    <rect x="130" y="87" width="106" height="8" rx="4" fill="#fff8ea" stroke="#1c1917" strokeWidth="3" />
+                    <circle cx="183" cy="91" r="8" fill="#fbbf24" stroke="#1c1917" strokeWidth="3" />
+                  </g>
+                  {/* Golden crystal */}
+                  <polygon points="242,130 254,148 242,166 230,148" fill="#fbbf24" stroke="#1c1917" strokeWidth="3" />
+                  {/* Small side islet */}
+                  <ellipse cx="64" cy="118" rx="22" ry="9" fill="#34d399" stroke="#1c1917" strokeWidth="3" />
+                  <path d="M46 121 L82 121 L64 140 Z" fill="#b48a60" stroke="#1c1917" strokeWidth="3" />
+                </g>
+              </svg>
+            </div>
+          </article>
 
-              <div className="ah-card-copy">
-                <h3>Yörünge</h3>
-                <p>
-                  36 gökyüzü adasında takım çalışması, ışık bulmacaları, muhafız savaşları, sesli sohbet
-                  ve yoldaş kozmetikleriyle tarayıcıda çalışan WebXR macerası.
-                </p>
-              </div>
-            </article>
-
-            {/* 3. PAKETSOFT — Bold Coral Commerce */}
-            <article className="ah-card ah-card-paketsoft">
-              <div className="ah-card-top">
-                <span className="ah-tag ah-tag-ps">
-                  <ShoppingBag className="size-3.5" />
-                  E-TİCARET PLATFORMU
-                </span>
-                <a href="https://paketsoft.com" className="ah-card-link ah-card-link-dark">
+          {/* PROJECT 03 — PAKETSOFT (Warm Editorial Stone & Coral Commerce) */}
+          <article className="ak-stage ak-stage-paketsoft" data-reveal>
+            <div className="ak-stage-col">
+              <span className="ak-num">03 / E-TİCARET PLATFORMU</span>
+              <h2>PaketSoft</h2>
+              <p>
+                İşletmelerin 30 hazır tema, canlı tasarım editörü ve 66+ ödeme, kargo, muhasebe
+                entegrasyonuyla sıfır komisyonlu mağaza açtığı altyapı.
+              </p>
+              <div className="ak-stage-actions">
+                <a href="https://paketsoft.com" className="ak-cta-ps">
                   paketsoft.com <ArrowUpRight className="size-4" />
                 </a>
+                <span className="ak-meta-txt">%0 komisyon · 66+ entegrasyon</span>
               </div>
+            </div>
 
-              <div className="ah-ps-visual" aria-hidden="true">
-                <div className="ah-ps-bars">
-                  <span style={{ height: '46%' }} />
-                  <span style={{ height: '68%' }} />
-                  <span style={{ height: '58%' }} />
-                  <span style={{ height: '86%' }} />
-                  <span style={{ height: '100%' }} />
-                </div>
-                <div className="ah-ps-metrics">
-                  <strong>%0</strong>
-                  <span>Satış komisyonu · 30 tema · 66+ entegrasyon</span>
-                </div>
+            <div className="ak-ps-card" aria-hidden="true">
+              <div className="ak-ps-top">
+                <span>Mağaza performansı</span>
+                <strong>%0 komisyon</strong>
               </div>
-
-              <div className="ah-card-copy">
-                <h3>PaketSoft</h3>
-                <p>
-                  İşletmelerin dakikalar içinde kendi mağazasını açtığı; görsel tema editörü, PayTR,
-                  kargo ve muhasebe entegrasyonlu yerli e-ticaret altyapısı.
-                </p>
+              <div className="ak-ps-chart">
+                {[42, 64, 54, 78, 92, 86, 100].map((h, i) => (
+                  <span key={i} style={{ height: `${h}%` }} />
+                ))}
               </div>
-            </article>
+              <div className="ak-ps-foot">
+                <span>PayTR · MNG · BizimHesap · Verimor</span>
+                <b>30 Tema</b>
+              </div>
+            </div>
+          </article>
 
-            {/* 4. BLANKREEL — Crisp Studio Video API */}
-            <article className="ah-card ah-card-blankreel">
-              <div className="ah-card-top">
-                <span className="ah-tag ah-tag-br">
-                  <Film className="size-3.5" />
-                  VİDEO API
-                </span>
-                <a href="https://blankreel.com" className="ah-card-link">
+          {/* PROJECT 04 — BLANKREEL (Crisp Monochrome Code-to-Video Studio) */}
+          <article className="ak-stage ak-stage-blankreel" data-reveal>
+            <div className="ak-stage-col">
+              <span className="ak-num">04 / VİDEO ÜRETİM API’Sİ</span>
+              <h2>BlankReel</h2>
+              <p>
+                Tek API çağrısıyla kodu ve veriyi TikTok, Shorts ve Reels için dikey videoya dönüştüren;
+                n8n, Make ve Zapier uyumlu render motoru.
+              </p>
+              <div className="ak-stage-actions">
+                <a href="https://blankreel.com" className="ak-cta-br">
                   blankreel.com <ArrowUpRight className="size-4" />
                 </a>
-              </div>
-
-              <div className="ah-br-timeline" aria-hidden="true">
-                <div className="ah-br-track">
-                  <span className="ah-br-clip" style={{ flex: 2 }}>SCENE 01</span>
-                  <span className="ah-br-clip is-hi" style={{ flex: 3 }}>VOICE + CAPTIONS</span>
-                  <span className="ah-br-clip" style={{ flex: 2 }}>9:16 EXPORT</span>
-                </div>
-                <code>POST /v1/render · n8n · Make · Zapier</code>
-              </div>
-
-              <div className="ah-card-copy">
-                <h3>BlankReel</h3>
-                <p>
-                  Kodu ve veriyi tek API çağrısıyla TikTok, Shorts ve Reels için dikey videoya dönüştüren
-                  otomatik üretim motoru.
-                </p>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        {/* Mobile Apps — Her uygulama kendi atmosferinde */}
-        <section id="uygulamalar" className="ah-sec">
-          <div className="ah-sec-head">
-            <span className="ah-kicker">02 · MOBİL UYGULAMALAR</span>
-            <h2>Cepte ve saatte her gün kullanılan uygulamalar.</h2>
-          </div>
-
-          <div className="ah-apps-grid">
-            {apps.map((app) => (
-              <a
-                key={app.name}
-                href={app.href}
-                className="ah-app-card"
-                style={{
-                  background: app.stage.bg,
-                  color: app.stage.fg,
-                  ['--app-glow' as string]: app.stage.glow,
-                }}
-              >
-                <div className="ah-app-top">
-                  <div className="ah-app-tags">
-                    {app.tags.map((t) => <span key={t}>{t}</span>)}
-                  </div>
-                  <ArrowUpRight className="size-4 ah-app-arr" />
-                </div>
-                <div className="ah-app-phone">
-                  <img src={app.shot} alt={`${app.name} ekran görüntüsü`} loading="lazy" />
-                </div>
-                <div className="ah-app-copy">
-                  <h3>{app.name}</h3>
-                  <strong>{app.tagline}</strong>
-                  <p>{app.desc}</p>
-                </div>
-              </a>
-            ))}
-          </div>
-        </section>
-
-        {/* Infrastructure & Services */}
-        <section id="servisler" className="ah-sec">
-          <div className="ah-sec-head">
-            <span className="ah-kicker">03 · SERVİSLER VE ALTYAPI</span>
-            <h2>Kendi sunucularımızda çalışan araçlar.</h2>
-          </div>
-
-          <div className="ah-srv-grid">
-            <a href="https://mail.akts.tr" className="ah-srv-card">
-              <span className="ah-srv-ic" style={{ color: '#3b82f6' }}><Mail className="size-5" /></span>
-              <div>
-                <strong>Aktaş Mail</strong>
-                <p>Passkey ile giriş yapan, kendi eğittiğimiz %97,1 doğruluklu ONNX Türkçe spam filtreli posta kutusu.</p>
-              </div>
-              <ArrowUpRight className="size-4 ah-srv-arr" />
-            </a>
-
-            <a href="https://n8n.akts.tr" className="ah-srv-card">
-              <span className="ah-srv-ic" style={{ color: '#ec4899' }}><Workflow className="size-5" /></span>
-              <div>
-                <strong>n8n Otomasyon</strong>
-                <p>Stüdyo içi veri akışları, yayın bildirimleri ve arka plan işleri için barındırılan otomasyon motoru.</p>
-              </div>
-              <ArrowUpRight className="size-4 ah-srv-arr" />
-            </a>
-
-            <a href="https://github.com/Akts-Studio/turkce-spam-modeli" className="ah-srv-card">
-              <span className="ah-srv-ic" style={{ color: '#10b981' }}><ShieldCheck className="size-5" /></span>
-              <div>
-                <strong>Türkçe Spam Modeli</strong>
-                <p>Türkçe e-posta trafiği için sıfırdan eğitilmiş açık kaynaklı ONNX sınıflandırma modeli.</p>
-              </div>
-              <ArrowUpRight className="size-4 ah-srv-arr" />
-            </a>
-          </div>
-        </section>
-
-        {/* Founder */}
-        <section id="kurucu" className="ah-sec ah-founder-sec">
-          <div className="ah-founder-card">
-            <div className="ah-founder-left">
-              <img src={founder.avatar} alt={founder.name} className="ah-founder-av" />
-              <div>
-                <span className="ah-kicker">KURUCU</span>
-                <h3>{founder.name}</h3>
-                <p>PaketSoft ve Akts Studio kurucusu · BlankReel geliştiricisi · İstanbul</p>
+                <span className="ak-meta-txt">9:16 Render · Otomasyon</span>
               </div>
             </div>
-            <div className="ah-founder-links">
-              <a href="https://eymen.akts.tr"><Globe className="size-4" /> eymen.akts.tr</a>
-              <a href="https://github.com/eymenaktas"><Code2 className="size-4" /> GitHub</a>
-              <a href="https://github.com/Akts-Studio"><Code2 className="size-4" /> Akts Studio</a>
-              <a href="mailto:eymen@akts.tr"><Mail className="size-4" /> eymen@akts.tr</a>
+
+            <div className="ak-br-stage" aria-hidden="true">
+              <div className="ak-br-code">
+                <span>POST /v1/render</span>
+                <pre>{`{\n  "format": "9:16",\n  "fps": 60,\n  "captions": true\n}`}</pre>
+              </div>
+              <div className="ak-br-bars">
+                <i style={{ width: '28%' }} />
+                <i className="is-hi" style={{ width: '44%' }} />
+                <i style={{ width: '24%' }} />
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      {/* 3. Mobile Apps — Real screenshots in each app's signature color */}
+      <section id="uygulamalar" className="ak-sec">
+        <div className="ak-sec-head" data-reveal>
+          <span className="ak-kicker">MOBİL UYGULAMALAR</span>
+          <h2>Her gün cepte ve saatte kullanılanlar.</h2>
+        </div>
+
+        <div className="ak-apps">
+          {apps.map((app) => (
+            <a
+              key={app.name}
+              href={app.href}
+              className="ak-app"
+              data-reveal
+              style={{ background: app.stage.bg, color: app.stage.fg }}
+            >
+              <div className="ak-app-head">
+                <div className="ak-app-tags">
+                  {app.tags.map((t) => <span key={t}>{t}</span>)}
+                </div>
+                <ArrowUpRight className="size-4" />
+              </div>
+              <div className="ak-app-shot">
+                <img src={app.shot} alt={`${app.name} ekran görüntüsü`} loading="lazy" />
+              </div>
+              <div className="ak-app-body">
+                <h3>{app.name}</h3>
+                <strong>{app.tagline}</strong>
+                <p>{app.desc}</p>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. Services & Founder */}
+      <section id="servisler" className="ak-sec">
+        <div className="ak-sec-head" data-reveal>
+          <span className="ak-kicker">ALTYAPI VE SERVİSLER</span>
+          <h2>Kendi sunucularımızda koşan araçlar.</h2>
+        </div>
+
+        <div className="ak-srvs" data-reveal>
+          <a href="https://mail.akts.tr" className="ak-srv">
+            <Mail className="size-5" />
+            <div>
+              <strong>Aktaş Mail</strong>
+              <p>Passkey ile giriş yapan, %97,1 ONNX Türkçe spam filtreli posta kutusu.</p>
+            </div>
+            <ArrowUpRight className="size-4" />
+          </a>
+          <a href="https://n8n.akts.tr" className="ak-srv">
+            <Workflow className="size-5" />
+            <div>
+              <strong>n8n</strong>
+              <p>Stüdyo içi iş akışları ve arka plan otomasyon sunucusu.</p>
+            </div>
+            <ArrowUpRight className="size-4" />
+          </a>
+          <a href="https://github.com/Akts-Studio/turkce-spam-modeli" className="ak-srv">
+            <ShieldCheck className="size-5" />
+            <div>
+              <strong>Türkçe Spam Modeli</strong>
+              <p>Türkçe e-posta trafiği için eğitilmiş açık kaynak ONNX modeli.</p>
+            </div>
+            <ArrowUpRight className="size-4" />
+          </a>
+        </div>
+
+        <div className="ak-founder" data-reveal>
+          <div className="ak-founder-who">
+            <img src={founder.avatar} alt={founder.name} />
+            <div>
+              <strong>{founder.name}</strong>
+              <span>PaketSoft & Akts Studio kurucusu · BlankReel geliştiricisi</span>
             </div>
           </div>
-        </section>
-      </main>
+          <div className="ak-founder-links">
+            <a href="https://eymen.akts.tr"><Globe className="size-3.5" /> eymen.akts.tr</a>
+            <a href="https://github.com/eymenaktas"><Code2 className="size-3.5" /> GitHub</a>
+            <a href="mailto:eymen@akts.tr"><Mail className="size-3.5" /> eymen@akts.tr</a>
+          </div>
+        </div>
+      </section>
 
-      <footer className="ah-footer">
+      <footer className="ak-footer">
         <span>© {new Date().getFullYear()} Akts Studio · İstanbul</span>
-        <div className="ah-footer-links">
+        <div>
           <a href="https://ui.akts.tr">Akts UI</a>
           <a href="https://yorunge.akts.tr">Yörünge</a>
           <a href="https://paketsoft.com">PaketSoft</a>
