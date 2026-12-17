@@ -8,4 +8,4 @@ Bu depo yalnızca GitHub Actions'ın üretip doğruladığı `sunucu/yorunge.zip
 3. Bu depoda `npm run build` çalıştırıp `dist/yorunge` ile oyunun doğrulanmış derlemesini karşılaştırın.
 4. Paketi main üzerinden yayımlayın. Sunucu kodu değiştiyse açık odaları kesmeden yeni sürüme geçin. HTTPS ve WebSocket bağlantılarını doğrulayın.
 
-[4337792 paketi](https://github.com/Akts-Studio/yorunge/releases/tag/game-4337792fef54-1)
+[1c1c79d paketi](https://github.com/Akts-Studio/yorunge/releases/tag/game-1c1c79d70295-1)
