@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="dark">
+<html lang="tr" data-theme="akts">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -10,18 +10,16 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/favicon.svg" />
 <script>
-/* index.html ile AYNI betik. Tema React'ten önce yazılmazsa sayfa bir
-   kare koyu açılıp açık temaya atlıyor (FOUC). */
+/* Tema React yüklenmeden ÖNCE yazılıyor; yoksa sayfa bir kare yanlış
+   temada açılıp atlıyor (FOUC). Seçim yoksa sistem teması izlenir.
+   src/lib/theme.ts aynı anahtarı ('akts-theme') okuyup devralıyor. */
 (function () {
-  try {
-    var t = localStorage.getItem('akts-theme');
-    if (t !== 'dark' && t !== 'light') {
-      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    }
-    document.documentElement.setAttribute('data-theme', t);
-    document.querySelector('meta[name="theme-color"]')
-      .setAttribute('content', t === 'dark' ? '#0a0a0a' : '#fbfbfd');
-  } catch (e) {}
+  var d = document.documentElement, t = null;
+  try { t = localStorage.getItem('akts-theme'); } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  if (t === 'dark') d.classList.add('dark');
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', t === 'dark' ? '#0a0a0a' : '#fbfbfd');
 })();
 </script>
 </head>

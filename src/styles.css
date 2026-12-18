@@ -1,0 +1,193 @@
+@import "tailwindcss";
+@import "./registry/akts/akts.css";
+
+/* akts ui: koyu tema <html class="dark">, varsayılan tema data-theme="akts". */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind yardımcıları doğrudan akts token'larını okusun: bg-bg, text-dim,
+   border-hairline… Burada yeni renk YOK, yalnız takma ad. */
+@theme inline {
+  --font-sans: var(--akts-font-sans);
+  --font-mono: var(--akts-font-mono);
+  --color-bg: var(--akts-bg);
+  --color-fg: var(--akts-fg);
+  --color-card: var(--akts-card);
+  --color-muted: var(--akts-muted);
+  --color-muted-fg: var(--akts-muted-fg);
+  --color-dim: var(--akts-dim);
+  --color-border: var(--akts-border);
+  --color-hairline: var(--akts-hairline);
+  --color-hairline-hi: var(--akts-hairline-hi);
+  --color-accent: var(--akts-accent);
+  --color-success: var(--akts-success);
+  --ease-out: var(--akts-ease-out);
+  --ease-spring: var(--akts-ease-spring);
+  --radius-akts: var(--akts-radius-rounded);
+}
+
+/* Servis/uygulama kimlik renkleri. Bir kart bunu yalnız kendi içinde
+   --brand olarak bağlar; adı bilerek --accent değil. İki temada ayrı
+   değer: açık zeminde koyu, koyu zeminde açık ton. */
+:root {
+  --c-mailapp: #1a73e8;
+  --c-n8n: #d43a60;
+  --c-portfolyo: #c8281c;
+  --c-mail: #0d9d63;
+  --c-github: #24292f;
+  --c-ezan: #0e7f5f;
+  --c-study: #3a9a5e;
+  --c-fit: #bb2a2a;
+  --c-blankreel: #18181b;
+  --c-yorunge: #1f8fc4;
+}
+.dark {
+  --c-mailapp: #4d90ff;
+  --c-n8n: #ea4b71;
+  --c-portfolyo: #ff5b4a;
+  --c-mail: #26c281;
+  --c-github: #d8d8de;
+  --c-ezan: #4fd1a5;
+  --c-study: #5cc986;
+  --c-fit: #ff5b4a;
+  --c-blankreel: #e4e4e7;
+  --c-yorunge: #60c5f1;
+}
+
+/* Temel öğe stilleri katmanda: Tailwind yardımcıları (leading-, tracking-…) bunları ezebilsin. */
+@layer base {
+html {
+  background: var(--akts-bg);
+  color: var(--akts-fg);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 88px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--akts-font-sans);
+  font-size: 17px;
+  line-height: 1.6;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+h1, h2, h3 { letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
+p { text-wrap: pretty; }
+::selection { background: color-mix(in oklab, var(--akts-accent) 28%, transparent); }
+
+:focus-visible { outline: 2px solid var(--akts-ring); outline-offset: 3px; }
+}
+
+/* Klavye kullanıcıları için "İçeriğe geç" bağlantısı. */
+.skip-link {
+  position: fixed; left: 12px; top: 12px; z-index: 100;
+  padding: 8px 14px; border-radius: var(--akts-radius-pill);
+  background: var(--akts-primary); color: var(--akts-primary-fg);
+  font-size: 14px; font-weight: 600;
+  transform: translateY(-160%);
+}
+.skip-link:focus-visible { transform: none; }
+
+/* Bölüm başlığındaki küçük üst satır. */
+.eyebrow {
+  font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--akts-dim);
+}
+
+/* ── Sayfanın tek "anı": hero'nun arkasındaki aurora ───────────────────
+   akts ui aurora-background, renkleri site vurgusundan (tek accent) ve
+   ön plan renginden türetiliyor: mavi/mor varsayılan palet burada yok.
+   Altta maskeyle sönüyor ki bölüm sınırı görünmesin. */
+.hero-aurora.akts-aurora {
+  position: absolute; inset: 0; min-height: 0;
+  border: 0; border-radius: 0; background: transparent;
+  --au-a: var(--akts-accent);
+  --au-b: color-mix(in oklab, var(--akts-accent) 45%, var(--akts-bg));
+  --au-c: color-mix(in oklab, var(--akts-fg) 22%, var(--akts-bg));
+  --au-op: 0.22;
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent 92%);
+  pointer-events: none;
+}
+.dark .hero-aurora.akts-aurora { --au-op: 0.24; }
+
+/* Giriş: yalnız hero öğeleri, 0.4 s, sitenin ease-out eğrisi. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.4s var(--akts-ease-out) both; animation-delay: var(--d, 0s); }
+
+/* Navbar: kaydırınca biraz daha belirgin zemin (yalnız data-scrolled). */
+.nav-pill { transition: box-shadow 0.25s var(--akts-ease-out), background-color 0.25s var(--akts-ease-out); }
+.nav-pill[data-scrolled] { box-shadow: 0 10px 30px -16px rgb(0 0 0 / 0.35); }
+
+/* Bağlantı kartı: tüm kart tıklanır, ok hover'da hafif kayar. */
+.link-card { color: inherit; text-decoration: none; }
+.link-card .go { transition: transform 0.25s var(--akts-ease-spring), color 0.2s var(--akts-ease-out); }
+.link-card:focus-visible { outline: 2px solid var(--akts-ring); outline-offset: 3px; border-radius: calc(var(--akts-radius-rounded) * 1.4); }
+@media (hover: hover) and (pointer: fine) {
+  .link-card:hover .go { transform: translate(2px, -2px); color: var(--akts-fg); }
+}
+
+/* Uygulama vitrini: telefonun durduğu panel, uygulamanın kendi renginde. */
+.app-stage {
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in oklab, var(--brand) 22%, transparent), transparent 70%),
+    color-mix(in oklab, var(--brand) 6%, var(--akts-card));
+  border: 1px solid color-mix(in oklab, var(--brand) 22%, var(--akts-hairline));
+  transition: background-color 0.3s var(--akts-ease-out), border-color 0.3s var(--akts-ease-out);
+}
+.app-shot { animation: shot-in 0.4s var(--akts-ease-out) both; }
+@keyframes shot-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+.app-copy { animation: rise 0.4s var(--akts-ease-out) both; }
+
+/* Bento içindeki Akts UI önizlemesi: gerçek bileşenler, küçük ölçek. */
+.ui-preview { background-image: radial-gradient(circle at 1px 1px, var(--akts-hairline) 1px, transparent 0); background-size: 18px 18px; }
+
+/* Yörünge değirmeni yalnız kartın üstüne gelince döner (sayfanın anı aurora). */
+@keyframes spin { to { transform: rotate(360deg); } }
+.yr-spin { transform-box: fill-box; transform-origin: center; }
+@media (hover: hover) and (pointer: fine) {
+  .yr-card:hover .yr-spin { animation: spin 6s linear infinite; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .app-shot, .app-copy, .yr-card .yr-spin, .akts-aurora-blob { animation: none !important; }
+  .nav-pill, .link-card .go, .app-stage { transition: none !important; }
+}
+
+/* Servis kartının kenar parıltısı servisin kendi renginde (yalnız hover). */
+.link-card .akts-surface-edge .akts-fx-layer {
+  background: radial-gradient(260px circle at var(--mx, -400px) var(--my, -400px), var(--brand, var(--akts-fg)), transparent 70%);
+}
+
+/* Öne çıkanlar bento'su. akts.css katmansız yüklendiği için bu
+   ayarlar Tailwind yardımcısı değil, düz CSS (yoksa ezilirler). */
+.featured .akts-bento { gap: 16px; }
+@media (min-width: 640px) and (max-width: 899.98px) {
+  .featured .akts-bento { grid-template-columns: minmax(0, 1fr); }
+}
+.featured .akts-bento-card { border-radius: calc(var(--akts-radius-rounded) * 1.4); padding: 20px; gap: 0; }
+@media (min-width: 640px) { .featured .akts-bento-card { padding: 24px; } }
+.featured .akts-bento-visual { padding-bottom: 22px; }
+.featured .akts-bento-body { gap: 8px; }
+.featured .akts-bento-title { font-size: 22px; letter-spacing: -0.025em; line-height: 1.2; }
+.featured .akts-bento-desc { font-size: 15px; line-height: 1.6; }
+
+/* Uygulama telefonu biraz daha dar, panelde nefes alsın. */
+.app-phone.akts-dev-stage[data-device="android"] .akts-dev-chassis { width: min(100%, 272px); }
+
+/* ⌘K paleti animasyonsuz açılıp kapanır: klavye kısayoluyla günde çok
+   kez yapılan bir eylem (akts-design §5). Ayrıca akts.css'in perde
+   geçişi (backdrop-filter + overlay allow-discrete) headless Chromium'da
+   palet kapandıktan sonra sayfanın yeniden çizilmesini durduruyordu. */
+.akts-command.akts-dialog, .akts-command.akts-dialog::backdrop { transition: none; }
+
+/* Hero ekran dışındayken aurora durur (Hero.tsx). */
+.hero[data-paused] .akts-aurora-blob { animation-play-state: paused; }

@@ -171,3 +171,35 @@ export type Upcoming = {
 }
 
 export const upcoming: Upcoming[] = []
+
+/** Ana sayfanın en üstündeki iki öne çıkan iş. */
+export type Featured = {
+  id: 'akts-ui' | 'yorunge'
+  name: string
+  kicker: string
+  desc: string
+  href: string
+  cta: string
+  meta: string
+}
+
+export const featured: Featured[] = [
+  {
+    id: 'akts-ui',
+    name: 'Akts Studio UI',
+    kicker: 'Tasarım sistemi',
+    desc: '250+ etkileşimli bileşen, ortak tasarım tokenları ve 120 fps yay fiziği. Bu sayfa da onunla yapıldı.',
+    href: 'https://ui.akts.tr',
+    cta: 'ui.akts.tr’yi aç',
+    meta: 'CSS · TS · Swift · Dart · Kotlin',
+  },
+  {
+    id: 'yorunge',
+    name: 'Yörünge',
+    kicker: 'WebXR co-op macera · 36 ada',
+    desc: 'Gün ışığında uçan adalar, dönen değirmenler, ışık kristali bulmacaları, muhafızlar ve sesli sohbet. Quest 3S, PC ve mobilde 2–4 kişi birlikte.',
+    href: 'https://yorunge.akts.tr',
+    cta: 'Oyuna gir',
+    meta: 'Quest 3S · PC · Mobil',
+  },
+]
