@@ -10,8 +10,9 @@ akts.tr'nin landing sayfası. Eymen'in kişisel portfolyo sitesi; kasadaki
 
 ## Yığın
 
-React 19 + TypeScript + Vite 8 + Tailwind 3 + shadcn/ui (Radix Slot, CVA).
-WebGL efektleri için `ogl`. İkonlar `lucide-react`.
+React 19 + TypeScript + Vite 8 + Tailwind 4 (`@tailwindcss/vite`) + akts ui
+(`src/registry/akts`, `scripts/akts-ui.mjs` ile kopyalanır, elle düzenlenmez).
+İkonlar `lucide-react`.
 
 Sayfanın React dışında kalan parçaları: `gizlilik.html`, `404.html`,
 `logolar/` (logo jeneratörü).

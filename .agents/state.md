@@ -1,6 +1,11 @@
 # Durum — akts-landing
 
-Güncelleme: 2026-12-12 | Son araç: claude
+Güncelleme: 2026-12-18 | Son araç: claude
+
+## 2026-12-18 — akts ui ile baştan (DAL `akts-ui`, CANLI DEĞİL, claude)
+
+Eski "Ocean" tasarımı (main 9a072b0) yerine sıfırdan: Tailwind 4 + akts ui. shadcn, tailwind.config, postcss, components.json ve eski bileşenler silindi. Bölümler: Hero (tek efekt: aurora-background, ekran dışında durur), Öne çıkanlar (bento: Akts UI canlı önizleme + Yörünge), Uygulamalar (segmented + device-mockup, --brand yalnız kendi sahnesinde), Servisler (card edge + "Canlı" rozet), İletişim (avatar, copy-button). ⌘K akts ui command; tema anında, sistem + localStorage 'akts-theme'. Yükleme ekranı (#boot) kaldırıldı. İçerik site.ts/legal.ts'te aynı; public/, sunucu/, iş akışları dokunulmadı. main'e birleştirme Eymen'in onayını bekliyor.
+Tuzak: akts.css katmansız → Tailwind sınıfları akts sınıflarını ezemez, styles.css'te düz CSS yaz. Headless Chromium'da dialog backdrop geçişi ve animasyonlu aurora ekran görüntüsünü asabiliyor (sitede palette geçişi kapalı).
 
 ## 2026-12-12 — yeniden tasarım (DAL `yeniden-tasarim`, CANLI DEĞİL, claude)
 

@@ -5,25 +5,23 @@ siteleri ve servisleri tek yerde listeler.
 
 ## Yapı
 
-Vite + React + TypeScript + Tailwind, shadcn/ui kurulumu hazır.
-(2026-08-26'ya kadar tek dosya, gömülü CSS'li düz HTML'di; eski hâli
-`git show 815516a:index.html` ile açılır.)
+Vite + React + TypeScript + Tailwind 4 + **akts ui** (Akts Studio'nun
+kendi bileşen kütüphanesi, ui.akts.tr). Üç sayfa: `index.html`,
+`gizlilik.html`, `404.html`.
 
 ```
 index.html          Vite girişi — tema, FOUC'u önlemek için burada yazılıyor
 src/
-  App.tsx           sayfa düzeni
-  index.css         tasarım token'ları (shadcn biçiminde) + özel sınıflar
-  data/site.ts      SAYFANIN TÜM İÇERİĞİ — servisler ve kişiler
-  components/
-    Aurora.tsx      üstteki renk sisi (blur'lu gradient, WebGL yok)
-    GlowCard.tsx    imleci takip eden kenar parıltısı
-    Logos.tsx       SVG logo tanımları (<defs> + <use>)
-    ServiceCard.tsx servis kartı — normal ve "öne çıkan" geniş biçim
-    LinkRow.tsx     kişi bölümlerindeki bağlantı satırı
-    PersonSection.tsx
-    ThemeToggle.tsx
-    ui/             shadcn/ui bileşenleri
+  App.tsx           ana sayfa düzeni
+  styles.css        Tailwind + akts.css, servis renkleri (--c-*), siteye özel sınıflar
+  data/site.ts      SAYFANIN TÜM İÇERİĞİ — öne çıkanlar, uygulamalar, servisler, kişi
+  data/legal.ts     gizlilik metni
+  sections/         Hero, Featured, Apps, Services, Contact
+  components/       Shell, Navbar, Footer, QuickSearch (⌘K), ThemeToggle, Logos, Marks
+  pages/            Gizlilik, NotFound
+  lib/theme.ts      tema (sistem + localStorage 'akts-theme', anında geçiş)
+  registry/akts/    akts ui'den kopyalanan bileşenler — ELLE DÜZENLEME
+scripts/akts-ui.mjs akts ui bileşenlerini kopyalar, akts.css'i kırpar
 ```
 
 ## Geliştirme
@@ -33,39 +31,38 @@ npm install
 npm run dev
 ```
 
-## Yeni kişi / servis ekleme
+## Yeni uygulama / servis ekleme
 
-`src/index.html` kopyalanacak blok yok — **`src/data/site.ts`** içindeki
-`people` ya da `services` dizisine bir nesne ekle. Animasyon gecikmeleri
-ve düzen kendiliğinden hesaplanıyor.
+**`src/data/site.ts`** içindeki `apps`, `services` ya da `featured`
+dizisine bir nesne ekle. Yeni logo gerekiyorsa `logolar/` üretecini
+kullan, sonra `src/components/Logos.tsx` içindeki `<defs>` bloğuna
+`<g id="i-...">` ekle ve adını `LogoName` tipine yaz.
 
-Yeni bir logo gerekiyorsa `src/components/Logos.tsx` içindeki `<defs>`
-bloğuna bir `<g id="i-...">` ekle ve adını `LogoName` tipine yaz.
+## Bileşen kaynağı: akts ui
 
-## Bileşen kaynağı: 21st.dev
-
-Proje shadcn/ui kurallarına göre kuruldu, `components.json` yerinde.
-[21st.dev](https://21st.dev) bileşenleri doğrudan kurulabilir:
+Bileşenler `src/registry/akts/` altına kopyalanıyor (kaynak commit
+`SOURCE.json`'da). Yeni bileşen ya da güncelleme:
 
 ```bash
-npx shadcn@latest add "https://21st.dev/r/<kullanıcı>/<bileşen>"
+node scripts/akts-ui.mjs ../ui <bileşen-adları>   # ekle
+node scripts/akts-ui.mjs ../ui                    # yalnız akts.css'i yeniden kırp
 ```
 
-> 21st.dev kayıt defteri **hesap istiyor** — giriş yapılmadan kod
-> indirilemiyor (`{"error":"Authentication required"}`). Ücretsiz hesap
-> açıp giriş yaptıktan sonra komut çalışıyor.
+Betik `src/` altında geçen `akts-*` sınıflarını tarayıp akts.css'i
+kırpıyor; yeni sınıf kullandıktan sonra yeniden çalıştır.
 
 ## Tasarım kararları
 
 - Taban monokrom; renk yalnızca servis kartlarının/satırlarının
   accent'inde. Bu accent CSS'te **`--brand`** adını taşıyor, `--accent`
-  değil — `--accent` shadcn/ui'nin kendi token'ı, çakışsaydı içine
-  konan her shadcn bileşeni sessizce yanlış renk alırdı.
+  değil — `--accent` başka kütüphanelerin token'ıyla çakışır.
 - Koyu/açık tema; `prefers-color-scheme` + elle geçiş (localStorage).
   **Tema geçişinde animasyon yok** — gövde rengi yumuşak geçerken kart
   zeminleri anında değiştiği için yazılar yarım saniye kayboluyordu.
-- Aktaş Mail "öne çıkan": satırın tamamını kaplayan geniş kart,
-  etrafında yavaş nefes alan bir hâle (7 sn).
+- Sayfanın tek efekt anı hero'nun arkasındaki aurora (akts ui
+  `aurora-background`); ekran dışındayken duruyor.
+- akts.css katmansız yükleniyor, Tailwind sınıflarını yener: akts
+  sınıflarının ezilmesi `styles.css`'te düz CSS ile yapılıyor.
 - `--dim` rengi ölçülerek seçildi: açık temada 4.5:1, koyuda 4.9:1.
   Önceki değerler 2.7:1 ve 3.1:1'di.
 - `prefers-reduced-motion` tüm animasyonları kapatıyor.
