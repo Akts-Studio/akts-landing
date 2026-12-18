@@ -1,46 +1,41 @@
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { BentoCard, BentoGrid } from '@/registry/akts/bento-grid/bento-grid'
-import { Badge } from '@/registry/akts/badge/badge'
-import { Button, type Effect } from '@/registry/akts/button/button'
-import { CopyButton } from '@/registry/akts/copy-button/copy-button'
-import { Segmented } from '@/registry/akts/segmented/segmented'
+import { Button } from '@/registry/akts/button/button'
 import { featured } from '@/data/site'
 import { AktsUiMark, YorungeArt, YorungeMark } from '@/components/Marks'
 import { SectionHead } from '@/components/SectionHead'
 
 const ui = featured.find((f) => f.id === 'akts-ui')!
 const yr = featured.find((f) => f.id === 'yorunge')!
-const install = 'npx shadcn add https://ui.akts.tr/r/button.json'
 
-const fx = [
-  { value: 'shine', label: 'Parıltı' },
-  { value: 'fill', label: 'Dolgu' },
-  { value: 'arrow', label: 'Ok' },
-  { value: 'lift', label: '3B tuş' },
-] as const
-type Fx = (typeof fx)[number]['value']
+/** Kütüphanenin kendisi hakkında gerçek bilgiler; oynanacak bir örnek değil. */
+const uiFacts = [
+  { value: '250+', label: 'bileşen' },
+  { value: '120 fps', label: 'yay fiziği' },
+  { value: '5', label: 'platform' },
+]
 
-/** Akts UI kartının görseli: kütüphanenin kendi bileşenleri, canlı. */
-function UiPreview() {
-  const [effect, setEffect] = useState<Fx>('shine')
+/** Akts UI kartının görseli: ürünün işareti ve temel bilgileri. */
+function UiPanel() {
   return (
-    <div className="ui-preview grid gap-4 rounded-[var(--akts-radius-rounded)] border border-hairline bg-bg/70 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented options={fx} value={effect} onValueChange={setEffect} size="sm" aria-label="Düğme efekti" />
-        <Badge tone="soft" dot className="text-success">
-          <span className="text-fg">Canlı</span>
-        </Badge>
+    <div className="ui-panel grid gap-6 overflow-hidden rounded-[var(--akts-radius-rounded)] border border-hairline p-5 sm:p-6">
+      <div className="flex items-center gap-4">
+        <AktsUiMark className="size-14 shrink-0 sm:size-16" />
+        <div className="min-w-0">
+          <p className="text-[13px] text-dim">ui.akts.tr</p>
+          <p className="text-[19px] font-semibold tracking-[-0.02em] sm:text-[21px]">Tek kaynaktan bütün arayüz</p>
+        </div>
       </div>
-      <div className="grid place-items-center py-5 sm:py-7">
-        <Button asChild={false} effect={effect as Effect} shape="pill" size="lg" onClick={() => window.open(ui.href, '_blank', 'noopener,noreferrer')}>
-          Bileşenleri gör
-        </Button>
-      </div>
-      <div className="flex min-w-0 items-center gap-2 rounded-[calc(var(--akts-radius-rounded)*0.7)] border border-hairline bg-card py-1 pr-1 pl-3">
-        <code className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted-fg">{install}</code>
-        <CopyButton value={install} size="sm" tone="ghost" label="Komutu kopyala" copiedLabel="Kopyalandı" />
-      </div>
+      <dl className="grid grid-cols-[1fr_1.3fr_0.9fr] border-t border-hairline pt-5">
+        {uiFacts.map((f) => (
+          <div key={f.label} className="min-w-0 border-l border-hairline pl-3 first:border-l-0 first:pl-0 sm:pl-4">
+            <dt className="sr-only">{f.label}</dt>
+            <dd className="whitespace-nowrap text-[22px] font-semibold tracking-[-0.03em] tabular-nums sm:text-[30px]">{f.value}</dd>
+            <dd className="text-[13px] text-dim">{f.label}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }
@@ -61,7 +56,7 @@ export function Featured() {
       >
         <BentoCard
           colSpan={2}
-          visual={<UiPreview />}
+          visual={<UiPanel />}
           title={
             <span className="flex items-center gap-3">
               <AktsUiMark className="size-9 shrink-0" />

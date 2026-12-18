@@ -8,10 +8,10 @@ import { Contact } from '@/sections/Contact'
 export default function App() {
   return (
     <Shell home>
-      {(openSearch) => (
+      {() => (
         <>
           <div id="top" />
-          <Hero onSearch={openSearch} />
+          <Hero />
           <Featured />
           <Apps />
           <Services />

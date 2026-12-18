@@ -3,9 +3,9 @@
   "logo": "../../public/brand/akts-studio.svg",
   "title": "Akts Studio",
   "subtitle": "Uygulamalar ve servisler",
-  "tagline": "Aktaş Mail · OyunHub · StudyTrack · Ezan Vaktim · BlankReel",
-  "accent": "#bb2a2a",
-  "accent2": "#bb2a2a",
+  "tagline": "Akts Studio UI · Yörünge · MehtApp · StudyTrack · BlankReel",
+  "accent": "#c8281c",
+  "accent2": "#c8281c",
   "titleSize": 104,
   "logoRadius": 0
 }

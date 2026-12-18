@@ -34,11 +34,15 @@ LOGOLAR = {
         5.0, False,
     ),
     "akts": (
-        "#4da3ff", "#8b6cff",
-        # "A" — akts.tr'nin mevcut markası, olduğu gibi korundu
-        ['<path d="M32 18 L44 45"/>', '<path d="M32 18 L20 45"/>',
-         '<path d="M25 36.5 H39"/>'],
-        5.4, False,
+        "#ffffff", "#9a9aa2",
+        # küçük harf "a" ve vurgu noktası: "akts." diye okunur, 16 pikselde
+        # de seçiliyor. Eski degradeli "A" Aktaş Mail'in A'sına çok
+        # benziyordu (Aralık 2026'da Eymen değiştirilmesini istedi).
+        # Nokta, sitenin koyu tema vurgusu (--akts-accent #ff5b4a); kendi
+        # stroke'u gruptakini ezer.
+        ['<circle cx="28.5" cy="34.5" r="10.5"/>', '<path d="M39 24 V45"/>',
+         '<path d="M47.2 45 h0" stroke="#ff5b4a" stroke-width="6.4"/>'],
+        5.6, False,
     ),
     "jarvis": (
         "#22d3ee", "#8b5cf6",

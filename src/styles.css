@@ -148,7 +148,7 @@ p { text-wrap: pretty; }
 .app-copy { animation: rise 0.4s var(--akts-ease-out) both; }
 
 /* Bento içindeki Akts UI önizlemesi: gerçek bileşenler, küçük ölçek. */
-.ui-preview { background-image: radial-gradient(circle at 1px 1px, var(--akts-hairline) 1px, transparent 0); background-size: 18px 18px; }
+.ui-panel { background: var(--akts-bg); }
 
 /* Yörünge değirmeni yalnız kartın üstüne gelince döner (sayfanın anı aurora). */
 @keyframes spin { to { transform: rotate(360deg); } }
