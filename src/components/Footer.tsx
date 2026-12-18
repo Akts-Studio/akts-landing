@@ -35,7 +35,7 @@ export function Footer({ onSearch }: { onSearch?: () => void }) {
       <div className="grid grid-cols-2 gap-x-6 gap-y-10 pt-12 lg:grid-cols-[1.4fr_1fr_1fr_0.7fr]">
         <div className="col-span-2 space-y-3 lg:col-span-1">
           <a href={asset('/')} className="inline-flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.02em]">
-            <img src={asset('/brand/akts-studio.svg')} alt="" width={24} height={24} className="size-6 rounded-[7px]" />
+            <img src={asset('/brand/akts-studio.svg') + '?v=5'} alt="" width={24} height={24} className="size-6 rounded-[7px]" />
             Akts Studio
           </a>
           <p className="max-w-[32ch] text-[14px] leading-relaxed text-dim">

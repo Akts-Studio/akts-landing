@@ -51,7 +51,7 @@ export function Navbar({ onSearch, home = true }: { onSearch: () => void; home?:
           href={home ? '#top' : asset('/')}
           className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 text-[15px] font-semibold tracking-[-0.02em]"
         >
-          <img src={asset('/brand/akts-studio.svg')} alt="" width={28} height={28} className="size-7 rounded-[8px]" />
+          <img src={asset('/brand/akts-studio.svg') + '?v=5'} alt="" width={28} height={28} className="size-7 rounded-[8px]" />
           Akts Studio
         </a>
 
