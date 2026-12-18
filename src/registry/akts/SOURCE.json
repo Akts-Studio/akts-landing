@@ -1,0 +1,44 @@
+{
+  "repo": "Akts-Studio/ui",
+  "commit": "cbeec1a82a4afbee7d02a827d23c13d7abd0af45",
+  "components": [
+    "button",
+    "card",
+    "badge",
+    "command",
+    "kbd",
+    "segmented",
+    "device-mockup",
+    "bento-grid",
+    "avatar",
+    "copy-button",
+    "tooltip",
+    "separator",
+    "aurora-background"
+  ],
+  "copied": [
+    "aurora-background",
+    "avatar",
+    "badge",
+    "bento-grid",
+    "button",
+    "card",
+    "command",
+    "copy-button",
+    "device-mockup",
+    "dialog",
+    "kbd",
+    "lib",
+    "segmented",
+    "separator",
+    "tokens",
+    "tooltip"
+  ],
+  "npm": [
+    "@radix-ui/react-slot",
+    "class-variance-authority",
+    "clsx",
+    "lucide-react",
+    "tailwind-merge"
+  ]
+}
