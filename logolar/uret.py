@@ -35,13 +35,12 @@ LOGOLAR = {
     ),
     "akts": (
         "#ffffff", "#9a9aa2",
-        # küçük harf "a" ve vurgu noktası: "akts." diye okunur, 16 pikselde
-        # de seçiliyor. Eski degradeli "A" Aktaş Mail'in A'sına çok
-        # benziyordu (Aralık 2026'da Eymen değiştirilmesini istedi).
-        # Nokta, sitenin koyu tema vurgusu (--akts-accent #ff5b4a); kendi
-        # stroke'u gruptakini ezer.
-        ['<circle cx="28.5" cy="34.5" r="10.5"/>', '<path d="M39 24 V45"/>',
-         '<path d="M47.2 45 h0" stroke="#ff5b4a" stroke-width="6.4"/>'],
+        # "Kuyruklu a": tek çizgiden küçük harf a, gövdesi sağa kıvrılarak
+        # biter. Aralık 2026'da Eymen üç seçenek arasından seçti. Önceki
+        # degradeli "A" Aktaş Mail'in A'sına benziyordu, noktalı "a." de
+        # yetersiz bulundu.
+        ['<path d="M40 27.5 C37.8 24.5 34.4 22.5 30.5 22.5 C24 22.5 19 27.8 19 34.5 C19 41.2 24 46.5 30.5 46.5 C34.4 46.5 37.8 44.5 40 41.5"/>',
+         '<path d="M40 22.5 V40.5 C40 44 42 46.5 45.5 46.5"/>'],
         5.6, False,
     ),
     "jarvis": (
