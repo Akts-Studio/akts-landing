@@ -1,8 +1,9 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, Search } from 'lucide-react'
 import { AuroraBackground } from '@/registry/akts/aurora-background/aurora-background'
 import { Badge } from '@/registry/akts/badge/badge'
 import { Button } from '@/registry/akts/button/button'
+import { Kbd } from '@/registry/akts/kbd/kbd'
 import { apps, services } from '@/data/site'
 import { Logo } from '@/components/Logos'
 import { AktsUiMark, YorungeMark } from '@/components/Marks'
@@ -10,7 +11,7 @@ import { AktsUiMark, YorungeMark } from '@/components/Marks'
 const d = (s: number) => ({ '--d': `${s}s` }) as CSSProperties
 
 /** Açılış: güçlü bir başlık ve sayfanın tek efekti olan aurora. */
-export function Hero() {
+export function Hero({ onSearch }: { onSearch: () => void }) {
   // Hero görünmüyorken aurora durur: ekran dışında bulanık katmanı
   // canlandırmaya gerek yok (zayıf cihazlarda pil ve kare bütçesi).
   const ref = useRef<HTMLElement>(null)
@@ -51,6 +52,13 @@ export function Hero() {
               Projeleri gez
               <ArrowDown />
             </a>
+          </Button>
+          <Button tone="outline" size="lg" shape="pill" onClick={onSearch} className="bg-bg/60">
+            <Search />
+            Ara
+            <span className="ml-1 hidden sm:inline-flex" aria-hidden="true">
+              <Kbd keys={['mod', 'k']} size="sm" tone="soft" />
+            </span>
           </Button>
         </div>
 

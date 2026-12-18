@@ -188,7 +188,7 @@ export const featured: Featured[] = [
     id: 'akts-ui',
     name: 'Akts Studio UI',
     kicker: 'Tasarım sistemi',
-    desc: 'Ortak tasarım tokenları ve erişilebilir bileşenlerle aynı dil web ve mobilde. Bu sayfa da onunla yapıldı.',
+    desc: '250+ etkileşimli bileşen, ortak tasarım tokenları ve 120 fps yay fiziği. Bu sayfa da onunla yapıldı.',
     href: 'https://ui.akts.tr',
     cta: 'ui.akts.tr’yi aç',
     meta: 'CSS · TS · Swift · Dart · Kotlin',
