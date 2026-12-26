@@ -4,7 +4,9 @@ import { Alt, Ok, Ust } from '@/components'
 import { urunler, type Urun } from '@/data/site'
 import { asset } from '@/lib/asset'
 import { useEgim, useIzle } from '@/lib/hareket'
+import { BorderBeam } from '@/registry/akts/border-beam/border-beam'
 import { ContourField } from '@/registry/akts/contour-field/contour-field'
+import { Magnetic } from '@/registry/akts/magnetic/magnetic'
 import { ProfileHoverCard } from '@/registry/akts/profile-hover-card/profile-hover-card'
 
 function Ekran({ u, dur }: { u: Urun; dur: boolean }) {
@@ -67,9 +69,9 @@ function Profil() {
       <ContourField className="cizgiler" terrain="ridge" density="fine" />
       <h2 id="ey-b" className="gizli">Stüdyonun arkasındaki kişi</h2>
       <div className="profil" ref={egim}>
-        <ProfileHoverCard surface="card" name="Eymen Aktaş" handle="eymenaktas" avatar={asset('logo/eymen.webp')} verified={false} followable={false} stats={[]} entrance="none"
+        <BorderBeam className="isik" variant="beam" speed="normal"><ProfileHoverCard surface="card" name="Eymen Aktaş" handle="eymenaktas" avatar={asset('logo/eymen.webp')} verified={false} followable={false} stats={[]} entrance="none"
           bio="Akts Studio’daki her şeyi tasarlayıp yazıyor. PaketSoft’un kurucusu, BlankReel’de developer."
-          socials={[{ kind: 'github', href: 'https://github.com/eymenaktas' }, { kind: 'website', href: 'https://eymen.akts.tr', label: 'eymen.akts.tr' }]} labels={{ links: 'Bağlantılar' }} />
+          socials={[{ kind: 'github', href: 'https://github.com/eymenaktas' }, { kind: 'website', href: 'https://eymen.akts.tr', label: 'eymen.akts.tr' }]} labels={{ links: 'Bağlantılar' }} /></BorderBeam>
         <a className="dugme" href="https://eymen.akts.tr">Portfolyo<Ok /></a>
       </div>
     </section>
@@ -87,7 +89,7 @@ export default function App() {
           <div className="kap">
             <h1 id="bas">Uygulama ve araç yapan küçük bir stüdyo.</h1>
             <p>Tasarımından sunucusuna kadar hepsi tek elden çıkıyor.</p>
-            <p className="dugmeler"><a className="dugme" href="#urunler">Ürünlere bak</a><a className="dugme cizgili" href="mailto:eymen@akts.tr">Bize yaz</a></p>
+            <div className="dugmeler"><Magnetic strength="soft"><a className="dugme" href="#urunler">Ürünlere bak</a></Magnetic><Magnetic strength="soft"><a className="dugme cizgili" href="mailto:eymen@akts.tr">Bize yaz</a></Magnetic></div>
           </div>
           <div className="serit-kap">
             {/* Ekranlar süs: aynı ürünler aşağıdaki listede adıyla ve bağlantısıyla var. */}

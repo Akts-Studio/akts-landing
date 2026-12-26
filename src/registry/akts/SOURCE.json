@@ -3,11 +3,15 @@
   "commit": "14b1dbb99960c56c76fc56efe715e82a5300a458",
   "components": [
     "contour-field",
-    "profile-hover-card"
+    "profile-hover-card",
+    "magnetic",
+    "border-beam"
   ],
   "copied": [
+    "border-beam",
     "contour-field",
     "lib",
+    "magnetic",
     "profile-hover-card",
     "tokens"
   ],

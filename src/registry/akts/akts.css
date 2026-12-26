@@ -160,6 +160,31 @@ code,kbd,pre,samp{font-family: var(--akts-font-mono);}
 .akts-bg{position: relative; isolation: isolate; overflow: hidden; --cell: 24px; --a: 14%; --hi: 55%; --c: color-mix(in oklab, var(--akts-fg) var(--a), transparent); --ch: color-mix(in oklab, var(--akts-fg) var(--hi), transparent);}
 .akts-bg[data-strength="subtle"]{--a: 8%; --hi: 38%;}
 .akts-bg[data-strength="strong"]{--a: 22%; --hi: 75%;}
+@property --akts-bb-a{ syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.akts-bbeam-ring{position: absolute; inset: 0; z-index: 1; border-radius: inherit; padding: var(--bw, 1.5px); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  background: conic-gradient(from var(--akts-bb-a), transparent 0deg, transparent calc(360deg - var(--len, 70deg)), color-mix(in oklab, var(--akts-primary) 35%, transparent) calc(360deg - var(--len, 70deg) * 0.45), var(--akts-primary) 360deg);
+  animation: akts-bbeam var(--dur, calc(6s * var(--akts-motion, 1))) linear infinite;}
+.akts-bbeam[data-variant="dual"] .akts-bbeam-ring{background: conic-gradient(from var(--akts-bb-a), transparent 0deg, transparent calc(180deg - var(--len, 70deg)), var(--akts-primary) 180deg, transparent 180deg, transparent calc(360deg - var(--len, 70deg)), var(--akts-primary) 360deg);}
+.akts-bbeam[data-variant="shine"] .akts-bbeam-ring{background: conic-gradient(from var(--akts-bb-a), color-mix(in oklab, var(--akts-primary) 8%, transparent), color-mix(in oklab, var(--akts-primary) 75%, transparent) 12%, color-mix(in oklab, var(--akts-primary) 8%, transparent) 30%, color-mix(in oklab, var(--akts-primary) 8%, transparent) 50%, color-mix(in oklab, var(--akts-primary) 75%, transparent) 62%, color-mix(in oklab, var(--akts-primary) 8%, transparent) 80%);}
+.akts-bbeam-glow{inset: -4px; z-index: 0; padding: calc(var(--bw, 2px) + 6px); filter: blur(6px); opacity: 0.55;}
+.akts-bbeam[data-hover] .akts-bbeam-ring{opacity: 0; animation-play-state: paused; transition: opacity calc(400ms * var(--akts-motion, 1)) var(--akts-ease-out);}
+@media (hover: hover) and (pointer: fine){.akts-bbeam[data-hover]:hover .akts-bbeam-ring{opacity: 1; animation-play-state: running;}
+}
+.akts-bbeam[data-hover]:focus-within .akts-bbeam-ring{opacity: 1; animation-play-state: running;}
+@media (hover: hover) and (pointer: fine){.akts-bbeam[data-hover]:hover .akts-bbeam-glow{opacity: 0.55;}
+}
+.akts-bbeam[data-hover]:focus-within .akts-bbeam-glow{opacity: 0.55;}
+@keyframes akts-bbeam{ to { --akts-bb-a: 360deg; } }
+@media (prefers-reduced-motion: reduce){.akts-bbeam-ring{animation: none !important;}
+}
+.akts-magnet,.akts-magnet-in{translate: var(--mx, 0px) var(--my, 0px); transition: translate calc(620ms * var(--akts-motion, 1)) var(--akts-ease-spring);}
+.akts-magnet-in{translate: 0 0;}
+.akts-magnet[data-inner] .akts-magnet-in{translate: calc(var(--mx, 0px) * 0.4) calc(var(--my, 0px) * 0.4);}
+.akts-magnet[data-on],.akts-magnet[data-on] .akts-magnet-in{transition-duration: calc(180ms * var(--akts-motion, 1)); transition-timing-function: var(--akts-ease-out);}
+@media (prefers-reduced-motion: reduce){.akts-magnet,.akts-magnet-in{animation: none !important; transition: none !important;}
+.akts-magnet,.akts-magnet-in{translate: none !important;}
+}
 tr[data-motion="rise"]{animation: akts-dt-rise calc(360ms * var(--akts-motion, 1)) var(--akts-ease-out) both; animation-delay: calc(min(var(--i, 0), 12) * calc(28ms * var(--akts-motion, 1)));}
 tr[data-motion="fade"]{animation: akts-dt-fade calc(300ms * var(--akts-motion, 1)) var(--akts-ease-out) both; animation-delay: calc(min(var(--i, 0), 12) * calc(22ms * var(--akts-motion, 1)));}
 @keyframes akts-dt-rise{ from { opacity: 0; transform: translateY(6px); } }

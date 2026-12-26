@@ -90,6 +90,7 @@ a.git:hover, a:hover > .git { text-decoration-color: currentColor; }
 .profil .akts-profcard-top { margin-bottom: 14px; } .profil .akts-profcard-av { width: 84px; height: 84px; border-radius: 24px; } .profil .akts-profcard-av img { border-radius: inherit; }
 .profil .akts-profcard-name { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.04em; } .profil .akts-profcard-name strong { font-weight: 600; } .profil .akts-profcard-handle { font: inherit; font-size: 1rem; color: var(--soluk); }
 .profil .akts-profcard p { margin: 10px 0 6px; font-size: 1.0625rem; line-height: 1.5; color: var(--yazi); } .profil .akts-profcard-social { padding-top: 18px; gap: 8px; } .profil .akts-profcard-social a { width: 44px; height: 44px; border-radius: 14px; } .profil .akts-profcard-mark { width: 19px; height: 19px; }
+.profil .isik { position: relative; border-radius: 28px; }
 .profil > .dugme {  gap: 6px;  position: absolute; right: 28px; top: 46px; }
 .alt { color: var(--soluk); font-size: .9375rem; }
 .alt .kap { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-block: 28px 40px; } .alt span { margin-right: auto; }
@@ -115,7 +116,7 @@ a.git:hover, a:hover > .git { text-decoration-color: currentColor; }
   .acilis > .kap > *, .serit-kap { animation: gel .9s var(--cik) both; } .acilis > .kap > :nth-child(2) { animation-delay: .07s; } .acilis > .kap > :nth-child(3) { animation-delay: .14s; } .serit-kap { animation-delay: .22s; }
   @supports (animation-timeline: view()) {
     .serit { animation: ak linear both; animation-timeline: scroll(); animation-range: 0 1100px; }
-    .profil .akts-profcard, .profil > .dugme { animation: yuksel linear both; animation-timeline: view(); animation-range: entry 0% cover 38%; }
+    .profil .isik, .profil > .dugme { animation: yuksel linear both; animation-timeline: view(); animation-range: entry 0% cover 38%; }
     /* Ekranlar yelpaze gibi yatık başlar, kaydırınca tek hizaya gelir */
     .ekran-kap { animation: hizala linear both; animation-timeline: scroll(); animation-range: 0 480px; }
     .ekran-kap:nth-child(1) { --y: 110px; --d: -9deg; } .ekran-kap:nth-child(2) { --y: 54px; --d: -5deg; } .ekran-kap:nth-child(3) { --y: 0px; --d: 0deg; } .ekran-kap:nth-child(4) { --y: 54px; --d: 5deg; } .ekran-kap:nth-child(5) { --y: 110px; --d: 9deg; } .ekran-kap:nth-child(6) { --y: 170px; --d: 13deg; }
