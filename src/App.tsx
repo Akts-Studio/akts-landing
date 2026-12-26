@@ -6,7 +6,6 @@ import { asset } from '@/lib/asset'
 import { useEgim, useIzle } from '@/lib/hareket'
 import { BorderBeam } from '@/registry/akts/border-beam/border-beam'
 import { DepthCard } from '@/registry/akts/depth-card/depth-card'
-import { WaveLines } from '@/registry/akts/wave-lines/wave-lines'
 import { ContourField } from '@/registry/akts/contour-field/contour-field'
 
 function Ekran({ u, dur }: { u: Urun; dur: boolean }) {
@@ -85,7 +84,7 @@ export default function App() {
       <Ust />
       <main id="ana" tabIndex={-1}>
         <section className="acilis" aria-labelledby="bas">
-          <WaveLines className="zemin-ef ipek" variant="silk" placement="center" />
+          <ContourField className="cizgiler" terrain="tide" density="fine" />
           <div className="kap">
             <h1 id="bas">Uygulama ve araç yapan küçük bir stüdyo.</h1>
             <p>Tasarımından sunucusuna kadar hepsi tek elden çıkıyor.</p>

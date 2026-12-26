@@ -268,5 +268,5 @@ Karar (Eymen): akts.tr kırmızı olmasın, siyah-beyaz; portfolyodaki ad Snoopy
 Sıradaki adım: Eymen onaylarsa `yeni-tasarim`i main'e al (push = yayın), canlıda ekran görüntüsü ve konsolu denetle.
 
 ## 2026-12-26 (claude)
-- İpek dalga hero, derinlik kartı, açılan navbar, siyah footer; yayına verildi.
+- Yükselti çizgili hero (contour-field; Eymen ipek dalgası yerine bunu seçti), derinlik kartı, açılan navbar, siyah footer; yayına verildi.
 - Eymen'in onaylamadığı öneriler (hızlı menü, ilerleme çizgisi, sayaç, lav lambası) yalnız yerel `oneriler` dalında.

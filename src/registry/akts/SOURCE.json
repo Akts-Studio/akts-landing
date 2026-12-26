@@ -4,16 +4,14 @@
   "components": [
     "contour-field",
     "border-beam",
-    "depth-card",
-    "wave-lines"
+    "depth-card"
   ],
   "copied": [
     "border-beam",
     "contour-field",
     "depth-card",
     "lib",
-    "tokens",
-    "wave-lines"
+    "tokens"
   ],
   "npm": [
     "clsx",

@@ -76,10 +76,9 @@ a.git:hover, a:hover > .git { text-decoration-color: currentColor; }
 .gizli, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* akts UI contour-field: yazının arkasında sönük, kenarlarda belirgin */
 .cizgiler.cizgiler { position: absolute; inset: 0; z-index: 0; min-height: 0; border: 0; border-radius: 0; background: none; color: color-mix(in oklab, var(--yazi) calc(34% + var(--t) * 14%), var(--zemin)); }
-.acilis { position: relative; } .acilis > :not(.zemin-ef) { position: relative; z-index: 1; } .acilis > .kap { pointer-events: none; } .acilis > .kap > * { pointer-events: auto; }
+.acilis { position: relative; } .acilis > :not(.cizgiler) { position: relative; z-index: 1; } .acilis > .kap { pointer-events: none; } .acilis > .kap > * { pointer-events: auto; }
 .cizgiler.cizgiler canvas { color: inherit; }
-.zemin-ef.zemin-ef { position: absolute; z-index: 0; inset: 0 0 auto; height: min(860px, 96vh); min-height: 0; border: 0; border-radius: 0; background: none; --akts-fg: var(--yazi); --akts-primary: var(--yazi); --akts-bg: var(--zemin); mask: linear-gradient(transparent, #000 20% 70%, transparent); }
-.ipek.ipek { top: 70px; mask: radial-gradient(34% 30% at 50% 32%, rgb(0 0 0 / .3) 40%, #000 100%), linear-gradient(transparent, #000 20% 76%, transparent); mask-composite: intersect; }
+.acilis .cizgiler.cizgiler { inset: 0 0 auto; height: min(820px, 92vh); mask: radial-gradient(56% 46% at 50% 38%, rgb(0 0 0 / .1) 45%, #000 100%), linear-gradient(transparent, #000 22% 62%, transparent); mask-composite: intersect; }
 .son { position: relative; display: grid; place-items: center; min-height: min(860px, 96vh); padding: 120px var(--kenar); }
 .son .cizgiler.cizgiler { mask: linear-gradient(transparent, #000 24% 78%, transparent); }
 .profil.profil { --akts-card: color-mix(in oklab, #18191c var(--k), #fff); --akts-fg: var(--yazi); --akts-muted-fg: var(--soluk); --akts-hairline-hi: var(--ince); --akts-primary: #e8731a;
