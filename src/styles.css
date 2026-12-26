@@ -1,193 +1,123 @@
-@import "tailwindcss";
-@import "./registry/akts/akts.css";
+@font-face { font-family: "Familjen Grotesk"; font-weight: 400 700; font-display: swap; src: url("/yazi/familjen-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Familjen Grotesk"; font-weight: 400 700; font-display: swap; src: url("/yazi/familjen-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
-/* akts ui: koyu tema <html class="dark">, varsayılan tema data-theme="akts". */
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* Tailwind yardımcıları doğrudan akts token'larını okusun: bg-bg, text-dim,
-   border-hairline… Burada yeni renk YOK, yalnız takma ad. */
-@theme inline {
-  --font-sans: var(--akts-font-sans);
-  --font-mono: var(--akts-font-mono);
-  --color-bg: var(--akts-bg);
-  --color-fg: var(--akts-fg);
-  --color-card: var(--akts-card);
-  --color-muted: var(--akts-muted);
-  --color-muted-fg: var(--akts-muted-fg);
-  --color-dim: var(--akts-dim);
-  --color-border: var(--akts-border);
-  --color-hairline: var(--akts-hairline);
-  --color-hairline-hi: var(--akts-hairline-hi);
-  --color-accent: var(--akts-accent);
-  --color-success: var(--akts-success);
-  --ease-out: var(--akts-ease-out);
-  --ease-spring: var(--akts-ease-spring);
-  --radius-akts: var(--akts-radius-rounded);
-}
-
-/* Servis/uygulama kimlik renkleri. Bir kart bunu yalnız kendi içinde
-   --brand olarak bağlar; adı bilerek --accent değil. İki temada ayrı
-   değer: açık zeminde koyu, koyu zeminde açık ton. */
+/* Siyah ve kırık beyaz: rengi yalnız ürün çekimleri taşır. */
 :root {
-  --c-mailapp: #1a73e8;
-  --c-n8n: #d43a60;
-  --c-portfolyo: #c8281c;
-  --c-mail: #0d9d63;
-  --c-github: #24292f;
-  --c-ezan: #0e7f5f;
-  --c-study: #3a9a5e;
-  --c-fit: #bb2a2a;
-  --c-blankreel: #18181b;
-  --c-yorunge: #1f8fc4;
+  --zemin: #f4f4f1; --yazi: #17181a; --soluk: #5b5d61; --cizgi: #d9d9d4; --koyu: #1c1d20;
+  --kenar: clamp(20px, 3.4vw, 56px);
+  --cik: cubic-bezier(.22, 1, .36, 1);
+  color-scheme: light;
 }
-.dark {
-  --c-mailapp: #4d90ff;
-  --c-n8n: #ea4b71;
-  --c-portfolyo: #ff5b4a;
-  --c-mail: #26c281;
-  --c-github: #d8d8de;
-  --c-ezan: #4fd1a5;
-  --c-study: #5cc986;
-  --c-fit: #ff5b4a;
-  --c-blankreel: #e4e4e7;
-  --c-yorunge: #60c5f1;
-}
-
-/* Temel öğe stilleri katmanda: Tailwind yardımcıları (leading-, tracking-…) bunları ezebilsin. */
-@layer base {
-html {
-  background: var(--akts-bg);
-  color: var(--akts-fg);
-  -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 88px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-}
-body {
-  margin: 0;
-  min-height: 100dvh;
-  font-family: var(--akts-font-sans);
-  font-size: 17px;
-  line-height: 1.6;
-  letter-spacing: -0.011em;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  overflow-x: clip;
-}
-h1, h2, h3 { letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html { font: 400 18px/1.55 "Familjen Grotesk", system-ui, sans-serif; color: var(--yazi); background: var(--zemin); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; scroll-padding-top: 24px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body { overflow-x: clip; }
+::selection { background: var(--yazi); color: var(--zemin); }
+a { color: inherit; text-decoration: none; }
+ul { list-style: none; padding: 0; }
+img { display: block; max-width: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -.025em; line-height: 1.04; text-wrap: balance; }
 p { text-wrap: pretty; }
-::selection { background: color-mix(in oklab, var(--akts-accent) 28%, transparent); }
+main:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--yazi); outline-offset: 4px; border-radius: 4px; }
+.kap { width: 100%; max-width: 1680px; margin-inline: auto; padding-inline: var(--kenar); }
+.gizli { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.atla { position: absolute; left: 12px; top: -80px; background: var(--yazi); color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 9; }
+.atla:focus { top: 12px; }
 
-:focus-visible { outline: 2px solid var(--akts-ring); outline-offset: 3px; }
+
+.ust { position: absolute; inset: 0 0 auto; z-index: 5; }
+.ust.koyu { color: #fff; }
+.ust.koyu :focus-visible { outline-color: #fff; }
+.ust .kap { display: flex; justify-content: space-between; align-items: center; min-height: 80px; }
+.ust.koyu .kap, .acilis .kap { max-width: none; }
+.marka { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; font-size: 1.15rem; letter-spacing: -.015em; padding-block: 8px; }
+.ust nav { display: flex; gap: clamp(16px, 2.2vw, 34px); }
+.ust nav a { padding-block: 10px; }
+.ust nav a, .alt a { text-decoration: underline transparent; text-underline-offset: .3em; transition: text-decoration-color .2s; }
+.ust nav a:hover, .alt a:hover { text-decoration-color: currentColor; }
+.dugme { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border-radius: 10px; background: var(--yazi); color: #fff; font-weight: 500; transition: background-color .2s, transform .2s var(--cik); }
+.dugme:hover { background: #3a3c40; }
+.dugme:active { transform: scale(.98); }
+
+.acilis { position: relative; background: var(--koyu); color: #fff; }
+.sahne { position: relative; overflow: hidden; height: min(100svh, 62.5vw); min-height: 480px; background: var(--koyu); }
+.sahne img, .sahne canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sahne canvas { opacity: 0; }
+.sahne canvas[data-hazir] { opacity: 1; }
+.nokta { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.nokta::before { content: ""; position: absolute; width: 8.4vw; height: 9vw; left: -4.2vw; top: -4.5vw; }
+.nokta span { position: absolute; left: 0; bottom: 5vw; translate: -50% 8px; opacity: 0; padding: 7px 14px; border-radius: 8px; background: #fff; color: var(--yazi); font-size: .95rem; font-weight: 500; white-space: nowrap; pointer-events: none; transition: opacity .18s, translate .3s var(--cik); }
+.nokta:hover span, .nokta:focus-visible span { opacity: 1; translate: -50% 0; }
+.nokta:focus-visible { outline: none; }
+.nokta::before { height: 13vw; top: -6.5vw; }
+.nokta span { bottom: 7vw; }
+.acilis-yazi { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 34px; pointer-events: none; }
+.acilis-yazi a { pointer-events: auto; }
+h1 { font-size: clamp(2.3rem, 4.4vw, 7rem); letter-spacing: -.04em; line-height: .98; max-width: 7.6em; }
+.acilis .dugme { background: var(--zemin); color: var(--yazi); }
+.acilis .dugme:hover { background: #fff; }
+.acilis .dugme:focus-visible { outline-color: #fff; }
+
+/* Ürünler: boşluksuz çekim duvarı */
+.izgara { display: grid; grid-template-columns: repeat(6, 1fr); }
+.tam { grid-column: span 6; } .genis { grid-column: span 4; } .dar, .ucte { grid-column: span 2; }
+.izgara li > a { display: flex; flex-direction: column; height: 100%; }
+.cekim { display: block; overflow: hidden; background: #ddd; }
+.cekim img { width: 100%; height: 100%; object-fit: cover; transition: scale 1s var(--cik); }
+.izgara a:hover .cekim img { scale: 1.03; }
+.tam .cekim { height: min(56vw, 92svh); } .genis .cekim, .dar .cekim { height: 46vw; } .ucte .cekim { height: 40vw; }
+.izgara .yazi { flex: 1; display: grid; align-content: start; gap: 8px; padding: 26px var(--kenar) clamp(44px, 4.6vw, 76px); }
+.izgara h3 { font-size: clamp(1.8rem, 2.7vw, 3rem); letter-spacing: -.035em; }
+.izgara .ozet { font-size: 1.1rem; max-width: 32em; text-wrap: pretty; }
+.izgara .yer { color: var(--soluk); }
+.tam .yazi { grid-template-columns: 1fr 1fr; column-gap: 5vw; }
+.tam h3 { font-size: clamp(2.4rem, 5vw, 5.4rem); grid-row: span 3; }
+.git { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; text-decoration: underline 1.5px; text-underline-offset: .3em; justify-self: start; }
+.ok { flex: none; transition: transform .35s var(--cik); }
+a:hover .git .ok { transform: translate(3px, -3px); }
+
+.eymen a { position: relative; display: block; background: #d9dadd; }
+.eymen img { width: 100%; height: auto; min-height: 340px; object-fit: cover; }
+.eymen .yazi { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px 32px; padding-block: 30px 44px; background: var(--zemin); max-width: none; }
+.eymen h2 { font-size: clamp(1.5rem, 2.5vw, 2.7rem); }
+
+.alt { background: var(--koyu); color: #f4f4f1; padding-block: clamp(56px, 7vw, 110px) 32px; }
+.alt :focus-visible { outline-color: #fff; }
+.alt .kap { display: grid; gap: 28px; justify-items: start; }
+.posta { font-size: clamp(2rem, 5.4vw, 5.6rem); font-weight: 600; letter-spacing: -.045em; line-height: 1.1; }
+.alt ul { display: flex; flex-wrap: wrap; gap: 8px 30px; width: 100%; margin-top: clamp(24px, 4vw, 64px); color: #b9bbc0; }
+.alt li:last-child { margin-left: auto; }
+
+.sade { padding-block: clamp(130px, 13vw, 190px) clamp(72px, 9vw, 140px); min-height: 70svh; }
+.sade .giris { font-size: 1.3rem; line-height: 1.45; margin-top: 1.1em; max-width: 34em; }
+.sade .sira { margin-top: 36px; }
+.metin { display: grid; grid-template-columns: 260px minmax(0, 42em); gap: 40px 72px; margin-top: 72px; }
+.metin nav ul { position: sticky; top: 32px; display: grid; gap: 10px; font-size: .95rem; color: var(--soluk); }
+.metin nav a:hover { color: var(--yazi); text-decoration: underline; text-underline-offset: .25em; }
+.metin section + section { margin-top: 56px; }
+.metin h2 { font-size: 1.7rem; } .metin h3 { font-size: 1.15rem; margin-top: 24px; }
+.metin article p, .metin article ul { margin-top: 14px; overflow-wrap: anywhere; }
+.metin article ul { list-style: disc; padding-left: 1.1em; }
+.metin .vurgu { font-size: 1.2rem; font-weight: 500; }
+.metin code { font: inherit; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+@media (max-width: 820px) {
+  html { font-size: 17px; }
+  .ust .kap { min-height: 68px; }
+  .ust nav a { display: none; } .ust nav a:first-child { display: block; }
+  .sahne { height: auto; min-height: 0; aspect-ratio: 1; }
+  .sahne img { transform: scale(1.24); transform-origin: 50% 54%; }
+  .sahne picture { mask-image: linear-gradient(#000 78%, transparent); position: absolute; inset: 0; }
+  .nokta { display: none; }
+  .acilis-yazi { position: static; padding-block: 8px 56px; gap: 26px; }
+  .izgara li { grid-column: 1 / -1; }
+  .izgara li .cekim { height: auto; aspect-ratio: 1; }
+  .tam .yazi { grid-template-columns: 1fr; }
+  .izgara li h3 { font-size: 2.2rem; }
+  .metin { grid-template-columns: 1fr; margin-top: 48px; } .metin nav { display: none; }
+  .alt li:last-child { margin-left: 0; width: 100%; }
 }
-
-/* Klavye kullanıcıları için "İçeriğe geç" bağlantısı. */
-.skip-link {
-  position: fixed; left: 12px; top: 12px; z-index: 100;
-  padding: 8px 14px; border-radius: var(--akts-radius-pill);
-  background: var(--akts-primary); color: var(--akts-primary-fg);
-  font-size: 14px; font-weight: 600;
-  transform: translateY(-160%);
-}
-.skip-link:focus-visible { transform: none; }
-
-/* Bölüm başlığındaki küçük üst satır. */
-.eyebrow {
-  font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--akts-dim);
-}
-
-/* ── Sayfanın tek "anı": hero'nun arkasındaki aurora ───────────────────
-   akts ui aurora-background, renkleri site vurgusundan (tek accent) ve
-   ön plan renginden türetiliyor: mavi/mor varsayılan palet burada yok.
-   Altta maskeyle sönüyor ki bölüm sınırı görünmesin. */
-.hero-aurora.akts-aurora {
-  position: absolute; inset: 0; min-height: 0;
-  border: 0; border-radius: 0; background: transparent;
-  --au-a: var(--akts-accent);
-  --au-b: color-mix(in oklab, var(--akts-accent) 45%, var(--akts-bg));
-  --au-c: color-mix(in oklab, var(--akts-fg) 22%, var(--akts-bg));
-  --au-op: 0.22;
-  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 92%);
-  mask-image: linear-gradient(to bottom, #000 30%, transparent 92%);
-  pointer-events: none;
-}
-.dark .hero-aurora.akts-aurora { --au-op: 0.24; }
-
-/* Giriş: yalnız hero öğeleri, 0.4 s, sitenin ease-out eğrisi. */
-@keyframes rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
-.rise { animation: rise 0.4s var(--akts-ease-out) both; animation-delay: var(--d, 0s); }
-
-/* Navbar: kaydırınca biraz daha belirgin zemin (yalnız data-scrolled). */
-.nav-pill { transition: box-shadow 0.25s var(--akts-ease-out), background-color 0.25s var(--akts-ease-out); }
-.nav-pill[data-scrolled] { box-shadow: 0 10px 30px -16px rgb(0 0 0 / 0.35); }
-
-/* Bağlantı kartı: tüm kart tıklanır, ok hover'da hafif kayar. */
-.link-card { color: inherit; text-decoration: none; }
-.link-card .go { transition: transform 0.25s var(--akts-ease-spring), color 0.2s var(--akts-ease-out); }
-.link-card:focus-visible { outline: 2px solid var(--akts-ring); outline-offset: 3px; border-radius: calc(var(--akts-radius-rounded) * 1.4); }
-@media (hover: hover) and (pointer: fine) {
-  .link-card:hover .go { transform: translate(2px, -2px); color: var(--akts-fg); }
-}
-
-/* Uygulama vitrini: telefonun durduğu panel, uygulamanın kendi renginde. */
-.app-stage {
-  background:
-    radial-gradient(120% 80% at 50% 0%, color-mix(in oklab, var(--brand) 22%, transparent), transparent 70%),
-    color-mix(in oklab, var(--brand) 6%, var(--akts-card));
-  border: 1px solid color-mix(in oklab, var(--brand) 22%, var(--akts-hairline));
-  transition: background-color 0.3s var(--akts-ease-out), border-color 0.3s var(--akts-ease-out);
-}
-.app-shot { animation: shot-in 0.4s var(--akts-ease-out) both; }
-@keyframes shot-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
-.app-copy { animation: rise 0.4s var(--akts-ease-out) both; }
-
-/* Bento içindeki Akts UI önizlemesi: gerçek bileşenler, küçük ölçek. */
-.ui-preview { background-image: radial-gradient(circle at 1px 1px, var(--akts-hairline) 1px, transparent 0); background-size: 18px 18px; }
-
-/* Yörünge değirmeni yalnız kartın üstüne gelince döner (sayfanın anı aurora). */
-@keyframes spin { to { transform: rotate(360deg); } }
-.yr-spin { transform-box: fill-box; transform-origin: center; }
-@media (hover: hover) and (pointer: fine) {
-  .yr-card:hover .yr-spin { animation: spin 6s linear infinite; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rise, .app-shot, .app-copy, .yr-card .yr-spin, .akts-aurora-blob { animation: none !important; }
-  .nav-pill, .link-card .go, .app-stage { transition: none !important; }
-}
-
-/* Servis kartının kenar parıltısı servisin kendi renginde (yalnız hover). */
-.link-card .akts-surface-edge .akts-fx-layer {
-  background: radial-gradient(260px circle at var(--mx, -400px) var(--my, -400px), var(--brand, var(--akts-fg)), transparent 70%);
-}
-
-/* Öne çıkanlar bento'su. akts.css katmansız yüklendiği için bu
-   ayarlar Tailwind yardımcısı değil, düz CSS (yoksa ezilirler). */
-.featured .akts-bento { gap: 16px; }
-@media (min-width: 640px) and (max-width: 899.98px) {
-  .featured .akts-bento { grid-template-columns: minmax(0, 1fr); }
-}
-.featured .akts-bento-card { border-radius: calc(var(--akts-radius-rounded) * 1.4); padding: 20px; gap: 0; }
-@media (min-width: 640px) { .featured .akts-bento-card { padding: 24px; } }
-.featured .akts-bento-visual { padding-bottom: 22px; }
-.featured .akts-bento-body { gap: 8px; }
-.featured .akts-bento-title { font-size: 22px; letter-spacing: -0.025em; line-height: 1.2; }
-.featured .akts-bento-desc { font-size: 15px; line-height: 1.6; }
-
-/* Uygulama telefonu biraz daha dar, panelde nefes alsın. */
-.app-phone.akts-dev-stage[data-device="android"] .akts-dev-chassis { width: min(100%, 272px); }
-
-/* ⌘K paleti animasyonsuz açılıp kapanır: klavye kısayoluyla günde çok
-   kez yapılan bir eylem (akts-design §5). Ayrıca akts.css'in perde
-   geçişi (backdrop-filter + overlay allow-discrete) headless Chromium'da
-   palet kapandıktan sonra sayfanın yeniden çizilmesini durduruyordu. */
-.akts-command.akts-dialog, .akts-command.akts-dialog::backdrop { transition: none; }
-
-/* Hero ekran dışındayken aurora durur (Hero.tsx). */
-.hero[data-paused] .akts-aurora-blob { animation-play-state: paused; }

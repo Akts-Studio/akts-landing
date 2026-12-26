@@ -1,27 +1,15 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="akts">
+<html lang="tr">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Sayfa bulunamadı · Akts Studio</title>
 <meta name="description" content="Aradığınız sayfa bulunamadı." />
 <meta name="robots" content="noindex" />
-<meta name="theme-color" content="#0a0a0a" />
+<meta name="theme-color" content="#f4f4f1" />
+<link rel="preload" as="font" type="font/woff2" href="/yazi/familjen-latin.woff2" crossorigin />
 <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/favicon.svg?v=5" />
-<script>
-/* Tema React yüklenmeden ÖNCE yazılıyor; yoksa sayfa bir kare yanlış
-   temada açılıp atlıyor (FOUC). Seçim yoksa sistem teması izlenir.
-   src/lib/theme.ts aynı anahtarı ('akts-theme') okuyup devralıyor. */
-(function () {
-  var d = document.documentElement, t = null;
-  try { t = localStorage.getItem('akts-theme'); } catch (e) {}
-  if (t !== 'dark' && t !== 'light') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  if (t === 'dark') d.classList.add('dark');
-  var m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', t === 'dark' ? '#0a0a0a' : '#fbfbfd');
-})();
-</script>
 </head>
 <body>
 <div id="root"></div>

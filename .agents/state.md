@@ -255,3 +255,8 @@ Rim kartlarda drop-shadow filter ve filter animasyonu kalktı (opacity), giriş 
 ## 2026-11-16 (claude) otomatik yayın
 Canlı (commit'siz hâl, index-BNQ7ad3Y) 67dde2a ile main'e işlendi; derleme canlıyla birebir aynıydı. main'e push → GitHub Actions → /var/www/akts.tr (--delete yok, yedek + geri alma). Yerel dal artık main. Kasada wiki/entities/paketsoft-yayinlar.md.
 Tuzak: elle rsync yapma, artık yayın push'la. ~/Developer/akts-landing eski ikinci kopya. git push bu depoda bitince takılı kalabiliyor (uzakta tamam olur).
+
+## 2026-12-26 stüdyo tasarımı (claude, dal yeni-tasarim, CANLI DEĞİL)
+akts.tr baştan yazıldı: düz CSS + React, akts ui ve tema düğmesi kalktı, Familjen Grotesk yerelden. Görseller Blender'da çizildi; kaynak `~/Developer/akts-yeni/sahne` (betik kopyası portfolyo deposunda `tools/sahne`). Açılış 17 kare + `src/gen/*.json` işaret yerleri; sahne değişirse ikisi birlikte yenilenir (`hepsi.sh`, sonra `gorsel.py`).
+Karar (Eymen): akts.tr kırmızı olmasın, siyah-beyaz; portfolyodaki ad Snoopy logosunun turuncusu (#f1711f).
+Sıradaki adım: Eymen onaylarsa `yeni-tasarim`i main'e al (push = yayın), canlıda ekran görüntüsü ve konsolu denetle.

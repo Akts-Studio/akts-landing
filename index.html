@@ -1,40 +1,27 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="akts">
+<html lang="tr">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Akts Studio · Android uygulamaları ve web siteleri</title>
-<meta name="description" content="Akts Studio — Android uygulamaları, web siteleri ve servisler. Aktaş Mail, OyunHub, StudyTrack, Ezan Vaktim, BlankReel, n8n ve portfolyo." />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Akts Studio · Uygulama, oyun ve araçlar</title>
+<meta name="description" content="Uygulama, oyun ve araç yapan küçük bir stüdyo: StudyTrack, MehtApp, Aktaş Fit, Yörünge, BlankReel, Aktaş Mail ve Akts Studio UI." />
 <link rel="canonical" href="https://akts.tr/" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://akts.tr/" />
 <meta property="og:site_name" content="Akts Studio" />
 <meta property="og:title" content="Akts Studio" />
-<meta property="og:description" content="Aktaş Mail, OyunHub, StudyTrack, MehtApp, Aktaş Fit, BlankReel ve portfolyo — hepsi Akts Studio çatısı altında." />
+<meta property="og:description" content="StudyTrack, MehtApp, Aktaş Fit, Yörünge, BlankReel, Aktaş Mail ve Akts Studio UI." />
 <meta property="og:locale" content="tr_TR" />
-<meta property="og:image" content="https://akts.tr/og.png?v=5" />
+<meta property="og:image" content="https://akts.tr/og.jpg?v=6" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Akts Studio" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:image" content="https://akts.tr/og.png?v=5" />
-<!-- Discord bağlantı önizlemesinin yan şeridi bu rengi kullanır; sayfa teması aşağıda yeniden yazar. -->
-<meta name="theme-color" content="#bb2a2a" />
+<meta name="twitter:image" content="https://akts.tr/og.jpg?v=6" />
+<meta name="theme-color" content="#1c1d20" />
+<link rel="preload" as="font" type="font/woff2" href="/yazi/familjen-latin.woff2" crossorigin />
 <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/favicon.svg?v=5" />
-<script>
-/* Tema React yüklenmeden ÖNCE yazılıyor; yoksa sayfa bir kare yanlış
-   temada açılıp atlıyor (FOUC). Seçim yoksa sistem teması izlenir.
-   src/lib/theme.ts aynı anahtarı ('akts-theme') okuyup devralıyor. */
-(function () {
-  var d = document.documentElement, t = null;
-  try { t = localStorage.getItem('akts-theme'); } catch (e) {}
-  if (t !== 'dark' && t !== 'light') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  if (t === 'dark') d.classList.add('dark');
-  var m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', t === 'dark' ? '#0a0a0a' : '#fbfbfd');
-})();
-</script>
 </head>
 <body>
 <div id="root"></div>

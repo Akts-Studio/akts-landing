@@ -1,205 +1,40 @@
-/* ═══════════════════════════════════════════════════════════════
-   Sayfanın tüm içeriği burada. Yeni kişi/servis eklemek için
-   HTML kopyalamak yok — aşağıdaki dizilere bir nesne ekle.
-   `icon` değeri src/components/Logos.tsx içindeki tanımın adı.
-   ═══════════════════════════════════════════════════════════════ */
-
-export type LogoName = 'mail' | 'oyun' | 'n8n' | 'kod' | 'zarf' | 'github' | 'ezan' | 'study' | 'blankreel' | 'fit'
-
-export type Link = {
-  name: string
-  desc: string
+/* akts.tr ana sayfasının içeriği. Yeni ürün eklemek için diziye bir nesne ekle;
+   görseli public/sahne/<sahne>-1000.webp ve -2000.webp olarak koy. */
+export type Urun = {
+  id: string
+  ad: string
+  ozet: string
+  /** nerede çalıştığı */
+  yer: string
   href: string
-  icon: LogoName
-  /** satırın accent rengi — index.css'teki servis renklerinden biri */
-  accent: string
-  /** öne çıkan satır: etrafında yumuşak hâle ve nabız atar */
-  featured?: boolean
-  /** önizlemesiz, tam genişlikte ince satır */
-  span?: boolean
-  /** sahnedeki servis kartının zemini ve yazı rengi */
-  card?: { bg: string; fg: string }
+  adres: string
+  sahne: string
+  alt: string
+  /** ızgaradaki genişliği */
+  boy: 'tam' | 'genis' | 'dar' | 'ucte'
+  odak?: string
 }
 
-export type Person = {
-  name: string
-  role: string
-  /** yoksa baş harfler gösterilir */
-  avatar?: string
-  initials: string
-  /** adın hemen altında: oyun içi takma ad */
-  aka?: string
-  links: Link[]
-}
-
-export type App = {
-  name: string
-  tagline: string
-  desc: string
-  href: string
-  icon: LogoName
-  /** ekran görüntüsü, public/shots altında */
-  shot: string
-  /** vitrin panelinin zemini: uygulamanın kendi rengi */
-  tint: string
-  tags: string[]
-  /** kartın rim/ark rengi: uygulamanın kendi rengi (index.css --c-*) */
-  accent: string
-  /** sahne bölümünün tam ekran zemini ve yazı rengi */
-  stage: { bg: string; fg: string; line?: string; glow: string }
-  /** ekran görüntüsünde durum çubuğu yoksa: çubuğun zemini ve yazı rengi */
-  durum?: [string, string]
-}
-
-export const apps: App[] = [
-  {
-    name: 'MehtApp',
-    tagline: 'Ezan vakti ve namaz takibi',
-    desc: 'Diyanet takvimiyle aynı vakitler, kilit ekranında ezan uyarısı, seri ve kaza takibi.',
-    href: 'https://ezan.akts.tr',
-    icon: 'ezan',
-    shot: '/shots/mehtapp.jpg?v=2',
-    tint: 'radial-gradient(120% 90% at 50% 0%, #15523f, #0b3b2e 55%, #062419)',
-    tags: ['Android', 'Galaxy Watch', 'Widget'],
-    accent: 'var(--c-ezan)',
-    stage: { bg: '#0b3b2e', fg: '#eaf6f0', glow: '#1f9a6e' },
-  },
-  {
-    name: 'StudyTrack',
-    tagline: 'Ders çalışma takibi',
-    desc: 'Pomodoro zamanlayıcı, günlük hedef, seri ve rozetler; haftalık ve ders bazlı analiz.',
-    href: 'https://studytrack.tr',
-    icon: 'study',
-    shot: '/shots/studytrack.jpg',
-    durum: ['#cce0d4', '#16241b'],
-    tint: 'radial-gradient(120% 90% at 50% 0%, #e3efe7, #cde0d4 60%, #a9ccb7)',
-    tags: ['Android', 'Wear OS', 'Web'],
-    accent: 'var(--c-study)',
-    stage: { bg: '#cde0d4', fg: '#0d2418', line: 'rgba(13,36,24,.24)', glow: '#4cb572' },
-  },
-  {
-    name: 'Aktaş Fit',
-    tagline: 'Yağ insin, kas kalsın',
-    desc: 'Fotoğraftan kalori, saatinden ölçülen yakım ve her gün yeniden dengelenen hedef.',
-    href: 'https://fit.akts.tr',
-    icon: 'fit',
-    shot: '/shots/aktasfit.jpg?v=2',
-    durum: ['#0b0b0b', '#f5f5f7'],
-    tint: 'radial-gradient(120% 90% at 50% 0%, #4a1414, #2a0b0b 55%, #120505)',
-    tags: ['Android', 'Yapay zekâ', 'Widget'],
-    accent: 'var(--c-fit)',
-    stage: { bg: '#2a0b0b', fg: '#fbeaea', glow: '#d23a2e' },
-  },
-]
-
-export const services: Link[] = [
-  {
-    name: 'Aktaş Mail',
-    desc: 'Akts Studio posta kutusu · passkey ile giriş',
-    href: 'https://mail.akts.tr',
-    icon: 'mail',
-    accent: 'var(--c-mailapp)',
-    card: { bg: '#1a5fd6', fg: '#ffffff' },
-    featured: true,
-  },
-  {
-    name: 'BlankReel',
-    desc: 'Kodla kısa video üretimi · TikTok, Shorts ve Reels için API',
-    href: 'https://blankreel.com',
-    icon: 'blankreel',
-    accent: 'var(--c-blankreel)',
-    card: { bg: '#e4e4e7', fg: '#0a0a0a' },
-  },
-  {
-    name: 'n8n',
-    desc: 'İş akışı otomasyonu · giriş gerekir',
-    href: 'https://n8n.akts.tr',
-    icon: 'n8n',
-    accent: 'var(--c-n8n)',
-    card: { bg: '#ea4b71', fg: '#ffffff' },
-  },
-]
-
-export const people: Person[] = [
-  {
-    name: 'Eymen Aktaş',
-    role: 'Minecraft ekosistemi · makine öğrenmesi',
-    avatar: '/assets/profile.jpg?v=2',
-    initials: 'EA',
-    aka: 'MaskeDev',
-    links: [
-      {
-        name: 'Portfolyo',
-        desc: 'eymen.akts.tr',
-        href: 'https://eymen.akts.tr',
-        icon: 'kod',
-        accent: 'var(--c-portfolyo)',
-      },
-      {
-        name: 'GitHub',
-        desc: 'github.com/eymenaktas',
-        href: 'https://github.com/eymenaktas',
-        icon: 'github',
-        accent: 'var(--c-github)',
-      },
-      {
-        name: 'Akts Studio',
-        desc: 'github.com/Akts-Studio',
-        href: 'https://github.com/Akts-Studio',
-        icon: 'github',
-        accent: 'var(--c-github)',
-      },
-      {
-        name: 'Mail gönder',
-        desc: 'eymen@akts.tr',
-        href: 'mailto:eymen@akts.tr',
-        icon: 'zarf',
-        accent: 'var(--c-mail)',
-      },
-    ],
-  },
-]
-
-/** Henüz yayında olmayan işler. Bağlantı yok — yalnız bilgi veriyor. */
-export type Upcoming = {
-  name: string
-  desc: string
-  icon: LogoName
-  accent: string
-  /** karttaki etiket, ör. "Geliştiriliyor" */
-  status: string
-}
-
-export const upcoming: Upcoming[] = []
-
-/** Ana sayfanın en üstündeki iki öne çıkan iş. */
-export type Featured = {
-  id: 'akts-ui' | 'yorunge'
-  name: string
-  kicker: string
-  desc: string
-  href: string
-  cta: string
-  meta: string
-}
-
-export const featured: Featured[] = [
-  {
-    id: 'akts-ui',
-    name: 'Akts Studio UI',
-    kicker: 'Tasarım sistemi',
-    desc: '250+ etkileşimli bileşen, ortak tasarım tokenları ve 120 fps yay fiziği. Bu sayfa da onunla yapıldı.',
-    href: 'https://ui.akts.tr',
-    cta: 'ui.akts.tr’yi aç',
-    meta: 'CSS · TS · Swift · Dart · Kotlin',
-  },
-  {
-    id: 'yorunge',
-    name: 'Yörünge',
-    kicker: 'WebXR co-op macera · 36 ada',
-    desc: 'Gün ışığında uçan adalar, dönen değirmenler, ışık kristali bulmacaları, muhafızlar ve sesli sohbet. Quest 3S, PC ve mobilde 2–4 kişi birlikte.',
-    href: 'https://yorunge.akts.tr',
-    cta: 'Oyuna gir',
-    meta: 'Quest 3S · PC · Mobil',
-  },
+export const urunler: Urun[] = [
+  { id: 'studytrack', ad: 'StudyTrack', boy: 'genis', sahne: 'studytrack', odak: '50%',
+    ozet: 'Pomodoro zamanlayıcı, günlük hedef, seri ve ders bazlı analiz.', yer: 'Android, Wear OS, web',
+    href: 'https://studytrack.tr', adres: 'studytrack.tr', alt: 'Kitap yığınının üstünde StudyTrack’i gösteren iki telefon, yanında saat ve kalemler' },
+  { id: 'mehtapp', ad: 'MehtApp', boy: 'dar', sahne: 'mehtapp', odak: '49.5%',
+    ozet: 'Diyanet takvimiyle aynı ezan vakitleri, reklamsız ve hesapsız.', yer: 'Android, Galaxy Watch',
+    href: 'https://ezan.akts.tr', adres: 'ezan.akts.tr', alt: 'Yeşil kemerler ve fenerler arasında MehtApp’i gösteren telefon' },
+  { id: 'yorunge', ad: 'Yörünge', boy: 'tam', sahne: 'yorunge', odak: '50%',
+    ozet: 'Uçan adalarda 2–4 kişilik macera. VR gözlüğü, bilgisayar ve telefon aynı odada buluşuyor.', yer: 'Tarayıcı, Quest 3S',
+    href: 'https://yorunge.akts.tr', adres: 'yorunge.akts.tr', alt: 'Mavi gökyüzünde uçan adalar, değirmen, tilki pilot ve Yörünge’yi gösteren dizüstü' },
+  { id: 'fit', ad: 'Aktaş Fit', boy: 'ucte', sahne: 'fit', odak: '49%',
+    ozet: 'Fotoğraftan kalori, saatten ölçülen yakım, her gün dengelenen hedef.', yer: 'Android',
+    href: 'https://fit.akts.tr', adres: 'fit.akts.tr', alt: 'Kırmızı bir stüdyoda dambılların arasında Aktaş Fit’i gösteren telefon' },
+  { id: 'blankreel', ad: 'BlankReel', boy: 'ucte', sahne: 'blankreel', odak: '40%',
+    ozet: 'Kodla kısa video üreten API. TikTok, Shorts ve Reels için.', yer: 'Web, API',
+    href: 'https://blankreel.com', adres: 'blankreel.com', alt: 'Sarı bir stüdyoda film makaralarının arasında BlankReel sitesi' },
+  { id: 'mail', ad: 'Aktaş Mail', boy: 'ucte', sahne: 'mail', odak: '46%',
+    ozet: 'Kendi sunucumuzda çalışan posta kutusu. Parola yerine passkey.', yer: 'Web',
+    href: 'https://mail.akts.tr', adres: 'mail.akts.tr', alt: 'Mavi bir stüdyoda zarfların arasında Aktaş Mail’i gösteren dizüstü' },
+  { id: 'ui', ad: 'Akts Studio UI', boy: 'tam', sahne: 'ui', odak: '50%',
+    ozet: 'Aynı token’ları ve aynı hareketi paylaşan 453 arayüz bileşeni.', yer: 'React, Swift, Dart, Kotlin',
+    href: 'https://ui.akts.tr', adres: 'ui.akts.tr', alt: 'Siyah beyaz stüdyoda dev bir düğme, anahtar ve kaydırıcının arasında Akts Studio UI’ı gösteren dizüstü' },
 ]

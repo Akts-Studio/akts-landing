@@ -17,7 +17,7 @@
 
 export const legal = {
   /** Metnin son güncellendiği tarih — sayfada görünür. */
-  updated: '2026-10-11',
+  updated: '2026-12-26',
 
   controller: {
     name: 'Eymen Aktaş',
@@ -192,11 +192,11 @@ export const siteNotes: SiteNote[] = [
   {
     site: 'akts.tr — karşılama sayfası',
     host: 'akts.tr',
-    items: [{ key: 'akts-theme', what: 'Açık/koyu tema tercihi' }],
+    items: [{ key: '—', what: 'Hiçbir şey saklanmıyor' }],
   },
   {
     site: 'Kişisel portfolyo',
     host: 'eymen.akts.tr',
-    items: [{ key: '—', what: 'Hiçbir şey saklanmıyor' }],
+    items: [{ key: 'eymen-dil', what: 'Seçilen dil (Türkçe ya da İngilizce)' }],
   },
 ]
