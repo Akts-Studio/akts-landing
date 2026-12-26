@@ -266,3 +266,7 @@ Tuzak: elle rsync yapma, artık yayın push'la. ~/Developer/akts-landing eski ik
 akts.tr baştan yazıldı: düz CSS + React, akts ui ve tema düğmesi kalktı, Familjen Grotesk yerelden. Görseller Blender'da çizildi; kaynak `~/Developer/akts-yeni/sahne` (betik kopyası portfolyo deposunda `tools/sahne`). Açılış 17 kare + `src/gen/*.json` işaret yerleri; sahne değişirse ikisi birlikte yenilenir (`hepsi.sh`, sonra `gorsel.py`).
 Karar (Eymen): akts.tr kırmızı olmasın, siyah-beyaz; portfolyodaki ad Snoopy logosunun turuncusu (#f1711f).
 Sıradaki adım: Eymen onaylarsa `yeni-tasarim`i main'e al (push = yayın), canlıda ekran görüntüsü ve konsolu denetle.
+
+## 2026-12-26 (claude)
+- İpek dalga hero, derinlik kartı, açılan navbar, siyah footer; yayına verildi.
+- Eymen'in onaylamadığı öneriler (hızlı menü, ilerleme çizgisi, sayaç, lav lambası) yalnız yerel `oneriler` dalında.

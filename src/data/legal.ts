@@ -192,11 +192,14 @@ export const siteNotes: SiteNote[] = [
   {
     site: 'akts.tr — karşılama sayfası',
     host: 'akts.tr',
-    items: [{ key: '—', what: 'Hiçbir şey saklanmıyor' }],
+    items: [{ key: 'akts-tema', what: 'Seçilen tema (açık ya da koyu)' }],
   },
   {
     site: 'Kişisel portfolyo',
     host: 'eymen.akts.tr',
-    items: [{ key: 'eymen-dil', what: 'Seçilen dil (Türkçe ya da İngilizce)' }],
+    items: [
+      { key: 'eymen-dil', what: 'Seçilen dil (Türkçe ya da İngilizce)' },
+      { key: 'eymen-tema', what: 'Seçilen tema (açık ya da koyu)' },
+    ],
   },
 ]

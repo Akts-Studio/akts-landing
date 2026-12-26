@@ -5,17 +5,13 @@
     "contour-field",
     "border-beam",
     "depth-card",
-    "wave-lines",
-    "lava-blobs",
-    "odometer"
+    "wave-lines"
   ],
   "copied": [
     "border-beam",
     "contour-field",
     "depth-card",
-    "lava-blobs",
     "lib",
-    "odometer",
     "tokens",
     "wave-lines"
   ],

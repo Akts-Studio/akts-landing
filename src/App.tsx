@@ -6,8 +6,6 @@ import { asset } from '@/lib/asset'
 import { useEgim, useIzle } from '@/lib/hareket'
 import { BorderBeam } from '@/registry/akts/border-beam/border-beam'
 import { DepthCard } from '@/registry/akts/depth-card/depth-card'
-import { LavaBlobs } from '@/registry/akts/lava-blobs/lava-blobs'
-import { Odometer } from '@/registry/akts/odometer/odometer'
 import { WaveLines } from '@/registry/akts/wave-lines/wave-lines'
 import { ContourField } from '@/registry/akts/contour-field/contour-field'
 
@@ -64,10 +62,6 @@ function Urunler() {
   )
 }
 
-const PARAM = new URLSearchParams(location.search)
-const ZEMIN = PARAM.get('zemin')
-const EK = PARAM.has('ek')
-
 /* akts UI depth-card: portre, ad ve düğme karttan ayrı yüksekliklerde durur; kart eğilince birbirinin önünden kayar. */
 function Profil() {
   return (
@@ -84,18 +78,6 @@ function Profil() {
   )
 }
 
-/** Öneri (yalnız ?ek adresinde): gerçek sayılar, ekrana girince döner. */
-function Sayilar() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [g, setG] = useState(false)
-  useEffect(() => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setG(true); o.disconnect() } }, { threshold: .5 }); o.observe(ref.current!); return () => o.disconnect() }, [])
-  return (
-    <div className="kap sayilar" ref={ref}>
-      {([[urunler.length, 'yayında ürün'], [453, 'arayüz bileşeni'], [1, 'kişi']] as const).map(([n, a]) => <p key={a}><b><Odometer value={g ? n : 0} locale="tr" /></b>{a}</p>)}
-    </div>
-  )
-}
-
 export default function App() {
   const [dur, setDur] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   return (
@@ -103,7 +85,7 @@ export default function App() {
       <Ust />
       <main id="ana" tabIndex={-1}>
         <section className="acilis" aria-labelledby="bas">
-          {ZEMIN === 'lav' ? <LavaBlobs className="zemin-ef lav" palette="ink" edge="crisp" motion="rise" /> : <WaveLines className="zemin-ef ipek" variant="silk" placement="center" />}
+          <WaveLines className="zemin-ef ipek" variant="silk" placement="center" />
           <div className="kap">
             <h1 id="bas">Uygulama ve araç yapan küçük bir stüdyo.</h1>
             <p>Tasarımından sunucusuna kadar hepsi tek elden çıkıyor.</p>
@@ -118,7 +100,6 @@ export default function App() {
           </div>
         </section>
 
-        {EK && <Sayilar />}
         <Urunler />
 
         <Profil />
