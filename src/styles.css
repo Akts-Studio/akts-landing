@@ -76,22 +76,22 @@ a.git:hover, a:hover > .git { text-decoration-color: currentColor; }
 .izleyen[data-acik] > div { opacity: 1; transform: none; animation: cik .4s var(--cik); } .izleyen img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 @media (hover: hover) and (pointer: fine) { .urunler li { transition: opacity .3s; } .urunler ul:hover li:not(:hover) { opacity: .38; } .urunler h3 { transition: translate .4s var(--cik); } .urunler li:hover h3 { translate: 8px 0; } }
 
-.gizli { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.gizli, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* akts UI contour-field: yazının arkasında sönük, kenarlarda belirgin */
 .cizgiler.cizgiler { position: absolute; inset: 0; z-index: 0; min-height: 0; border: 0; border-radius: 0; background: none; color: color-mix(in oklab, var(--yazi) calc(34% + var(--t) * 14%), var(--zemin)); }
-.acilis { position: relative; } .acilis > :not(.cizgiler) { position: relative; z-index: 1; } .acilis > .kap { pointer-events: none; } .acilis > .kap > * { pointer-events: auto; }
+.acilis { position: relative; } .acilis > :not(.zemin-ef) { position: relative; z-index: 1; } .acilis > .kap { pointer-events: none; } .acilis > .kap > * { pointer-events: auto; }
 .cizgiler.cizgiler canvas { color: inherit; }
-.acilis .cizgiler.cizgiler { inset: 0 0 auto; height: min(820px, 92vh); mask: radial-gradient(56% 46% at 50% 38%, rgb(0 0 0 / .1) 45%, #000 100%), linear-gradient(transparent, #000 22% 62%, transparent); mask-composite: intersect; }
+.zemin-ef.zemin-ef { position: absolute; z-index: 0; inset: 0 0 auto; height: min(860px, 96vh); min-height: 0; border: 0; border-radius: 0; background: none; --akts-fg: var(--yazi); --akts-primary: var(--yazi); --akts-bg: var(--zemin); mask: linear-gradient(transparent, #000 20% 70%, transparent); }
+.lav.lav { opacity: calc(.26 - var(--t) * .04); }
+.ipek.ipek { top: 70px; mask: radial-gradient(34% 30% at 50% 32%, rgb(0 0 0 / .3) 40%, #000 100%), linear-gradient(transparent, #000 20% 76%, transparent); mask-composite: intersect; }
 .son { position: relative; display: grid; place-items: center; min-height: min(860px, 96vh); padding: 120px var(--kenar); }
 .son .cizgiler.cizgiler { mask: linear-gradient(transparent, #000 24% 78%, transparent); }
-.profil { --akts-card: color-mix(in oklab, #18191c var(--k), #fff); --akts-fg: var(--yazi); --akts-muted-fg: var(--soluk); --akts-hairline: var(--ince); --akts-hairline-hi: var(--ince); --akts-primary: #e8731a; --akts-font-mono: inherit;
-  position: relative; z-index: 1; width: min(100%, 440px); transform: perspective(900px) rotateY(calc(var(--ex, 0) * 7deg)) rotateX(calc(var(--ey, 0) * -7deg)); transition: transform .45s var(--cik); }
-.profil .akts-profcard { width: 100%; padding: 28px; border-radius: 28px; gap: 6px; box-shadow: 0 40px 80px -36px rgb(0 0 0 / .4), 0 8px 20px -12px rgb(0 0 0 / .16); }
-.profil .akts-profcard-top { margin-bottom: 14px; } .profil .akts-profcard-av { width: 84px; height: 84px; border-radius: 24px; } .profil .akts-profcard-av img { border-radius: inherit; }
-.profil .akts-profcard-name { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.04em; } .profil .akts-profcard-name strong { font-weight: 600; } .profil .akts-profcard-handle { font: inherit; font-size: 1rem; color: var(--soluk); }
-.profil .akts-profcard p { margin: 10px 0 6px; font-size: 1.0625rem; line-height: 1.5; color: var(--yazi); } .profil .akts-profcard-social { padding-top: 18px; gap: 8px; } .profil .akts-profcard-social a { width: 44px; height: 44px; border-radius: 14px; } .profil .akts-profcard-mark { width: 19px; height: 19px; }
-.profil .isik { position: relative; border-radius: 28px; }
-.profil > .dugme {  gap: 6px;  position: absolute; right: 28px; top: 46px; }
+.profil.profil { --akts-card: color-mix(in oklab, #18191c var(--k), #fff); --akts-fg: var(--yazi); --akts-muted-fg: var(--soluk); --akts-hairline-hi: var(--ince); --akts-primary: #e8731a;
+  position: relative; z-index: 1; width: min(100%, 460px); padding: 36px; border-radius: 32px; gap: 0; transform-style: preserve-3d; box-shadow: 0 50px 90px -40px rgb(0 0 0 / .42), 0 8px 20px -12px rgb(0 0 0 / .16); }
+.profil.profil .akts-dcard-badge { padding: 0; border-radius: 30px; background: none; translate: 0 0 70px; box-shadow: 0 22px 34px -16px rgb(0 0 0 / .5); } .profil.profil .akts-dcard-badge img { width: 104px; height: 104px; border-radius: 30px; }
+.profil.profil strong { margin-top: 26px; font-size: 2.125rem; line-height: 1.15; font-weight: 600; letter-spacing: -.045em; translate: 0 0 46px; } .profil.profil > p { font-size: 1.0625rem; line-height: 1.5; color: var(--soluk); translate: 0 0 26px; } .profil.profil > strong + p { margin-top: 10px; }
+.profil.profil > .profil-alt { display: flex; gap: 10px; margin-top: 28px; translate: 0 0 54px; } .profil .dugme { gap: 6px; } .profil .isik { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.sayilar { display: grid; grid-template-columns: repeat(3, 1fr); padding-top: clamp(72px, 9vw, 128px); } .sayilar p { color: var(--soluk); } .sayilar b { display: block; color: var(--yazi); font-size: clamp(2.5rem, 6vw, 4.75rem); font-weight: 500; line-height: 1.1; letter-spacing: -.05em; }
 .alt { color: var(--soluk); font-size: .9375rem; }
 .alt .kap { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-block: 28px 40px; } .alt span { margin-right: auto; }
 .alt a:hover { color: var(--yazi); }
@@ -116,7 +116,7 @@ a.git:hover, a:hover > .git { text-decoration-color: currentColor; }
   .acilis > .kap > *, .serit-kap { animation: gel .9s var(--cik) both; } .acilis > .kap > :nth-child(2) { animation-delay: .07s; } .acilis > .kap > :nth-child(3) { animation-delay: .14s; } .serit-kap { animation-delay: .22s; }
   @supports (animation-timeline: view()) {
     .serit { animation: ak linear both; animation-timeline: scroll(); animation-range: 0 1100px; }
-    .profil .isik, .profil > .dugme { animation: yuksel linear both; animation-timeline: view(); animation-range: entry 0% cover 38%; }
+    .profil { animation: yuksel linear both; animation-timeline: view(); animation-range: entry 0% cover 38%; }
     /* Ekranlar yelpaze gibi yatık başlar, kaydırınca tek hizaya gelir */
     .ekran-kap { animation: hizala linear both; animation-timeline: scroll(); animation-range: 0 480px; }
     .ekran-kap:nth-child(1) { --y: 110px; --d: -9deg; } .ekran-kap:nth-child(2) { --y: 54px; --d: -5deg; } .ekran-kap:nth-child(3) { --y: 0px; --d: 0deg; } .ekran-kap:nth-child(4) { --y: 54px; --d: 5deg; } .ekran-kap:nth-child(5) { --y: 110px; --d: 9deg; } .ekran-kap:nth-child(6) { --y: 170px; --d: 13deg; }
@@ -139,3 +139,11 @@ a.git:hover, a:hover > .git { text-decoration-color: currentColor; }
   .urunler li > a { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 16px; } .urunler p, .yer { grid-column: 2 / -1; } .urunler .git { grid-column: 2; justify-self: start; margin-top: 6px; }
   .metin { grid-template-columns: 1fr; margin-top: 48px; } .metin nav { display: none; }
 }
+
+/* Düğme alttan dolar */
+.dugme { position: relative; isolation: isolate; overflow: hidden; transition: color .3s var(--cik), box-shadow .3s; } .dugme::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--zemin); transform: translateY(101%); transition: transform .42s var(--cik); } .dugme.cizgili::before { background: var(--yazi); }
+.dugme:focus-visible::before { transform: none; } .dugme:focus-visible { color: var(--yazi); box-shadow: inset 0 0 0 1px var(--yazi); } .dugme.cizgili:focus-visible { color: var(--zemin); }
+@media (hover: hover) { .dugme:hover::before { transform: none; } .dugme:hover { color: var(--yazi); box-shadow: inset 0 0 0 1px var(--yazi); } .dugme.cizgili:hover { color: var(--zemin); } }
+@media (prefers-reduced-motion: reduce) { .dugme, .dugme::before { transition: none; } }
+.sayilar { gap: 20px; } @media (max-width: 480px) { .sayilar { grid-template-columns: auto auto auto; justify-content: space-between; } .sayilar p { font-size: .9375rem; } }
+@media (max-width: 360px) { .profil.profil { padding: 26px 22px; } .profil .dugme { padding: 0 16px; } }

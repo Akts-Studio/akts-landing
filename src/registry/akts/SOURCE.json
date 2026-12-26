@@ -3,17 +3,21 @@
   "commit": "14b1dbb99960c56c76fc56efe715e82a5300a458",
   "components": [
     "contour-field",
-    "profile-hover-card",
-    "magnetic",
-    "border-beam"
+    "border-beam",
+    "depth-card",
+    "wave-lines",
+    "lava-blobs",
+    "odometer"
   ],
   "copied": [
     "border-beam",
     "contour-field",
+    "depth-card",
+    "lava-blobs",
     "lib",
-    "magnetic",
-    "profile-hover-card",
-    "tokens"
+    "odometer",
+    "tokens",
+    "wave-lines"
   ],
   "npm": [
     "clsx",
