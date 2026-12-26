@@ -1,5 +1,5 @@
-/* akts.tr ana sayfasının içeriği. Yeni ürün eklemek için diziye bir nesne ekle;
-   görseli public/sahne/<sahne>-1000.webp ve -2000.webp olarak koy. */
+/* akts.tr ana sayfasının içeriği. Yeni ürün: diziye bir nesne, public/logo/ içine logosu,
+   public/ekran/<id>.webp ya da public/kayit/<id>.{mp4,webp} olarak ekranı. Şerit dizideki sırayı izler. */
 export type Urun = {
   id: string
   ad: string
@@ -8,30 +8,21 @@ export type Urun = {
   yer: string
   href: string
   adres: string
-  sahne: string
-  alt: string
-  /** ızgaradaki genişliği */
-  boy: 'tam' | 'genis' | 'dar' | 'ucte'
-  odak?: string
+  logo: string
+  ekran: 'telefon' | 'kayit' | 'resim'
 }
 
 export const urunler: Urun[] = [
-  { id: 'studytrack', ad: 'StudyTrack', boy: 'genis', sahne: 'studytrack', odak: '50%',
-    ozet: 'Pomodoro zamanlayıcı, günlük hedef, seri ve ders bazlı analiz.', yer: 'Android, Wear OS, web',
-    href: 'https://studytrack.tr', adres: 'studytrack.tr', alt: 'Kitap yığınının üstünde StudyTrack’i gösteren iki telefon, yanında saat ve kalemler' },
-  { id: 'mehtapp', ad: 'MehtApp', boy: 'dar', sahne: 'mehtapp', odak: '49.5%',
-    ozet: 'Diyanet takvimiyle aynı ezan vakitleri, reklamsız ve hesapsız.', yer: 'Android, Galaxy Watch',
-    href: 'https://ezan.akts.tr', adres: 'ezan.akts.tr', alt: 'Yeşil kemerler ve fenerler arasında MehtApp’i gösteren telefon' },
-  { id: 'fit', ad: 'Aktaş Fit', boy: 'ucte', sahne: 'fit', odak: '49%',
-    ozet: 'Fotoğraftan kalori, saatten ölçülen yakım, her gün dengelenen hedef.', yer: 'Android',
-    href: 'https://fit.akts.tr', adres: 'fit.akts.tr', alt: 'Kırmızı bir stüdyoda dambılların arasında Aktaş Fit’i gösteren telefon' },
-  { id: 'blankreel', ad: 'BlankReel', boy: 'ucte', sahne: 'blankreel', odak: '40%',
-    ozet: 'Kodla kısa video üreten API. TikTok, Shorts ve Reels için.', yer: 'Web, API',
-    href: 'https://blankreel.com', adres: 'blankreel.com', alt: 'Sarı bir stüdyoda film makaralarının arasında BlankReel sitesi' },
-  { id: 'mail', ad: 'Aktaş Mail', boy: 'ucte', sahne: 'mail', odak: '46%',
-    ozet: 'Kendi sunucumuzda çalışan posta kutusu. Parola yerine passkey.', yer: 'Web',
-    href: 'https://mail.akts.tr', adres: 'mail.akts.tr', alt: 'Mavi bir stüdyoda zarfların arasında Aktaş Mail’i gösteren dizüstü' },
-  { id: 'ui', ad: 'Akts Studio UI', boy: 'tam', sahne: 'ui', odak: '50%',
-    ozet: 'Aynı token’ları ve aynı hareketi paylaşan 453 arayüz bileşeni.', yer: 'React, Swift, Dart, Kotlin',
-    href: 'https://ui.akts.tr', adres: 'ui.akts.tr', alt: 'Siyah beyaz stüdyoda dev bir düğme, anahtar ve kaydırıcının arasında Akts Studio UI’ı gösteren dizüstü' },
+  { id: 'blankreel', ad: 'BlankReel', logo: 'blankreel.svg', ekran: 'kayit', yer: 'Web, API', href: 'https://blankreel.com', adres: 'blankreel.com',
+    ozet: 'Kodla kısa video üreten API. TikTok, Shorts ve Reels için.' },
+  { id: 'mehtapp', ad: 'MehtApp', logo: 'mehtapp.svg', ekran: 'telefon', yer: 'Android, Galaxy Watch', href: 'https://ezan.akts.tr', adres: 'ezan.akts.tr',
+    ozet: 'Diyanet takvimiyle aynı ezan vakitleri, reklamsız ve hesapsız.' },
+  { id: 'ui', ad: 'Akts Studio UI', logo: 'akts.svg', ekran: 'kayit', yer: 'React, Swift, Dart, Kotlin', href: 'https://ui.akts.tr', adres: 'ui.akts.tr',
+    ozet: 'Aynı token’ları ve aynı hareketi paylaşan 453 arayüz bileşeni.' },
+  { id: 'studytrack', ad: 'StudyTrack', logo: 'studytrack.webp', ekran: 'telefon', yer: 'Android, Wear OS, web', href: 'https://studytrack.tr', adres: 'studytrack.tr',
+    ozet: 'Pomodoro zamanlayıcı, günlük hedef, seri ve ders bazlı analiz.' },
+  { id: 'mail', ad: 'Aktaş Mail', logo: 'mail.svg', ekran: 'resim', yer: 'Web', href: 'https://mail.akts.tr', adres: 'mail.akts.tr',
+    ozet: 'Kendi sunucumuzda çalışan posta kutusu. Parola yerine passkey.' },
+  { id: 'fit', ad: 'Aktaş Fit', logo: 'fit.svg', ekran: 'telefon', yer: 'Android', href: 'https://fit.akts.tr', adres: 'fit.akts.tr',
+    ozet: 'Fotoğraftan kalori, saatten ölçülen yakım, her gün dengelenen hedef.' },
 ]

@@ -65,7 +65,8 @@ const prefixes = [...text.matchAll(/(akts-[a-z0-9-]*-)\$\{/g)].map((m) => m[1]);
 const classOk = (c) => used.has(c) || prefixes.some((p) => c.startsWith(p));
 const selectorOk = (sel) => [...sel.matchAll(/\.(akts-[a-z0-9-]+)/g)].every((m) => classOk(m[1]));
 
-const css = readFileSync(join(ui, "packages/tokens/dist/akts.css"), "utf8");
+// comments go first: a brace or comma inside one would confuse the walker below
+const css = readFileSync(join(ui, "packages/tokens/dist/akts.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 // split a selector list on top-level commas only (not inside :is(), :where(), [attr="a,b"])
 function splitSelectors(head) {
   const out = []; let depth = 0, quote = "", cur = "";

@@ -1,6 +1,12 @@
 # Durum — akts-landing
 
-Güncelleme: 2026-12-18 | Son araç: claude
+Güncelleme: 2026-12-26 | Son araç: claude
+
+## 2026-12-26: siyah beyaz, kayan ekranlar (DAL `yeni-tasarim`, CANLI DEĞİL)
+
+- Ortalanmış başlık, kaydırınca hizalanan gerçek ekran şeridi, logolu ürün listesi (imleci izleyen önizleme), sonda akts UI `profile-hover-card` ile Eymen'in kartı; arka plan akts UI `contour-field`. Yörünge metinlerden çıktı, `/yorunge` sayfası yayında kalır.
+- akts UI dosyaları `node scripts/akts-ui.mjs ~/Developer/akts-studio-ui` ile yenilenir. akts.css sonradan yüklenir; ezmek için seçiciyi iki sınıflı yaz.
+- Sıradaki: Eymen'in görüşü. Yayında `src/data/legal.ts`'e `eymen-tema` ve `akts-tema` anahtarlarını ekle.
 
 ## 2026-12-18 — akts ui ile baştan (DAL `akts-ui`, CANLI DEĞİL, claude)
 

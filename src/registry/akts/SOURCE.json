@@ -1,0 +1,18 @@
+{
+  "repo": "Akts-Studio/ui",
+  "commit": "14b1dbb99960c56c76fc56efe715e82a5300a458",
+  "components": [
+    "contour-field",
+    "profile-hover-card"
+  ],
+  "copied": [
+    "contour-field",
+    "lib",
+    "profile-hover-card",
+    "tokens"
+  ],
+  "npm": [
+    "clsx",
+    "tailwind-merge"
+  ]
+}
