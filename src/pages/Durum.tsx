@@ -64,10 +64,10 @@ export default function Durum() {
           </section>
 
           <section className="bolum" aria-labelledby="gelistirme">
-            <h2 id="gelistirme">{sayi(v.sayilar.commit)} commit</h2>
-            <p className="soluk">Bütün projelerde. Bugün {sayi(v.sayilar.bugun)}, son 7 günde {sayi(v.sayilar.hafta)}, son 30 günde {sayi(v.sayilar.ay)}.</p>
-            <div className="commitler" role="img" aria-label={`Son 30 günde ${v.sayilar.ay} commit`}>
-              {v.sayilar.gunler.map((g) => <i key={g.g} style={{ height: `${Math.max(1.5, (g.n / tepe) * 100)}%` }} title={`${gun(g.g)}: ${g.n} commit`} />)}
+            <h2 id="gelistirme">Son bir yılda {sayi(v.sayilar.commit)} katkı</h2>
+            <p className="soluk">GitHub’da, gizli depolar dahil. Bugün {sayi(v.sayilar.bugun)}, son 7 günde {sayi(v.sayilar.hafta)}, son 30 günde {sayi(v.sayilar.ay)}.</p>
+            <div className="commitler" role="img" aria-label={`Son 30 günde ${v.sayilar.ay} katkı`}>
+              {v.sayilar.gunler.map((g) => <i key={g.g} style={{ height: `${Math.max(1.5, (g.n / tepe) * 100)}%` }} title={`${gun(g.g)}: ${g.n} katkı`} />)}
             </div>
             <p className="soluk uclar"><span>{gun(v.sayilar.gunler[0].g)}</span><span>Bugün</span></p>
             {v.sayilar.acilisBas && <p className="soluk">Siteler bugün {sayi(v.sayilar.acilisBugun)} kez açıldı, {gun(v.sayilar.acilisBas)} tarihinden beri toplam {sayi(v.sayilar.acilis)}.</p>}
