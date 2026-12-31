@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  server: { proxy: { '/api/discord': { target: process.env.DURUM_API ?? 'https://akts.tr', changeOrigin: true } } },
   resolve: {
     alias: { '@': new URL('./src', import.meta.url).pathname },
   },
@@ -20,6 +21,7 @@ export default defineConfig({
       input: {
         index: new URL('./index.html', import.meta.url).pathname,
         gizlilik: new URL('./gizlilik.html', import.meta.url).pathname,
+        durum: new URL('./durum.html', import.meta.url).pathname,
         404: new URL('./404.html', import.meta.url).pathname,
       },
     },

@@ -17,7 +17,7 @@
 
 export const legal = {
   /** Metnin son güncellendiği tarih — sayfada görünür. */
-  updated: '2026-12-26',
+  updated: '2026-12-31',
 
   controller: {
     name: 'Eymen Aktaş',
@@ -98,6 +98,7 @@ export const privacySections: LegalSection[] = [
         'pazarlama için kullanılmaz, profil çıkarmak için kullanılmaz, ' +
         'üçüncü taraflara satılmaz veya devredilmez.',
       'Kayıtlar günlük olarak döndürülür ve on dört gün sonra silinir.',
+      'Sunucu ayrıca her sitenin toplam kaç kez açıldığını sayar ve bu toplamı akts.tr/durum sayfasında gösterir. Bu sayım için yalnız sitenin adı kullanılır; IP adresi, çerez, tarayıcı bilgisi ya da açılan sayfanın adresi sayaca yazılmaz.',
     ],
     bullets: [
       'IP adresi',

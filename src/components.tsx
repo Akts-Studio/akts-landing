@@ -78,7 +78,7 @@ export function Ust({ ana = '' }: { ana?: string }) {
                 <li key={u.id}><a href={u.href}><img src={asset(`logo/${u.logo}`)} width={40} height={40} alt="" /><span><b>{u.ad}</b><small>{u.yer}</small></span></a></li>
               ))}
             </ul>
-            <p className="panel-alt"><a href="https://eymen.akts.tr">Eymen Aktaş</a><a href="https://github.com/Akts-Studio">GitHub</a><a href="mailto:eymen@akts.tr">Bize yaz</a></p>
+            <p className="panel-alt"><a href="https://eymen.akts.tr">Eymen Aktaş</a><a href="https://github.com/Akts-Studio">GitHub</a><a href="/durum">Durum</a><a href="/discord">Discord</a><a href="mailto:eymen@akts.tr">Bize yaz</a></p>
           </div>
         </div>
       </div>
@@ -100,7 +100,7 @@ export function Alt() {
           <div className="alt-soz"><Isaret boy={34} /><p>Bir fikrin varsa ya da ürünlerden biri hakkında yazacaksan:</p><a className="posta" href="mailto:eymen@akts.tr">eymen@akts.tr</a></div>
           <nav aria-label="Alt menü">
             <div><h2>Ürünler</h2><ul>{urunler.map((u) => <li key={u.id}><a href={u.href}>{u.ad}</a></li>)}</ul></div>
-            <div><h2>Stüdyo</h2><ul><li><a href="https://eymen.akts.tr">Eymen Aktaş</a></li><li><a href="https://github.com/Akts-Studio">GitHub</a></li><li><a href="https://n8n.akts.tr">n8n</a></li></ul></div>
+            <div><h2>Stüdyo</h2><ul><li><a href="https://eymen.akts.tr">Eymen Aktaş</a></li><li><a href="https://github.com/Akts-Studio">GitHub</a></li><li><a href="/durum">Durum</a></li><li><a href="/discord">Discord</a></li><li><a href="https://n8n.akts.tr">n8n</a></li></ul></div>
             <div><h2>Yasal</h2><ul><li><a href={asset('gizlilik.html')}>Gizlilik</a></li></ul></div>
           </nav>
         </div>

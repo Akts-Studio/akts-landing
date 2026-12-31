@@ -170,3 +170,24 @@ a.git:hover, a:hover > .git { text-decoration-color: currentColor; }
   .panel ul { grid-template-columns: minmax(0, 1fr); } .panel-alt { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 12px 20px 18px; border-top: 1px solid var(--cizgi); font-weight: 500; } .panel-alt a { padding-block: 6px; }
   .alt-ust { grid-template-columns: minmax(0, 1fr); } .alt nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Durum sayfası: çalışan gün metin renginde, yalnız sorun renkli */
+.servisler { margin-top: clamp(40px, 6vw, 72px); border-top: 1px solid var(--cizgi); }
+.servisler li { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) 9.5rem; gap: 8px 32px; align-items: center; min-height: 84px; border-bottom: 1px solid var(--cizgi); }
+.servisler a { display: inline-flex; align-items: center; gap: 14px; min-height: 48px; width: fit-content; } .servisler a b { font-weight: 500; } .servisler a:hover b { text-decoration: underline; text-underline-offset: .25em; }
+.gunler { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: clamp(2px, .3vw, 4px); height: 34px; }
+.gunler i { border-radius: 3px; background: var(--yazi); transition: scale .2s var(--cik); } .gunler i[data-hal="yok"] { background: var(--cizgi); } .gunler i[data-hal="orta"] { background: #d99a00; } .gunler i[data-hal="kotu"] { background: #d6413b; }
+.hal { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.35; } .hal b { display: block; font-weight: 500; } .hal small { font-size: .875rem; color: var(--soluk); }
+[data-dustu] .hal b { color: color-mix(in oklab, #ff7b74 var(--k), #c02f29); }
+.bekle { opacity: .5; }
+.bolum { margin-top: clamp(72px, 9vw, 120px); } .bolum h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); } .soluk { color: var(--soluk); margin-top: 12px; max-width: 42em; }
+.olaylar { margin-top: 24px; border-top: 1px solid var(--cizgi); } .olaylar li { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) auto; gap: 4px 32px; padding-block: 16px; border-bottom: 1px solid var(--cizgi); color: var(--soluk); } .olaylar b { font-weight: 500; color: var(--yazi); }
+.commitler { display: flex; align-items: flex-end; gap: clamp(2px, .5vw, 8px); height: clamp(120px, 18vw, 200px); margin-top: 36px; } .commitler i { flex: 1; border-radius: 3px 3px 0 0; background: var(--yazi); }
+.uclar { display: flex; justify-content: space-between; max-width: none; font-size: .9375rem; }
+.cagri .dugme { margin-top: 28px; gap: 8px; }
+@media (hover: hover) and (pointer: fine) { .gunler i:hover { scale: 1 1.18; } }
+@media (max-width: 760px) {
+  .servisler li { grid-template-columns: minmax(0, 1fr) auto; padding-block: 16px; } .servisler .gunler { grid-column: 1 / -1; grid-row: 2; height: 28px; }
+  .olaylar li { grid-template-columns: minmax(0, 1fr) auto; } .olaylar b { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .gunler i { transition: none; } }
