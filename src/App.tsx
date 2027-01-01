@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Alt, Ok, Ust } from '@/components'
+import { Alt, DiscordIsareti, Ok, Ust } from '@/components'
 import { urunler, type Urun } from '@/data/site'
 import { asset } from '@/lib/asset'
 import { useEgim, useIzle } from '@/lib/hareket'
@@ -61,6 +61,21 @@ function Urunler() {
   )
 }
 
+/* Sağdaki kart süs değil: discord.akts.tr'deki gerçek seviye kartı. */
+function Topluluk() {
+  const egim = useEgim<HTMLAnchorElement>()
+  return (
+    <section className="kap topluluk" aria-labelledby="top-b">
+      <div>
+        <h2 id="top-b">Discord’da buluşalım</h2>
+        <p>Yeni sürümleri ilk orada yazıyoruz. Hata bildir, özellik iste, projeni göster ya da sohbete katıl.</p>
+        <p className="dugmeler"><a className="dugme discord" href="/discord"><DiscordIsareti />Discord’a katıl</a><a className="dugme cizgili" href="https://discord.akts.tr">Topluluğu gör</a></p>
+      </div>
+      <a className="seviye" ref={egim} href="https://discord.akts.tr/u/eymenaktas" aria-label="Eymen’in topluluk profili"><span className="ekran"><img src={asset('ekran/discord.webp')} width={1200} height={640} alt="Eymen’in Discord seviye kartı" loading="lazy" /></span></a>
+    </section>
+  )
+}
+
 /* akts UI depth-card: portre, ad ve düğme karttan ayrı yüksekliklerde durur; kart eğilince birbirinin önünden kayar. */
 function Profil() {
   return (
@@ -100,6 +115,8 @@ export default function App() {
         </section>
 
         <Urunler />
+
+        <Topluluk />
 
         <Profil />
       </main>

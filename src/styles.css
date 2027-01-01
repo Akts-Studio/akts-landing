@@ -54,6 +54,11 @@ h1 { font-size: clamp(2.35rem, 5.4vw, 4.25rem); letter-spacing: -.052em; line-he
 .serit-kap .kap { text-align: center; }
 .durdur { font-size: .9375rem; color: var(--soluk); padding: 8px 12px; } .durdur:hover { color: var(--yazi); }
 
+.topluluk { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px 72px; align-items: center; padding-block: clamp(96px, 12vw, 180px) clamp(24px, 4vw, 60px); }
+.topluluk h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); } .topluluk p { margin-top: 14px; color: var(--soluk); max-width: 30em; } .topluluk .dugmeler { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.topluluk .ekran { height: auto; aspect-ratio: auto; } .topluluk .ekran img { height: auto; }
+@media (max-width: 860px) { .topluluk { grid-template-columns: minmax(0, 1fr); } }
+
 .urunler { padding-top: clamp(88px, 11vw, 160px); }
 .urunler h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); margin-bottom: 28px; }
 .urunler li { border-top: 1px solid var(--cizgi); } .urunler li:last-child { border-bottom: 1px solid var(--cizgi); }
@@ -191,3 +196,4 @@ a.git:hover, a:hover > .git { text-decoration-color: currentColor; }
   .olaylar li { grid-template-columns: minmax(0, 1fr) auto; } .olaylar b { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .gunler i { transition: none; } }
+.dugme.discord { gap: 9px; background: #5865f2; color: #fff; } .dugme.discord::before { background: #4752c4; } .dugme.discord:is(:hover, :focus-visible) { color: #fff; box-shadow: none; }
